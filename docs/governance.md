@@ -55,7 +55,9 @@ security reporting and support links were not opened.
 ## Merging to main
 
 Use a pull request with signed commits and resolve review conversations
-before merging. Use a regular merge commit to preserve the branch history.
+before merging. The required checks must pass on a branch that is up to
+date with `main`. Use a regular merge commit to preserve the branch history.
+The [ruleset](#ruleset) enforces these rules.
 
 On 2026-12-14, the maintainer reported these merge settings:
 
@@ -75,27 +77,89 @@ branch history is preserved.
 
 ### Ruleset
 
-On 2026-12-14, the [ruleset inventory including organization rules] and the
-[effective rules for main] were empty, and the [branch API] reported `main`
-as unprotected. The maintainer reported no classic branch protection
+Earlier on 2026-12-14, the [ruleset inventory including organization rules]
+and the [effective rules for main] were empty, and the [branch API] reported
+`main` as unprotected. The maintainer reported no classic branch protection
 either.
 
-The `main` ruleset is deferred to #9. It follows the [governance baseline]:
+After the `quality` and `workflow-analyzers` checks had passed on pull
+requests #11 and #13 and on the pushes of their merges to `main`, the
+maintainer approved and created the repository ruleset `main-protection`
+([ruleset 29479025]) at 2026-12-14T13:19:54Z by importing a reviewed JSON
+file. It follows the [governance baseline]. Its configuration, read from the
+ruleset API on 2026-12-14:
 
-- It targets only `refs/heads/main`, requires signed commits and a pull
-  request, permits only merge commits, and blocks force pushes and branch
-  deletion.
-- The solo-maintainer configuration requires zero approving reviews and
-  requires conversation resolution. Code Owner approval, last-push approval,
-  and linear history are disabled. The bypass list is empty.
-- The required status checks are `quality` and `workflow-analyzers`, each
-  from the GitHub Actions app (integration ID `15368`), with the branch up to
-  date with `main`. The [check runs of pull request #11] reported these
-  names and this app for its head commit `1e65ed0`, and the
-  [check runs of main] reported them for `69d202b`.
+| Rule | Setting |
+| --- | --- |
+| Enforcement | Active |
+| Target | `refs/heads/main` only, with no exclusions |
+| Bypass list | Empty |
+| Signed commits | Required |
+| Pull request | Required, with zero approving reviews under the solo-maintainer policy, and conversation resolution required. Code Owner review, last-push approval, and dismissal of stale reviews are disabled |
+| Merge method | Merge commits only |
+| Force pushes and deletion | Blocked |
+| Linear history | Not required |
+| Required status checks | `quality` and `workflow-analyzers`, each from the GitHub Actions app (integration ID `15368`), with the branch up to date with `main` |
 
-Creating the ruleset needs separate maintainer approval. Until then, nothing
-technically prevents a direct push to `main`.
+Later on 2026-12-14, with `main` at
+`17aae8b430fa349b1a50589858c13d5df1271259`, unauthenticated requests
+returned the ruleset inventory, the effective rules, and the ruleset with
+HTTP 200:
+
+```sh
+curl -s 'https://api.github.com/repos/OpenTLV/opentlv-probe/rulesets?includes_parents=true'
+curl -s https://api.github.com/repos/OpenTLV/opentlv-probe/rules/branches/main
+curl -s https://api.github.com/repos/OpenTLV/opentlv-probe/rulesets/29479025
+```
+
+The inventory listed only this ruleset, active and with the repository as
+its source. Every effective rule for `main` comes from ruleset 29479025 and
+matches the table above: deletion and non-fast-forward protection, signed
+commits, pull requests with zero approvals, conversation resolution, and the
+merge method `merge` only, and strict required checks `quality` and
+`workflow-analyzers`, each bound to integration ID `15368`. No rule comes
+from another source, and the configured and effective rules do not differ.
+Both responses also report
+`require_extra_approval_for_unattributed_changes: true` for pull requests.
+The [branch API] reported `main` as protected.
+
+An unauthenticated response does not include the bypass list. The
+maintainer read it through the authenticated ruleset API on 2026-12-14: it
+was empty, and the API reported that the maintainer cannot bypass the
+ruleset.
+
+The ruleset permits only merge commits, independently of the repository
+merge settings above. The check names and app ID were taken from successful
+runs, not from the workflow files: the [check runs of pull request #11] for
+its head commit `1e65ed0`, the [check runs of pull request #13] for
+`eeacbf2`, and the check runs of `main` for [`69d202b`][check runs of main]
+and [`17aae8b`][check runs of main at 17aae8b]. The CodeQL checks
+`Analyze (actions)`, from the GitHub Actions app, and `CodeQL`, from the
+GitHub Advanced Security app, also ran but are not required. A required
+check from another app or a renamed job does not satisfy the rule, so pull
+requests stay blocked; see [check names](ci.md#check-names).
+
+### Enforcement testing
+
+Pull requests merged before 2026-12-14T13:19:54Z were not subject to the
+ruleset. The pull request that adds this record for #9 is the first merge
+under it and serves as the positive test: a pull request with signed
+commits and passing required checks, merged with a regular merge commit.
+Its merge commit, parents, and GitHub signature verification are recorded
+in #9.
+
+No negative enforcement test was performed. On 2026-12-14, the maintainer
+decided not to attempt prohibited operations against `main`, such as a
+direct push, a force push, deleting the branch, an unsigned commit, a merge
+with a failing or missing required check, a merge from a stale branch, or a
+merge method other than a merge commit.
+
+The evidence therefore shows that the protection is configured as intended
+and in effect for `main`. It does not independently show that GitHub
+rejects the prohibited operations. A local Git check or a dry-run push is
+not evidence of server-side enforcement. Any later enforcement test needs a
+separate maintainer approval and an agreed scope, and runs on a disposable
+ref or repository, never on `main`.
 
 ### Commit signatures
 
@@ -137,10 +201,9 @@ alert pages of this repository, taken on 2026-12-14 and summarized in #8.
 
 The alert counts are point-in-time observations. They do not show that no
 vulnerable dependency or exposed secret exists. CodeQL is not a required
-status check, and the `main` ruleset in #9 does not require it at this
-stage. When the repository
-gains Python code, confirm that default setup analyzes it, because the
-automatic addition of new languages was not verified.
+status check, and the `main` ruleset does not require it at this stage.
+When the repository gains Python code, confirm that default setup analyzes
+it, because the automatic addition of new languages was not verified.
 
 Changes made after 2026-12-14 were not verified. These settings require
 authenticated access to inspect, and a missing API property does not show
@@ -169,8 +232,10 @@ material.
   the security reporting and support link targets were not opened.
 - The persistence of the fork pull request approval setting and the entries
   of the external action allowlist were not checked.
-- `main` has no ruleset or branch protection until #9. No enforcement test
-  has been performed.
+- The empty bypass list of the `main` ruleset rests on the maintainer's
+  authenticated reading, because an unauthenticated response omits it.
+- No negative enforcement test has been performed on `main`; see
+  [enforcement testing](#enforcement-testing).
 - The reporting form has not been opened as a signed-in non-maintainer.
 - Push protection has not been tested with a blocked push.
 - The contents of the Dependabot auto-triage rule were not inspected.
@@ -190,7 +255,10 @@ material.
 [branch API]: https://api.github.com/repos/OpenTLV/opentlv-probe/branches/main
 [commits API]: https://api.github.com/repos/OpenTLV/opentlv-probe/commits?sha=main
 [check runs of pull request #11]: https://api.github.com/repos/OpenTLV/opentlv-probe/commits/1e65ed07939727294642cdc5de382602e7f48c42/check-runs
+[check runs of pull request #13]: https://api.github.com/repos/OpenTLV/opentlv-probe/commits/eeacbf2a3ff88c8b8e9de1d217ce6bfc7848f75e/check-runs
 [check runs of main]: https://api.github.com/repos/OpenTLV/opentlv-probe/commits/69d202b06434d2c5b1eb1f9cf6a27739a9c7dba1/check-runs
+[check runs of main at 17aae8b]: https://api.github.com/repos/OpenTLV/opentlv-probe/commits/17aae8b430fa349b1a50589858c13d5df1271259/check-runs
+[ruleset 29479025]: https://github.com/OpenTLV/opentlv-probe/rules/29479025
 [private vulnerability reporting]: https://api.github.com/repos/OpenTLV/opentlv-probe/private-vulnerability-reporting
 [Quality run on the pull request]: https://github.com/OpenTLV/opentlv-probe/actions/runs/49177318075
 [Workflow analyzers run on the pull request]: https://github.com/OpenTLV/opentlv-probe/actions/runs/49177318213
