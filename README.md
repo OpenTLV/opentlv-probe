@@ -48,8 +48,10 @@ For usage questions, consult the [support guide].
 Report a suspected vulnerability privately through the [security policy].
 
 Changes reach `main` through pull requests with signed commits, as defined
-by the organization [governance baseline]. Notable changes are listed in
-the [changelog](CHANGELOG.md).
+by the organization [governance baseline]. The
+[repository governance record](docs/governance.md) lists the settings that
+maintainers have verified. Notable changes are listed in the
+[changelog](CHANGELOG.md).
 
 ## License
 
