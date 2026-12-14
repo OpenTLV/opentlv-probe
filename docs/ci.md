@@ -115,9 +115,10 @@ breaks any ruleset that requires it. Before renaming a required job, change
 the ruleset in the same pull request, or the pull request cannot merge.
 
 The organization [governance baseline] protects `main` with a ruleset that
-requires project-specific checks from the expected GitHub App. A ruleset for
-this repository requires `quality` and `workflow-analyzers`, each bound to
-the GitHub Actions app that reports them. Take the names and the app from
+requires project-specific checks from the expected GitHub App. The
+[`main` ruleset](governance.md#ruleset) of this repository requires
+`quality` and `workflow-analyzers`, each bound to the GitHub Actions app
+that reports them. Take the names and the app from
 successful pull request runs, not from the workflow files. A required check
 from another app or a renamed job does not satisfy the rule, so pull
 requests stay blocked.

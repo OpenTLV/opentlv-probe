@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Recorded the active `main` ruleset in the governance record, with its verified configuration, effective rules, required check sources, and the negative enforcement tests deliberately left untested. (#9)
 - Recorded the dependency and code security settings in the governance record from dated settings screenshots, including CodeQL default setup for the GitHub Actions workflows, which replaces the earlier CodeQL deferral. (#8)
 
 ### Added
