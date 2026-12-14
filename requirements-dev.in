@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 Marek Cingel
+# SPDX-License-Identifier: MIT
+
+# Direct contributor tool pins. Regenerate requirements-dev.txt after edits;
+# see docs/development.md#updating-the-pins. These tools only check the
+# repository's files; they are not runtime dependencies of OpenTLV Probe.
+pre-commit==4.7.0
+pre-commit-hooks==6.0.0
+pymarkdownlnt==0.9.42
+reuse[charset-normalizer]==6.3.0
+yamllint==1.38.0
