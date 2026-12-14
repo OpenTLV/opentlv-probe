@@ -8,13 +8,13 @@ SPDX-License-Identifier: MIT
 OpenTLV Probe will provide tools for the inspection, analysis,
 identification, and exploration of TLV-encoded data.
 
-This repository is being set up. It does not contain any tools yet. The
-implementation language and runtime, the build system, the parsers, and the
-command-line interface have not been selected; they will be decided in
-dedicated design work before any implementation is added. The repository
-currently provides the contributor tooling that checks repository hygiene,
-JSON, TOML, YAML, Markdown, and licensing metadata, with the same checks in
-continuous integration.
+The repository bootstrap is complete, but it does not contain any tools
+yet. The implementation language and runtime, the build system, the
+parsers, and the command-line interface have not been selected; they will
+be decided in dedicated design work before any implementation is added. The
+repository currently provides the contributor tooling that checks
+repository hygiene, JSON, TOML, YAML, Markdown, and licensing metadata, with
+the same checks in continuous integration.
 
 ## Repository layout
 

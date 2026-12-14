@@ -184,7 +184,8 @@ git ls-remote https://github.com/actions/checkout refs/tags/v7.0.1
 - A pull request runs the workflows from its own branch, so a change to a
   workflow can weaken the check that the same pull request reports. Review
   workflow changes in the pull request diff.
-- No full CI, release workflow, or publication credentials exist yet.
+- No full CI, release workflow, or publication credentials exist yet; see
+  [deferred release work](governance.md#deferred-release-work).
 - No CI job builds or tests Probe, because no implementation exists yet.
 
 [actionlint]: https://github.com/rhysd/actionlint

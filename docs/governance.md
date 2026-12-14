@@ -142,11 +142,14 @@ requests stay blocked; see [check names](ci.md#check-names).
 ### Enforcement testing
 
 Pull requests merged before 2026-12-14T13:19:54Z were not subject to the
-ruleset. The pull request that adds this record for #9 is the first merge
-under it and serves as the positive test: a pull request with signed
+ruleset. Pull request #14, which added this record for #9, is the first
+merge under it and serves as the positive test: a pull request with signed
 commits and passing required checks, merged with a regular merge commit.
-Its merge commit, parents, and GitHub signature verification are recorded
-in #9.
+Its merge commit `cebdd47` has the parents `17aae8b` on `main` and
+`2bbbd15`, the branch commit, and GitHub verified both signatures; see
+[commit signatures](#commit-signatures). The required checks passed on the
+branch commit and on the merged commit; see
+[hosted checks](#hosted-checks).
 
 No negative enforcement test was performed. On 2026-12-14, the maintainer
 decided not to attempt prohibited operations against `main`, such as a
@@ -163,14 +166,26 @@ ref or repository, never on `main`.
 
 ### Commit signatures
 
-On 2026-12-14, the [commits API] reported every commit on `main` as
-verified with reason `valid`:
+At 2026-12-14T13:48:35Z, with `main` at
+`cebdd4792bc6bc96241b5be3867fc6084316b554`, the [commits API] reported
+every commit on `main` as verified with reason `valid`:
 
-| Commit | Change | Signature |
-| --- | --- | --- |
-| `9596178` | Initial commit | PGP signature by GitHub |
-| `1e65ed0` | Bootstrap commit of pull request #11 | SSH signature by the author |
-| `69d202b` | Regular merge of pull request #11 | PGP signature by GitHub |
+| Commit | Change | Parents | Signature |
+| --- | --- | --- | --- |
+| `9596178` | Initial commit | None | PGP signature by GitHub |
+| `1e65ed0` | Bootstrap commit of pull request #11 | `9596178` | SSH signature by the author |
+| `69d202b` | Regular merge of pull request #11 | `9596178`, `1e65ed0` | PGP signature by GitHub |
+| `3ed5a22` | Governance record commit of pull request #12 | `69d202b` | SSH signature by the author |
+| `bb9307c` | Regular merge of pull request #12 | `69d202b`, `3ed5a22` | PGP signature by GitHub |
+| `eeacbf2` | Security settings commit of pull request #13 | `bb9307c` | SSH signature by the author |
+| `17aae8b` | Regular merge of pull request #13 | `bb9307c`, `eeacbf2` | PGP signature by GitHub |
+| `2bbbd15` | Ruleset record commit of pull request #14 | `17aae8b` | SSH signature by the author |
+| `cebdd47` | Regular merge of pull request #14, the first under the ruleset | `17aae8b`, `2bbbd15` | PGP signature by GitHub |
+
+Every pull request was merged with a regular merge commit whose first
+parent is the previous `main` and whose second parent is the branch commit,
+so the history of each branch is preserved. No commit reached `main`
+outside a pull request after the initial commit.
 
 ## Actions and dependency security
 
@@ -220,6 +235,99 @@ and license metadata, and the `reuse` check runs locally and in CI; see
 [licensing metadata](licensing.md). The repository contains no third-party
 material.
 
+## Development readiness
+
+On 2026-12-14, with `main` at `cebdd4792bc6bc96241b5be3867fc6084316b554`,
+the repository was verified as ready for feature-development pull requests.
+This completes the repository bootstrap in #1. A feature-development pull
+request can start from a clean checkout, run the pinned local checks, pass
+the required hosted checks, and merge under the [ruleset](#ruleset) with
+signed commits. The [limitations](#limitations) below still apply.
+
+### Clean checkout
+
+On 2026-12-14, a fresh clone of `main` at `cebdd47` on Windows 10 with
+CPython 3.11.9 followed the [development guide](development.md):
+
+| Step | Result |
+| --- | --- |
+| `python -m pip install --require-hashes --only-binary=:all: -r requirements-dev.txt` | Installed the hash-locked tools |
+| `python -m pip check` | No broken requirements |
+| `pre-commit run --all-files` | Every hook passed; `check-symlinks` reported no files to check |
+| `git status --porcelain` before and after | Empty, so the checks changed no file |
+| `git diff --check origin/main` | No output |
+
+Pull request #11 showed that representative invalid inputs fail the local
+checks. The hosted `quality` job repeats the same checks on Ubuntu 24.04
+with CPython 3.11, so a clean checkout is covered on Windows locally and on
+Linux in CI. macOS was not checked.
+
+### Hosted checks
+
+The required checks passed, from the GitHub Actions app (integration ID
+`15368`), on the last pull request and on the resulting `main`:
+
+| Commit | Event | `quality` | `workflow-analyzers` |
+| --- | --- | --- | --- |
+| `2bbbd15` | Pull request #14 | [Run 49299415771] | [Run 49299415749] |
+| `cebdd47` | Push to `main` | [Run 49300569542] | [Run 49300569516] |
+
+The [check runs of main at cebdd47] also include `Analyze (actions)` from
+CodeQL default setup, which passed and is not required. Earlier runs are
+listed under [ruleset](#ruleset) and
+[actions and dependency security](#actions-and-dependency-security).
+
+### Deferred release work
+
+No Probe release exists. On 2026-12-14, the API reported no tags, no GitHub
+Releases, and no deployment environments, and the ruleset inventory,
+including organization rules, contained only the `main` ruleset. The
+bootstrap provisioned no publication credentials or signing material.
+
+The [release policy] requires the following before a first release. Each
+item needs its own issue and maintainer approval before work starts.
+
+| Item | Status | Waits for |
+| --- | --- | --- |
+| Full CI: the trusted workflow and the jobs that must succeed for a release | Not started | The implementation language, build system, and test runner, because its jobs build and test Probe |
+| Release workflow, the only creator of release tags | Not started | Full CI and a defined release content |
+| Signed immutable release tags, enforced by a tag ruleset | Not configured | Nothing; follows the release policy |
+| `release` environment limited to `main` | Not created | Nothing; follows the release policy |
+| Publication identity: the organization release App and a private key for this repository | Not provisioned | Nothing; provision it only together with the release workflow |
+| Signing identity: approved key fingerprint, owner, and verification material | Not recorded | Nothing; follows the release policy |
+| Shared changelog CLI from OpenTLV/.github at a reviewed commit | Not integrated | The release workflow |
+| First release | Not planned | All items above and a first implementation |
+
+The tag ruleset, the environment, the publication identity, the signing
+identity, and the changelog CLI do not depend on Probe's design. Full CI,
+the release workflow, and the release content do.
+
+### Workspace integration
+
+OpenTLV Workspace already manages Probe as a checkout-only component without
+a runtime contract, so it never runs anything from this repository. It was
+added in [Workspace #108] to the repository inventory, the
+editor workspace, and the integration manifest, pinned to the initial commit
+`9596178`. The submodule migration in [Workspace #111] keeps
+that pin. Moving the pin to a later Probe commit, or adding a runtime
+contract once Probe has an implementation, is Workspace work in a Workspace
+pull request. This repository needs no change for it.
+
+### Design decisions outside the bootstrap
+
+The following belong to dedicated design work, not to the bootstrap, and
+none of them blocks feature-development pull requests that follow it:
+
+- Architecture, implementation language and runtime, and build system.
+- Test runner, test layout, and coverage.
+- Parsers and format adapters, and whether Probe uses the OpenTLV library
+  or other libraries.
+- Command-line interface.
+
+The first implementation adds its own tooling, configuration, and hosted
+jobs. A new required check needs a change to the `main` ruleset in the same
+pull request; see [check names](ci.md#check-names).
+
 ## Limitations
 
 - The merge and Actions settings above rest on the maintainer's report. No
@@ -242,6 +350,10 @@ material.
 - Whether CodeQL default setup adds future languages automatically was not
   verified.
 - The `dependencies` label does not exist yet.
+- The clean checkout was verified locally on Windows only; Linux is
+  covered by CI, and macOS was not checked.
+- None of the release prerequisites exists yet; see
+  [deferred release work](#deferred-release-work).
 
 [adoption guide]: https://github.com/OpenTLV/.github/blob/main/docs/adoption.md
 [governance baseline]: https://github.com/OpenTLV/.github/blob/main/docs/governance.md
@@ -267,3 +379,11 @@ material.
 [pip graph update run]: https://github.com/OpenTLV/opentlv-probe/actions/runs/49287371002
 [GitHub Actions update run]: https://github.com/OpenTLV/opentlv-probe/actions/runs/49287360814
 [pip update run]: https://github.com/OpenTLV/opentlv-probe/actions/runs/49287361784
+[check runs of main at cebdd47]: https://api.github.com/repos/OpenTLV/opentlv-probe/commits/cebdd4792bc6bc96241b5be3867fc6084316b554/check-runs
+[Run 49299415771]: https://github.com/OpenTLV/opentlv-probe/actions/runs/49299415771
+[Run 49299415749]: https://github.com/OpenTLV/opentlv-probe/actions/runs/49299415749
+[Run 49300569542]: https://github.com/OpenTLV/opentlv-probe/actions/runs/49300569542
+[Run 49300569516]: https://github.com/OpenTLV/opentlv-probe/actions/runs/49300569516
+[release policy]: https://github.com/OpenTLV/.github/blob/main/docs/releases.md
+[Workspace #108]: https://github.com/OpenTLV/opentlv-workspace/issues/108
+[Workspace #111]: https://github.com/OpenTLV/opentlv-workspace/issues/111
