@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Recorded the dependency and code security settings in the governance record from dated settings screenshots, including CodeQL default setup for the GitHub Actions workflows, which replaces the earlier CodeQL deferral. (#8)
+
 ### Added
 
 - Documented the repository governance record with the verified repository settings, commit signatures, hosted checks, and remaining limitations. (#3)

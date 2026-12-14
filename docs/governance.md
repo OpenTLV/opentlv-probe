@@ -110,6 +110,11 @@ verified with reason `valid`:
 
 ## Actions and dependency security
 
+The Actions settings rest on the maintainer's report. The dependency and
+code security settings rest on the maintainer's screenshots of
+**Settings > Advanced Security**, the dependency graph, and the security
+alert pages of this repository, taken on 2026-12-14 and summarized in #8.
+
 | Control | Setting | Evidence |
 | --- | --- | --- |
 | Workflows | `Quality` and `Workflow analyzers`; see [continuous integration](ci.md) | Passed on pull request #11, [Quality run on the pull request] and [Workflow analyzers run on the pull request], and on the push of its merge to `main`, [Quality run on main] and [Workflow analyzers run on main], including the online zizmor audits |
@@ -118,22 +123,31 @@ verified with reason `valid`:
 | Default `GITHUB_TOKEN` permissions | Read-only | Reported by the maintainer on 2026-12-14. Every workflow also sets `contents: read` |
 | GitHub Actions creating or approving pull requests | Not allowed | Reported by the maintainer on 2026-12-14 |
 | Fork pull request workflows | Approval required for all external contributors | Changed by the maintainer on 2026-12-14. That the setting persisted after saving has not been confirmed |
-| Dependency graph | Enabled | Reported by the maintainer on 2026-12-14. The [pip graph update run] on `main` succeeded the same day |
-| Automatic dependency submission | Disabled | Reported by the maintainer on 2026-12-14. The requirements files and workflows are static manifests, so the dependency graph needs no submission |
-| Dependabot alerts | Enabled | Reported by the maintainer on 2026-12-14 |
-| Dependabot security updates | Enabled; grouped security updates disabled | Reported by the maintainer on 2026-12-14 |
-| Dependabot malware alerts | Disabled | Reported by the maintainer on 2026-12-14 |
-| Dependabot version updates | Monthly for GitHub Actions and pip; see [Dependabot updates](development.md#dependabot-updates) | Configured in `.github/dependabot.yml`. On 2026-12-14, the first [GitHub Actions update run] and [pip update run] succeeded without opening a pull request |
-| Secret scanning and push protection | Enabled through Secret Protection | Reported by the maintainer on 2026-12-14 |
-| Private vulnerability reporting | Enabled | Enabled by the maintainer on 2026-12-14; the [private vulnerability reporting] API returned `enabled: true` the same day. Opening the reporting form as a signed-in non-maintainer remains unverified |
-| CodeQL code scanning | Not enabled | Deferred until the repository has code that CodeQL analyzes; see #8 |
+| Dependency graph | Enabled | Settings screenshot. For commit `69d202b`, the graph listed 43 entries: the direct and transitive pip dependencies and four GitHub Actions references, `actions/checkout` and `actions/setup-python` in each workflow, pinned to full commit SHAs. The [pip graph update run] on `main` succeeded the same day |
+| Automatic dependency submission | Disabled | Settings screenshot. The requirements files and workflows are static manifests, so the dependency graph needs no submission |
+| Dependabot alerts | Enabled; one auto-triage rule enabled | Settings screenshot. The alert page showed 0 open and 0 closed alerts. The contents of the auto-triage rule were not inspected |
+| Dependabot security updates | Enabled; grouped security updates disabled | Settings screenshot |
+| Dependabot malware alerts | Disabled | Settings screenshot |
+| Dependabot version updates | Monthly for GitHub Actions and pip only; see [Dependabot updates](development.md#dependabot-updates) | Configured in `.github/dependabot.yml`, which covers every manifest in the repository. The Dependabot tab showed GitHub Actions job `1788898425` and pip job `1788898456` succeeding without affecting pull requests; see the [GitHub Actions update run] and [pip update run] |
+| Secret scanning and push protection | Enabled through Secret Protection | Settings screenshot. The secret scanning page showed 0 open and 0 closed alerts |
+| Private vulnerability reporting | Enabled | Settings screenshot; the [private vulnerability reporting] API also returned `enabled: true`. Opening the reporting form as a signed-in non-maintainer remains unverified |
+| CodeQL code scanning | Default setup for GitHub Actions | Enabled with maintainer approval during the audit in #8, and confirmed by a settings screenshot. GitHub Actions is the only language (1/1), because the repository contains no other code. Default query suite, standard GitHub-hosted runner, scans on pushes and pull requests targeting `main` and protected branches, and a weekly scheduled scan. No advanced CodeQL workflow exists, so no analysis is duplicated |
+| Copilot Autofix | Enabled | Settings screenshot |
+| Code scanning failure thresholds | High or higher for security alerts; errors only for standard alerts | Settings screenshot |
 
-Changes made after 2026-12-14 were not verified. Most of these settings
-require authenticated access to inspect. Follow the
-[secret protection procedure], the [private reporting routes], and the
-[adoption guide] when checking them. Change a setting only with maintainer
-approval, and record the date and the result here. Further security
-verification belongs to #8.
+The alert counts are point-in-time observations. They do not show that no
+vulnerable dependency or exposed secret exists. CodeQL is not a required
+status check, and the `main` ruleset in #9 does not require it at this
+stage. When the repository
+gains Python code, confirm that default setup analyzes it, because the
+automatic addition of new languages was not verified.
+
+Changes made after 2026-12-14 were not verified. These settings require
+authenticated access to inspect, and a missing API property does not show
+that a feature is disabled. Follow the [secret protection procedure], the
+[private reporting routes], and the [adoption guide] when checking them.
+Change a setting only with maintainer approval, and record the date and the
+result here.
 
 ## Licensing
 
@@ -145,10 +159,12 @@ material.
 
 ## Limitations
 
-- The merge, Actions, and security settings above, except private
-  vulnerability reporting, rest on the maintainer's report. No screenshot of
-  this repository's settings was recorded, and the unauthenticated API does
-  not expose them.
+- The merge and Actions settings above rest on the maintainer's report. No
+  screenshot of them was recorded, and the unauthenticated API does not
+  expose them.
+- The dependency and code security settings rest on the maintainer's
+  screenshots summarized in #8. The screenshots are not stored in the
+  repository.
 - The issue chooser of this repository was not inspected separately, and
   the security reporting and support link targets were not opened.
 - The persistence of the fork pull request approval setting and the entries
@@ -156,6 +172,10 @@ material.
 - `main` has no ruleset or branch protection until #9. No enforcement test
   has been performed.
 - The reporting form has not been opened as a signed-in non-maintainer.
+- Push protection has not been tested with a blocked push.
+- The contents of the Dependabot auto-triage rule were not inspected.
+- Whether CodeQL default setup adds future languages automatically was not
+  verified.
 - The `dependencies` label does not exist yet.
 
 [adoption guide]: https://github.com/OpenTLV/.github/blob/main/docs/adoption.md

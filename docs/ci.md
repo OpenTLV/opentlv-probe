@@ -122,6 +122,10 @@ successful pull request runs, not from the workflow files. A required check
 from another app or a renamed job does not satisfy the rule, so pull
 requests stay blocked.
 
+CodeQL default setup also reports code scanning checks on pull requests. It
+is configured in the repository settings rather than in a workflow file, and
+it is not a required check; see the [governance record](governance.md#actions-and-dependency-security).
+
 ## Failure propagation
 
 - Every `run` step uses `bash` with `-e` and `-o pipefail`, set through
