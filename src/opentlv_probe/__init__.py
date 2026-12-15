@@ -19,6 +19,16 @@ from .adapter import (
     ResponseStatus,
 )
 from .canonical import canonicalize, definition_digest, file_digest
+from .evaluation import (
+    MISSING,
+    Change,
+    Difference,
+    Disposition,
+    Evaluation,
+    ReasonMatch,
+    Verdict,
+    evaluate,
+)
 from .execution import (
     AdapterCommand,
     CheckExecution,
@@ -41,6 +51,7 @@ from .model import (
     Unusable,
     UnusableCase,
 )
+from .reporting import REPORT_SCHEMA, CiReason, CiResult, Report, build_report, report_error
 from .selection import Excluded, Exclusion, Selection, SelectionPolicy, select
 from .snapshot import (
     CASE_SCHEMAS,
@@ -63,15 +74,23 @@ from .support import (
 __all__ = [
     "CASE_SCHEMAS",
     "LIFECYCLE_SCHEMAS",
+    "MISSING",
     "PROTOCOL_VERSIONS",
     "REGISTRY_SCHEMAS",
+    "REPORT_SCHEMA",
     "AdapterCommand",
     "Applicability",
     "Case",
+    "Change",
     "Check",
     "CheckExecution",
+    "CiReason",
+    "CiResult",
     "Collection",
     "Defect",
+    "Difference",
+    "Disposition",
+    "Evaluation",
     "Excluded",
     "Exclusion",
     "ExecutionControls",
@@ -83,6 +102,8 @@ __all__ = [
     "Limits",
     "Projection",
     "ProtocolViolation",
+    "ReasonMatch",
+    "Report",
     "Request",
     "Response",
     "ResponseStatus",
@@ -101,11 +122,15 @@ __all__ = [
     "SupportDeclaration",
     "Unusable",
     "UnusableCase",
+    "Verdict",
+    "build_report",
     "canonicalize",
     "decide",
     "definition_digest",
+    "evaluate",
     "execute",
     "file_digest",
     "load_snapshot",
+    "report_error",
     "select",
 ]

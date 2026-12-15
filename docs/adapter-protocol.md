@@ -12,10 +12,10 @@ document, the [JSON Schemas](#published-files), and the
 [example transcripts](#example-transcripts), an adapter can be written in
 any language without reading Probe source code.
 
-The experimental Python API of Probe runs adapter sessions as this
-document specifies; see [Probe's execution controls](#probes-execution-controls).
-The command-line interface does not run adapters yet. The report, which
-records the results and the controls, is tracked in [#21].
+Probe runs adapter sessions as this document specifies, through the
+`opentlv-probe run` command and the experimental Python API; see
+[Probe's execution controls](#probes-execution-controls). The [report]
+records the results and the effective controls.
 
 The key words "must", "must not", "should", and "may" are to be
 interpreted as described in [RFC 2119].
@@ -423,8 +423,8 @@ and none of them is a pass:
 | The adapter does not exit, or exits with a nonzero status, after the end of input | Reported as a failure of the session; responses already received are kept |
 
 Requests that Probe did not send in a terminated session are not run in
-that session. The report schema ([#21]) defines how each status is
-recorded and how it affects the exit code.
+that session. The [report] defines how each status is recorded and how it
+affects the exit code.
 
 ## Versioning and compatibility
 
@@ -482,9 +482,9 @@ The adapters and libraries that the transcripts name are fictitious.
 - Never report a verdict, and never read expectations.
 - Exit with status 0 at the end of input.
 
-[#21]: https://github.com/OpenTLV/opentlv-probe/issues/21
 [RFC 2119]: https://www.rfc-editor.org/rfc/rfc2119
 [consumer contract]: https://github.com/OpenTLV/opentlv-corpus/blob/main/docs/architecture.md#consumer-contract
+[report]: report.md
 [representation]: https://github.com/OpenTLV/opentlv-corpus/blob/main/docs/test-case-contract.md#representation
 [hello schema]: ../src/opentlv_probe/protocol/schemas/adapter-hello-1.schema.json
 [handshake schema]: ../src/opentlv_probe/protocol/schemas/adapter-handshake-1.schema.json

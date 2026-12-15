@@ -27,6 +27,8 @@ path = [
   "src/opentlv_probe/protocol/transcripts/1/decode.stdout.jsonl",
   "src/opentlv_probe/protocol/transcripts/1/limits.stdin.jsonl",
   "src/opentlv_probe/protocol/transcripts/1/limits.stdout.jsonl",
+  # Report schema (JSON), which has no comment syntax. See docs/report.md.
+  "src/opentlv_probe/report/schemas/report-1.schema.json",
 ]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Marek Cingel"

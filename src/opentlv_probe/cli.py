@@ -3,37 +3,53 @@
 
 """The `opentlv-probe` command-line interface.
 
-`opentlv-probe select` loads one collection of a Corpus snapshot offline,
-verifies it, and lists the checks that the lifecycle selection yields. It
-executes nothing. Its output is informational and not a report format:
+`opentlv-probe run` loads one collection of a Corpus snapshot offline,
+selects its checks, runs them in one session of an adapter, evaluates
+every observation, and writes the JSON report. Its exit code is the CI
+result of the report:
+
+- 0: successful, judged execution.
+- 1: failed execution or insufficient evidence, including zero judged
+  checks. An execution failure takes precedence over a mismatch.
+- 2: command-line misuse, including a case ID that the collection does not
+  contain, a snapshot path that is not a directory, and a report path
+  whose directory does not exist. No report is written.
+- 3: unresolved conformance mismatch.
+
+`opentlv-probe select` loads and verifies the same way and lists the checks
+that the selection yields. It executes nothing. Its output is informational
+and not a report format:
 
 - Standard output has one line per selected check: the check ID, the
   verified definition digest, and the lifecycle state, separated by tabs.
 - Standard error lists Corpus defects, excluded cases, and a summary.
 
-Exit codes:
-
-- 0: the snapshot has no Corpus defects and the selection is not empty.
-- 1: the snapshot has a Corpus defect, or the selection is empty.
-- 2: command-line misuse, including a case ID that the collection does not
-  contain and a snapshot path that is not a directory.
+Its exit code is 0 when the snapshot has no Corpus defects and the
+selection is not empty, 1 when it has a Corpus defect or the selection is
+empty, and 2 for command-line misuse.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
+import math
 import sys
 from collections.abc import Sequence
 from importlib.metadata import version
-from typing import TextIO
+from pathlib import Path
+from typing import Any, TextIO, cast
 
+from .execution import AdapterCommand, ExecutionControls, SessionResult, execute
 from .model import Collection
-from .selection import SelectionPolicy, select
-from .snapshot import SnapshotNotFound, is_case_id, load_snapshot
+from .reporting import build_report, report_error
+from .selection import Selection, SelectionPolicy, select
+from .snapshot import Snapshot, SnapshotNotFound, is_case_id, load_snapshot
 
 EXIT_SUCCESS = 0
 EXIT_FAILURE = 1
 EXIT_USAGE = 2
+EXIT_MISMATCH = 3
 
 PROGRAM = "opentlv-probe"
 
@@ -48,6 +64,40 @@ def _case_id(text: str) -> str:
     return text
 
 
+def _seconds(text: str) -> float:
+    try:
+        value = float(text)
+    except ValueError:
+        value = math.nan
+    if not math.isfinite(value) or value <= 0:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a positive number of seconds")
+    return value
+
+
+def _add_selection(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--corpus", required=True, metavar="DIR", help="directory of the pinned Corpus snapshot")
+    parser.add_argument(
+        "--collection",
+        choices=[collection.value for collection in Collection],
+        default=Collection.CONFORMANCE.value,
+        help="collection to load (default: conformance). Examples are never conformance evidence",
+    )
+    parser.add_argument(
+        "--case",
+        dest="cases",
+        action="append",
+        default=[],
+        type=_case_id,
+        metavar="ID",
+        help="consider only this case; repeat to name several. Lifecycle rules still apply",
+    )
+    parser.add_argument(
+        "--include-deprecated",
+        action="store_true",
+        help="also select deprecated cases. Invalid cases are never selected",
+    )
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog=PROGRAM,
@@ -55,6 +105,40 @@ def _parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--version", action="version", version=f"{PROGRAM} {version('opentlv-probe')}")
     commands = parser.add_subparsers(dest="command", required=True, metavar="command")
+
+    defaults = ExecutionControls()
+    run_parser = commands.add_parser(
+        "run",
+        help="run the selected checks with an adapter and write the report",
+        description=(
+            "Load and verify one collection of a Corpus snapshot offline, run the selected checks in one "
+            "session of the adapter, evaluate the observations, and write the JSON report. The exit code "
+            "is the CI result: 0 success, 1 failed execution or insufficient evidence, 2 misuse, "
+            "3 unresolved conformance mismatch."
+        ),
+    )
+    _add_selection(run_parser)
+    run_parser.add_argument(
+        "--report", required=True, metavar="FILE", help="file to write the JSON report to; - for standard output"
+    )
+    for name, default, what in (
+        ("handshake", defaults.handshake_timeout, "the handshake"),
+        ("response", defaults.response_timeout, "each response"),
+        ("exit", defaults.exit_timeout, "the exit after the end of input"),
+    ):
+        run_parser.add_argument(
+            f"--{name}-timeout",
+            type=_seconds,
+            default=default,
+            metavar="SECONDS",
+            help=f"timeout for {what} (default: {default:g})",
+        )
+    run_parser.add_argument(
+        "adapter",
+        nargs="+",
+        metavar="ADAPTER",
+        help="the adapter program and its arguments, after --; started directly, without a shell",
+    )
 
     select_parser = commands.add_parser(
         "select",
@@ -64,38 +148,17 @@ def _parser() -> argparse.ArgumentParser:
             "lifecycle log, and definition digests, and list the selected checks. Nothing is executed."
         ),
     )
-    select_parser.add_argument(
-        "--corpus", required=True, metavar="DIR", help="directory of the pinned Corpus snapshot"
-    )
-    select_parser.add_argument(
-        "--collection",
-        choices=[collection.value for collection in Collection],
-        default=Collection.CONFORMANCE.value,
-        help="collection to load (default: conformance). Examples are never conformance evidence",
-    )
-    select_parser.add_argument(
-        "--case",
-        dest="cases",
-        action="append",
-        default=[],
-        type=_case_id,
-        metavar="ID",
-        help="consider only this case; repeat to name several. Lifecycle rules still apply",
-    )
-    select_parser.add_argument(
-        "--include-deprecated",
-        action="store_true",
-        help="also select deprecated cases. Invalid cases are never selected",
-    )
+    _add_selection(select_parser)
     return parser
 
 
-def _select(arguments: argparse.Namespace, out: TextIO, err: TextIO) -> int:
+def _load(arguments: argparse.Namespace, err: TextIO) -> tuple[int, Snapshot | None, Selection | None]:
+    """Load and select. Return an exit code for misuse, the snapshot, and its selection if usable."""
     try:
         snapshot = load_snapshot(arguments.corpus, Collection(arguments.collection))
     except SnapshotNotFound as error:
         print(f"{PROGRAM}: error: {error}", file=err)
-        return EXIT_USAGE
+        return EXIT_USAGE, None, None
 
     for defect in snapshot.defects:
         print(f"defect: {defect.path}: {defect.code}: {defect.message}", file=err)
@@ -105,16 +168,25 @@ def _select(arguments: argparse.Namespace, out: TextIO, err: TextIO) -> int:
             f"found {_count(len(snapshot.defects), 'Corpus defect')}",
             file=err,
         )
-        return EXIT_FAILURE
+        return EXIT_SUCCESS, snapshot, None
 
     selection = select(snapshot, SelectionPolicy.of(arguments.cases, arguments.include_deprecated))
     if selection.unknown:
         names = ", ".join(selection.unknown)
         print(f"{PROGRAM}: error: the {snapshot.collection} collection has no case {names}", file=err)
-        return EXIT_USAGE
+        return EXIT_USAGE, snapshot, None
 
     for excluded in selection.excluded:
         print(f"excluded: {excluded.case_id}: {excluded.reason}: {excluded.detail}", file=err)
+    return EXIT_SUCCESS, snapshot, selection
+
+
+def _select(arguments: argparse.Namespace, out: TextIO, err: TextIO) -> int:
+    code, snapshot, selection = _load(arguments, err)
+    if code != EXIT_SUCCESS or snapshot is None:
+        return code
+    if selection is None:
+        return EXIT_FAILURE
     for check in selection.checks:
         print(f"{check.check_id}\t{check.digest}\t{check.state}", file=out)
 
@@ -132,15 +204,108 @@ def _select(arguments: argparse.Namespace, out: TextIO, err: TextIO) -> int:
     return EXIT_SUCCESS
 
 
+_COUNTS = (
+    ("selected", "selected"),
+    ("attempted", "attempted"),
+    ("judged", "judged"),
+    ("pass", "passed"),
+    ("fail", "failed"),
+    ("unsupported", "unsupported"),
+    ("not_applicable", "not applicable"),
+    ("error", "errors"),
+)
+
+
+def _report_path(text: str) -> Path | None:
+    """Return the report file, or `None` for standard output. Raise `ValueError` for misuse."""
+    if text == "-":
+        return None
+    path = Path(text)
+    if path.is_dir():
+        raise ValueError(f"the report path {text} is a directory")
+    if not path.absolute().parent.is_dir():
+        raise ValueError(f"the directory of the report path {text} does not exist")
+    return path
+
+
+def _run(arguments: argparse.Namespace, argv: Sequence[str], out: TextIO, err: TextIO) -> int:
+    try:
+        report_path = _report_path(arguments.report)
+    except ValueError as error:
+        print(f"{PROGRAM}: error: {error}", file=err)
+        return EXIT_USAGE
+
+    code, snapshot, selection = _load(arguments, err)
+    if code != EXIT_SUCCESS or snapshot is None:
+        return code
+
+    policy = SelectionPolicy.of(arguments.cases, arguments.include_deprecated)
+    sessions: list[SessionResult] = []
+    if selection is not None:
+        program, *program_arguments = arguments.adapter
+        command = AdapterCommand(program, tuple(program_arguments))
+        controls = ExecutionControls(
+            handshake_timeout=arguments.handshake_timeout,
+            response_timeout=arguments.response_timeout,
+            exit_timeout=arguments.exit_timeout,
+        )
+        session = execute(command, snapshot, selection.checks, controls)
+        sessions.append(session)
+        if session.detail:
+            print(f"session: {session.status}: {session.detail}", file=err)
+        else:
+            print(f"session: {session.status}", file=err)
+
+    report = build_report(
+        snapshot, policy, selection, sessions, corpus_path=arguments.corpus, command=[PROGRAM, *argv]
+    )
+    # Validate exactly the text that would be written, so that an invalid
+    # report is never published.
+    try:
+        text = report.to_json()
+        invalid = report_error(json.loads(text))
+    except (TypeError, ValueError) as error:
+        invalid = f"the report cannot be serialized: {error}"
+    if invalid is not None:
+        print(
+            f"{PROGRAM}: error: the report is invalid against its schema, so it was not written: {invalid}",
+            file=err,
+        )
+        return EXIT_FAILURE
+    try:
+        if report_path is None:
+            out.write(text)
+            out.flush()
+        else:
+            report_path.write_bytes(text.encode("utf-8"))
+    except OSError as error:
+        print(f"{PROGRAM}: error: cannot write the report: {error}", file=err)
+        return EXIT_FAILURE
+
+    implementations = cast(list[dict[str, Any]], report.document["implementations"])
+    for implementation in implementations:
+        counts = cast(dict[str, int], implementation["counts"])
+        summary = ", ".join(f"{counts[name]} {label}" for name, label in _COUNTS)
+        print(f"summary: {summary}", file=err)
+    if snapshot.collection is Collection.EXAMPLE:
+        print("note: example cases are never conformance evidence", file=err)
+    reasons = ", ".join(reason.value for reason in report.reasons) or "none"
+    print(f"result: {report.result} (exit code {report.exit_code}); reasons: {reasons}", file=err)
+    return report.exit_code
+
+
 def main(argv: Sequence[str] | None = None, out: TextIO | None = None, err: TextIO | None = None) -> int:
     """Run the command line and return its exit code."""
     out = out if out is not None else sys.stdout
     err = err if err is not None else sys.stderr
+    arguments_list = list(sys.argv[1:] if argv is None else argv)
     parser = _parser()
     try:
-        arguments = parser.parse_args(argv)
+        arguments = parser.parse_args(arguments_list)
     except SystemExit as exit_:
         return exit_.code if isinstance(exit_.code, int) else EXIT_USAGE
+    if arguments.command == "run":
+        return _run(arguments, arguments_list, out, err)
     return _select(arguments, out, err)
 
 
