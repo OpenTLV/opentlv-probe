@@ -66,11 +66,11 @@ checked.
 
 ## Corpus test data
 
-`tests/data/` holds unmodified files of an OpenTLV Corpus release, which the
-tests load as a snapshot. They have the same copyright holder and the same
-MIT license in the Corpus, and `REUSE.toml` records both for each copied
-path. The [test data](../tests/data/README.md) names the release and commit
-they come from.
+The tests read case data, schemas and lifecycle logs from an external
+Corpus checkout, where the files retain their licensing metadata.
+Probe's scripted observations in `tests/data/phase-1-responses.json`
+carry the MIT license recorded in `REUSE.toml`. See the [test data
+inventory](../tests/data/README.md) for the source revision and setup.
 
 ## Third-party material
 

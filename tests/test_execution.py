@@ -394,6 +394,16 @@ class ExitFailureTest(ExecutionTestCase):
 
 
 class StreamBoundTest(ExecutionTestCase):
+    def test_simultaneous_pressure_on_both_pipes(self) -> None:
+        size = 1024 * 1024
+        controls = ExecutionControls(record_limit=size + 1024, stderr_limit=4096)
+        result = self.run_stub("both-streams", controls, size=str(size))
+        self.assertEqual(result.status, SessionStatus.COMPLETED, result.detail)
+        self.assertEqual(self.statuses(result), [ExecutionStatus.COMPLETED] * 3)
+        self.assertEqual(result.stderr.size, 3 * size)
+        self.assertTrue(result.stderr.truncated)
+        self.assertEqual(result.stderr.data, b"e" * controls.stderr_limit)
+
     def test_full_standard_error_does_not_block_standard_output(self) -> None:
         # Each request writes 1 MiB to standard error before its response,
         # far more than a pipe buffer holds.

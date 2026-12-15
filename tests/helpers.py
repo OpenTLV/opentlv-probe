@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import shutil
 import tempfile
 import unittest
@@ -15,8 +16,9 @@ from typing import Any
 
 from opentlv_probe import file_digest
 
-SNAPSHOT = Path(__file__).resolve().parent / "data" / "corpus-0.1.0"
-"""The unmodified files of the pinned Corpus release, see data/README.md."""
+CORPUS_REVISION = "07e8541618ca216a83d4c7d995eadf5e58291cbb"
+SNAPSHOT = Path(os.environ.get("OPENTLV_CORPUS", Path(__file__).resolve().parents[2] / "opentlv-corpus")).resolve()
+"""The external Corpus checkout used by the tests, see data/README.md."""
 
 # Definition digests published in the digest vectors of the universal test
 # case contract. They are expected values, never computed by Probe.
@@ -40,7 +42,7 @@ FIRST = {"operation": "decode", "strictness": "strict", "view": "first"}
 
 
 class SnapshotCopy:
-    """A temporary, editable copy of the pinned snapshot.
+    """A temporary snapshot with the pinned schemas, registry, logs, and examples.
 
     `owner` is a test, which removes the copy after the test, or a test
     class, which removes it after all tests of the class.
@@ -53,7 +55,14 @@ class SnapshotCopy:
         else:
             owner.addClassCleanup(directory.cleanup)
         self.root = Path(directory.name) / "corpus"
-        shutil.copytree(SNAPSHOT, self.root)
+        # Copy only the inputs a synthetic snapshot needs from the checkout.
+        self.root.mkdir()
+        for name in (REGISTRY, CONFORMANCE_LOG, EXAMPLE_LOG):
+            target = self.root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(SNAPSHOT / name, target)
+        for directory_name in ("schemas", "examples/cases"):
+            shutil.copytree(SNAPSHOT / directory_name, self.root / directory_name)
 
     def path(self, relative: str) -> Path:
         return self.root / relative

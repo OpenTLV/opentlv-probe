@@ -86,7 +86,7 @@ class SelectCommandTest(unittest.TestCase):
         self.assertIn("excluded: example.case.000003: deprecated:", err)
 
     def test_empty_selection_fails(self) -> None:
-        code, out, err = run("select", "--corpus", str(SNAPSHOT))
+        code, out, err = run("select", "--corpus", str(SnapshotCopy(self).root))
         self.assertEqual((code, out), (1, ""))
         self.assertIn("selected 0 checks of 0 cases from the conformance collection", err)
 
@@ -115,8 +115,8 @@ class UsageTest(unittest.TestCase):
         return err
 
     def test_unknown_case(self) -> None:
-        err = self.assert_usage_error("select", "--corpus", str(SNAPSHOT), "--case", "fixed.flat.000001")
-        self.assertIn("has no case fixed.flat.000001", err)
+        err = self.assert_usage_error("select", "--corpus", str(SNAPSHOT), "--case", "fixed.flat.000019")
+        self.assertIn("has no case fixed.flat.000019", err)
 
     def test_malformed_case_id(self) -> None:
         self.assertIn("is not a case ID", self.assert_usage_error("select", "--corpus", str(SNAPSHOT), "--case", "x"))

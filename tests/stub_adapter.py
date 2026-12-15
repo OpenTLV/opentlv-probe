@@ -16,8 +16,8 @@ from Probe. Parameters:
   `subject`, the four subject and request members of a request, and the
   `response` to it without `type` and `id`. A request whose members equal
   a subject gets that response; any other request gets the default
-  acceptance. The evaluation tests inject observations this way, without
-  any format logic in the stub.
+  acceptance, or a bad-request response in scripted mode. Tests inject
+  observations this way without any format logic in the stub.
 - `size=N`: the number of bytes for the flood and overlong modes.
 """
 
@@ -27,6 +27,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 
 FIXED = "urn:opentlv:corpus:standard:fixed:1"
@@ -118,6 +119,9 @@ def main() -> None:
             if entry["subject"] == subject:
                 response = {"type": "response", "id": request["id"], **entry["response"]}  # type: ignore[dict-item]
                 break
+        else:
+            if mode == "scripted":
+                response = {"type": "response", "id": request["id"], "status": "bad-request", "detail": "unknown subject"}
         if mode == "contaminate":
             stdout.write(b"decoding 1 element\n")
         elif mode == "invalid-response":
@@ -165,6 +169,17 @@ def main() -> None:
         elif mode == "stderr-flood":
             sys.stderr.buffer.write(b"e" * (size - 1) + b"\n")
             sys.stderr.buffer.flush()
+        elif mode == "both-streams":
+            # Keep both pipes busy with a valid padded record and diagnostics.
+            def diagnostics() -> None:
+                sys.stderr.buffer.write(b"e" * size)
+                sys.stderr.buffer.flush()
+
+            writer = threading.Thread(target=diagnostics)
+            writer.start()
+            write(response, b" " * size + b"\n")
+            writer.join()
+            continue
         write(response, b"\r\n" if mode == "crlf" else b"\n")
 
     if mode == "ignore-eof":
