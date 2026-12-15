@@ -50,7 +50,7 @@ def schema_path(identity: str) -> str | None:
     return f"schemas/{match.group(1)}-{match.group(2)}.schema.json"
 
 
-def _external_reference(schema: JsonValue) -> str | None:
+def external_reference(schema: JsonValue) -> str | None:
     pending = [schema]
     while pending:
         item = pending.pop()
@@ -64,7 +64,7 @@ def _external_reference(schema: JsonValue) -> str | None:
     return None
 
 
-def _shorten(text: str) -> str:
+def shorten(text: str) -> str:
     text = " ".join(text.split())
     if len(text) <= _MESSAGE_LIMIT:
         return text
@@ -109,13 +109,13 @@ class SchemaStore:
             raise SchemaUnavailable(relative, "schema.identity", f"$id is not {identity}")
         if schema.get("$schema") != DIALECT:
             raise SchemaUnavailable(relative, "schema.dialect", "schema does not use JSON Schema Draft 2020-12")
-        external = _external_reference(schema)
+        external = external_reference(schema)
         if external is not None:
             raise SchemaUnavailable(relative, "schema.reference", f"schema refers outside itself: {external}")
         try:
             Draft202012Validator.check_schema(schema)
         except JsonSchemaError as error:
-            raise SchemaUnavailable(relative, "schema.invalid", _shorten(error.message)) from None
+            raise SchemaUnavailable(relative, "schema.invalid", shorten(error.message)) from None
         validator = Draft202012Validator(
             schema,
             registry=Registry(),
@@ -139,4 +139,4 @@ class SchemaStore:
         if error is None:
             return None
         pointer = "".join(f"/{part}" for part in error.absolute_path) or "/"
-        return f"{pointer}: {_shorten(error.message)}"
+        return f"{pointer}: {shorten(error.message)}"

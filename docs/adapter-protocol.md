@@ -12,8 +12,10 @@ document, the [JSON Schemas](#published-files), and the
 [example transcripts](#example-transcripts), an adapter can be written in
 any language without reading Probe source code.
 
-Probe does not execute adapters yet. Execution, response validation, and
-process control are tracked in [#18], and the report in [#21].
+The experimental Python API of Probe runs adapter sessions as this
+document specifies; see [Probe's execution controls](#probes-execution-controls).
+The command-line interface does not run adapters yet. The report, which
+records the results and the controls, is tracked in [#21].
 
 The key words "must", "must not", "should", and "may" are to be
 interpreted as described in [RFC 2119].
@@ -23,6 +25,7 @@ interpreted as described in [RFC 2119].
 - [Overview](#overview)
 - [Published files](#published-files)
 - [Process and streams](#process-and-streams)
+- [Probe's execution controls](#probes-execution-controls)
 - [Records](#records)
 - [Session](#session)
 - [Hello](#hello)
@@ -106,6 +109,41 @@ transcript against these schemas in CI.
   of expectations. Each request must be independent: an observation must
   not depend on earlier requests, because Probe may run requests in any
   order and in more than one adapter process.
+
+## Probe's execution controls
+
+This section describes how the current Probe implements the rules above.
+The values are defaults of the Python API, `ExecutionControls`, and they
+are not part of the protocol: a test execution configuration may change
+them, and an adapter must not depend on them.
+
+| Control | Default | Meaning |
+| --- | --- | --- |
+| Handshake timeout | 30 s | From the start of the adapter to its complete handshake |
+| Response timeout | 30 s | From sending a request to its complete response |
+| Exit timeout | 10 s | From the end of input to the exit of the adapter and the end of its standard output |
+| Record limit | 4 MiB | The bytes of one line of standard output, without its line feed |
+| Standard error limit | 64 KiB | The last bytes of standard error that Probe keeps |
+
+- **Concurrency.** Probe writes standard input and reads standard output
+  and standard error in separate threads, so an adapter that writes much
+  to standard error, or reads its input late, never blocks Probe. Probe
+  stops buffering a line of standard output at the record limit and
+  reports a protocol error without waiting for its line feed.
+- **Process tree.** On Windows, the adapter starts suspended, joins a job
+  object that does not permit breakaway, and only then runs, so every
+  descendant belongs to the job. On Linux and macOS, the adapter leads a
+  new session and process group. When the session ends, Probe kills every
+  process left in the job or the process group, also after a successful
+  session. On Linux and macOS, a descendant that leaves the process group,
+  for example by calling `setsid`, escapes this cleanup, so an adapter
+  must not detach its descendants.
+- **Exit.** An adapter that exits while one of its descendants keeps
+  standard output open is treated as having closed standard output once
+  the output it wrote has been read.
+- **Environment.** The adapter receives the environment of the test
+  execution configuration, or Probe's environment when the configuration
+  gives none, and the working directory of the configuration or Probe's.
 
 ## Records
 
@@ -443,7 +481,6 @@ The adapters and libraries that the transcripts name are fictitious.
 - Never report a verdict, and never read expectations.
 - Exit with status 0 at the end of input.
 
-[#18]: https://github.com/OpenTLV/opentlv-probe/issues/18
 [#21]: https://github.com/OpenTLV/opentlv-probe/issues/21
 [RFC 2119]: https://www.rfc-editor.org/rfc/rfc2119
 [consumer contract]: https://github.com/OpenTLV/opentlv-corpus/blob/main/docs/architecture.md#consumer-contract

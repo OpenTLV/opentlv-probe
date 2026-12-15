@@ -206,7 +206,9 @@ git ls-remote https://github.com/actions/checkout refs/tags/v7.0.1
 - No full CI, release workflow, or publication credentials exist yet; see
   [deferred release work](governance.md#deferred-release-work).
 - The tests run only with CPython 3.11 on Ubuntu 24.04 x86-64. No job tests
-  later Python versions or other platforms.
+  later Python versions or other platforms. In particular, adapter process
+  tree cleanup with Windows job objects is tested only locally, and no
+  check runs on macOS.
 
 [actionlint]: https://github.com/rhysd/actionlint
 [actionlint release]: https://github.com/rhysd/actionlint/releases/tag/v1.7.12

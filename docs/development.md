@@ -180,14 +180,21 @@ The `quality` job runs the same commands; see
 | `test_boundary.py` | The snapshot boundary: symbolic links and Windows junctions to files and directories inside and outside the snapshot, entries that are not regular files, and paths that are not plain |
 | `test_lifecycle.py` | Projection of the example lifecycle log, revision and deprecation digests, tampering, transitions, replacements, and the phase boundary |
 | `test_selection.py` | Default, deprecated, and explicit selection, and the exclusion of invalid, defective, and unsupported cases |
-| `test_support.py` | Unsupported and not applicable decisions from a support declaration |
+| `test_support.py` | Unsupported and not applicable decisions from a support declaration, including configuration schemas and the capabilities of each edition |
 | `test_protocol.py` | The installed adapter protocol schemas, every record and the session order of each example transcript, and the request and response forms that the schemas permit and refuse |
+| `test_adapter.py` | Reading adapter records: strict JSON lines, handshake validation and declarations, response correlation and limits, and requests that carry only the subject |
+| `test_execution.py` | Adapter sessions with the stub adapter `stub_adapter.py`: correlation without oracle leakage, support decisions from the handshake, protocol errors, contaminated standard output, crashes, timeouts, exit failures, stream bounds under pressure, and the cleanup of descendant processes |
 | `test_cli.py` | The command, its output and exit codes, the module entry point, and that no Corpus contributor tool runs |
 
 The symbolic link tests are skipped where the account cannot create
 symbolic links, such as Windows without the privilege or Developer Mode, and
 the junction tests run only on Windows. CI runs the symbolic link tests on
 Linux.
+
+The execution tests start `stub_adapter.py` as a real child process with
+the base interpreter of the running Python, so each test takes up to about
+a second. They verify process tree cleanup with job objects on Windows and
+with process groups on Linux and macOS; CI covers only Linux.
 
 Expected digests always come from the published Corpus contract. A test
 never compares a digest with one that Probe computed, except to build a
