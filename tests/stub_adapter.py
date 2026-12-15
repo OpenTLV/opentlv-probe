@@ -12,6 +12,12 @@ from Probe. Parameters:
 - `pidfile=PATH`: start a sleeping grandchild that inherits the standard
   streams, and write its process ID to PATH.
 - `handshake=PATH`: write the JSON document in PATH as the handshake.
+- `responses=PATH`: the JSON document in PATH is a list of objects with a
+  `subject`, the four subject and request members of a request, and the
+  `response` to it without `type` and `id`. A request whose members equal
+  a subject gets that response; any other request gets the default
+  acceptance. The evaluation tests inject observations this way, without
+  any format logic in the stub.
 - `size=N`: the number of bytes for the flood and overlong modes.
 """
 
@@ -93,6 +99,11 @@ def main() -> None:
     if mode == "close-stdin":
         time.sleep(FOREVER)
 
+    responses: list[dict[str, object]] = []
+    if "responses" in parameters:
+        with open(parameters["responses"], encoding="utf-8") as file:
+            responses = json.load(file)
+
     count = 0
     while True:
         line = read()
@@ -102,6 +113,11 @@ def main() -> None:
         count += 1
         response: dict[str, object] = {"type": "response", "id": request["id"], "status": "completed"}
         response["observation"] = {"outcome": "accept", "elements": []}
+        subject = {name: request[name] for name in ("standard", "configuration", "input", "request")}
+        for entry in responses:
+            if entry["subject"] == subject:
+                response = {"type": "response", "id": request["id"], **entry["response"]}  # type: ignore[dict-item]
+                break
         if mode == "contaminate":
             stdout.write(b"decoding 1 element\n")
         elif mode == "invalid-response":

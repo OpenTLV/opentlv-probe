@@ -184,7 +184,10 @@ The `quality` job runs the same commands; see
 | `test_protocol.py` | The installed adapter protocol schemas, every record and the session order of each example transcript, and the request and response forms that the schemas permit and refuse |
 | `test_adapter.py` | Reading adapter records: strict JSON lines, handshake validation and declarations, response correlation and limits, and requests that carry only the subject |
 | `test_execution.py` | Adapter sessions with the stub adapter `stub_adapter.py`: refused checks of invalid cases and checks that do not match their case, correlation without oracle leakage, support decisions from the handshake, protocol errors, contaminated standard output, standard input closed early, crashes, timeouts, exit failures, stream bounds under pressure, and the cleanup of descendant processes |
-| `test_cli.py` | The command, its output and exit codes, the module entry point, and that no Corpus contributor tool runs |
+| `test_evaluation.py` | Structural comparison, permitted alternatives, reason matching, differences, verdicts without an observation, and diagnostics that never affect a result, with injected observations against unchanged expectations |
+| `test_report.py` | The published report schema, the report of each session outcome, every condition of the CI result and its precedence, and reports that the schema refuses |
+| `test_run.py` | The `run` command with the stub adapter: each exit code, reports of success and failure, observations from the published `decode` transcript, injected wrong observations, limits and support conflicts, zero judged checks, and misuse without a report |
+| `test_cli.py` | The `select` command, its output and exit codes, the module entry point, and that no Corpus contributor tool runs |
 
 The symbolic link tests are skipped where the account cannot create
 symbolic links, such as Windows without the privilege or Developer Mode, and

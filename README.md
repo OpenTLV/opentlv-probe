@@ -5,34 +5,33 @@ SPDX-License-Identifier: MIT
 
 # OpenTLV Probe
 
-OpenTLV Probe will be the generic test runner for the [OpenTLV Corpus]. It
-will run reviewed Corpus test cases against TLV implementations through
-adapters, compare each observation with the Corpus expectation, and write a
-reproducible JSON report. One runner will serve every Corpus domain. Probe
-will contain no format-specific logic and no adapter for a concrete library.
+OpenTLV Probe is the generic test runner for the [OpenTLV Corpus]. It runs
+reviewed Corpus test cases against TLV implementations through adapters,
+compares each observation with the Corpus expectation, and writes a
+reproducible JSON report. One runner serves every Corpus domain. Probe
+contains no format-specific logic and no adapter for a concrete library.
 
 ## Status
 
 Probe is under development and has no release. The installable package
 provides the `opentlv-probe` command-line interface and an experimental
 Python API. They load one collection of a Corpus snapshot offline, validate
-it, verify its definition digests, project its lifecycle, and list the
-checks that the selection yields, as described in [usage](#usage). The
-Python API also runs one adapter session of version 1 of the
+it, verify its definition digests, project its lifecycle, and select its
+checks. They run the checks in one adapter session of version 1 of the
 [adapter protocol] ([#19]) with bounded streams, timeouts, and process tree
-cleanup, and returns an execution status for each check ([#18]). The
-command-line interface does not run adapters yet, and Probe does not
-evaluate observations or write reports yet. The repository has no report
-schema. The
+cleanup ([#18]), evaluate each observation, and write a JSON report that
+validates against the published [report schema](docs/report.md), with the
+exit code as the CI result ([#21]), as described in [usage](#usage). The
 [development readiness](docs/governance.md#development-readiness) record
 lists the bootstrap evidence and the deferred release work.
 
 The design below was approved in [#16]. Phase 2 of [#16] delivers the first
 minimal runner, and its child issues track each part. Loading, selection,
 and digest verification are implemented ([#22]), and so are the support
-checks from the adapter handshake and bounded adapter execution ([#18]).
-Evaluation, reports, and the exit codes of a test execution are planned. The Corpus [consumer contract] and [universal test case contract]
-define the data that Probe consumes.
+checks from the adapter handshake, bounded adapter execution ([#18]), and
+evaluation, reports, and exit codes ([#21]). The Corpus
+[consumer contract] and [universal test case contract] define the data that
+Probe consumes.
 
 ## Responsibilities
 
@@ -42,7 +41,7 @@ define the data that Probe consumes.
 | [OpenTLV Corpus] | Reviewed test cases, normative domain contracts, the case contract and schemas, identities, lifecycle, and the definition digest | Execution, protocols, comparison code, reports, adapters |
 | [OpenTLV TestLab] | Concrete library adapters, dependency pins, test execution configurations, hosted integration, and evidence | Expectations, the case contract, Probe's generic logic |
 
-## Planned design
+## Design
 
 ### Runtime and interfaces
 
@@ -50,7 +49,7 @@ define the data that Probe consumes.
   `pyproject.toml`, with typed interfaces and `jsonschema` as a regular
   runtime dependency.
 - **Command-line interface.** The CLI is the supported way to run Probe. A
-  standard test execution will need no user-written Python.
+  standard test execution needs no user-written Python.
 - **Python API.** The Python API, the names that the `opentlv_probe`
   package exports, is experimental and unstable. Its interfaces may change
   in any release. The CLI and the API share one generic engine. API
@@ -67,7 +66,7 @@ define the data that Probe consumes.
    cases normatively, even when selected by ID. Examples and schema fixtures
    are not conformance evidence.
 3. **Verify digests.** Verify each case against its definition digest with
-   an independent implementation. Probe will not import or run Corpus
+   an independent implementation. Probe does not import or run Corpus
    contributor scripts.
 4. **Execute.** Run each adapter as a separate process that speaks a
    versioned JSON Lines protocol. The adapter declares its identity,
@@ -80,8 +79,9 @@ define the data that Probe consumes.
    generically, by structural equality and permitted alternatives, and
    report rejection reason matching separately. Write a JSON report that
    validates against a published, versioned schema and records check IDs,
-   definition digests, observations, versions, and reproduction
-   information.
+   definition digests, observations, differences, versions, reproduction
+   information, and the selected, attempted, and judged counts of each
+   implementation. The [report](docs/report.md) specification defines it.
 
 The [adapter protocol] specification, its JSON Schemas, and example
 transcripts are published together, so that an adapter can be written in
@@ -90,10 +90,10 @@ adapter for the OpenTLV library.
 
 ### Results and exit codes
 
-Reports will keep execution status, conformance verdict, reason match,
-finding disposition, and CI result separate. A crash or timeout is an
-execution error, never a rejection or proof of a library defect. The exit
-code will express the CI result:
+Reports keep execution status, conformance verdict, reason match, finding
+disposition, and CI result separate. A crash or timeout is an execution
+error, never a rejection or proof of a library defect. The exit code
+expresses the CI result:
 
 | Exit code | Meaning |
 | --- | --- |
@@ -102,7 +102,8 @@ code will express the CI result:
 | 2 | Command-line misuse |
 | 3 | Unresolved conformance mismatch |
 
-An execution failure takes precedence over a mismatch.
+An execution failure takes precedence over a mismatch. Before triage,
+every conformance mismatch is unresolved.
 
 ### Not planned for the first runner
 
@@ -119,9 +120,20 @@ Install Probe with Python 3.11 or later from a checkout of this repository:
 python -m pip install .
 ```
 
-The installation provides the `opentlv-probe` command. `select` loads one
-collection of a Corpus snapshot, verifies it, and lists the checks that the
-selection yields. It executes nothing:
+The installation provides the `opentlv-probe` command. `run` loads one
+collection of a Corpus snapshot, verifies it, runs the selected checks with
+an adapter, and writes the report. Everything after `--` is the adapter
+command, which Probe starts without a shell:
+
+```sh
+opentlv-probe run --corpus path/to/opentlv-corpus --report report.json -- path/to/adapter
+```
+
+The [report](docs/report.md#writing-a-report) specification lists the
+options of `run`, the report members, and how the exit code is decided.
+
+`select` loads and verifies the collection the same way and lists the
+checks that the selection yields. It executes nothing:
 
 ```sh
 opentlv-probe select --corpus path/to/opentlv-corpus
@@ -134,10 +146,13 @@ opentlv-probe select --corpus path/to/opentlv-corpus
 | `--case ID` | Consider only the named case. Repeat it to name several. The lifecycle rules still apply |
 | `--include-deprecated` | Also select deprecated cases |
 
-Standard output has one line per selected check, with the check ID, the
-verified definition digest, and the lifecycle state, separated by tabs.
-Standard error lists Corpus defects, excluded cases, and a summary. This
-output is informational; it is not the planned report format.
+The options of `select` are also options of `run`. Standard output has one
+line per selected check, with the check ID, the verified definition digest,
+and the lifecycle state, separated by tabs. Standard error lists Corpus
+defects, excluded cases, and a summary. This output is informational; it
+is not the report format.
+
+The exit codes of `select`:
 
 | Exit code | Meaning |
 | --- | --- |
@@ -204,11 +219,12 @@ imports or runs Corpus contributor tools.
 
 | Path | Contents |
 | --- | --- |
-| `src/opentlv_probe/` | The Probe package: command-line interface, snapshot boundary, loader, digest, lifecycle projection, selection, support decisions, adapter protocol records, and bounded adapter execution |
+| `src/opentlv_probe/` | The Probe package: command-line interface, snapshot boundary, loader, digest, lifecycle projection, selection, support decisions, adapter protocol records, bounded adapter execution, evaluation, and reports |
 | `src/opentlv_probe/protocol/` | The JSON Schemas and example transcripts of the [adapter protocol] |
+| `src/opentlv_probe/report/` | The JSON Schema of the [report](docs/report.md) |
 | `tests/` | Unit tests, the Probe-owned stub adapter, and the pinned Corpus test snapshot in `tests/data/` |
 | `pyproject.toml` | Package metadata, the runtime dependency, and the command entry point |
-| `docs/` | The adapter protocol specification, contributor documentation, and the governance record |
+| `docs/` | The adapter protocol and report specifications, contributor documentation, and the governance record |
 | `LICENSES/` | License texts referenced by the SPDX metadata |
 | `.github/` | Workflows and Dependabot configuration |
 
@@ -246,6 +262,7 @@ carries SPDX copyright and license metadata, as described in
 [#16]: https://github.com/OpenTLV/opentlv-probe/issues/16
 [#18]: https://github.com/OpenTLV/opentlv-probe/issues/18
 [#19]: https://github.com/OpenTLV/opentlv-probe/issues/19
+[#21]: https://github.com/OpenTLV/opentlv-probe/issues/21
 [#22]: https://github.com/OpenTLV/opentlv-probe/issues/22
 [adapter protocol]: docs/adapter-protocol.md
 [OpenTLV Corpus]: https://github.com/OpenTLV/opentlv-corpus
