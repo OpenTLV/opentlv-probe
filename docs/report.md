@@ -39,7 +39,8 @@ and the CI result, which is also the exit code of the command.
 
 Probe writes a report for every test execution that reaches the snapshot,
 including one whose collection is unusable or whose adapter fails. It
-writes no report for command-line misuse.
+writes no report for command-line misuse, and never writes a report that
+is invalid against the schema.
 
 ## Published file
 
@@ -50,10 +51,11 @@ writes no report for command-line misuse.
 The schema uses JSON Schema Draft 2020-12, refers only within itself, and
 is part of the Probe package. Every object that it defines is closed,
 except the objects that Probe copies unchanged from the Corpus or the
-adapter: `expect`, `handshake`, and `response`. Probe validates each report
-against the schema before it exits; a report that fails this check makes
-the command exit with status 1. The tests validate success and failure
-reports in CI.
+adapter: `expect`, `handshake`, and `response`. Probe validates the exact
+text of each report against the schema before it writes it. A report that
+fails this check, which only a defect in Probe can cause, is not written:
+the command reports the first violation on standard error and exits with
+status 1. The tests validate success and failure reports in CI.
 
 ## Writing a report
 
@@ -205,7 +207,7 @@ Exit code 2 means command-line misuse, such as a missing option, a case ID
 that the collection does not contain, a snapshot path that is not a
 directory, or a report path whose directory does not exist; then Probe
 writes no report. Exit code 1 is also used when the report cannot be
-written or is invalid against its schema.
+written, or is invalid against its schema and therefore not written.
 
 A deprecated case is still correct and is judged like an active one when
 it is selected. Invalid cases are never selected or executed. A report of

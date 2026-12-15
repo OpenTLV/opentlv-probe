@@ -32,6 +32,7 @@ empty, and 2 for command-line misuse.
 from __future__ import annotations
 
 import argparse
+import json
 import math
 import sys
 from collections.abc import Sequence
@@ -258,8 +259,19 @@ def _run(arguments: argparse.Namespace, argv: Sequence[str], out: TextIO, err: T
     report = build_report(
         snapshot, policy, selection, sessions, corpus_path=arguments.corpus, command=[PROGRAM, *argv]
     )
-    text = report.to_json()
-    invalid = report_error(report.document)
+    # Validate exactly the text that would be written, so that an invalid
+    # report is never published.
+    try:
+        text = report.to_json()
+        invalid = report_error(json.loads(text))
+    except (TypeError, ValueError) as error:
+        invalid = f"the report cannot be serialized: {error}"
+    if invalid is not None:
+        print(
+            f"{PROGRAM}: error: the report is invalid against its schema, so it was not written: {invalid}",
+            file=err,
+        )
+        return EXIT_FAILURE
     try:
         if report_path is None:
             out.write(text)
@@ -277,9 +289,6 @@ def _run(arguments: argparse.Namespace, argv: Sequence[str], out: TextIO, err: T
         print(f"summary: {summary}", file=err)
     if snapshot.collection is Collection.EXAMPLE:
         print("note: example cases are never conformance evidence", file=err)
-    if invalid is not None:
-        print(f"{PROGRAM}: error: the report is invalid against its schema: {invalid}", file=err)
-        return EXIT_FAILURE
     reasons = ", ".join(reason.value for reason in report.reasons) or "none"
     print(f"result: {report.result} (exit code {report.exit_code}); reasons: {reasons}", file=err)
     return report.exit_code

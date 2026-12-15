@@ -22,11 +22,12 @@ import unittest
 from importlib.resources import files
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 from helpers import DIGEST_COMPLETE, REGISTRY, SNAPSHOT, SnapshotCopy
 from stub_adapter import HANDSHAKE as STUB_HANDSHAKE
 
-from opentlv_probe import REPORT_SCHEMA, report_error
+from opentlv_probe import REPORT_SCHEMA, build_report, report_error
 from opentlv_probe.cli import main
 
 STUB = Path(__file__).resolve().parent / "stub_adapter.py"
@@ -219,6 +220,31 @@ class OutputTest(RunTestCase):
         self.assertFalse(self.report.exists())
         self.assertFalse(document["corpus"]["conformance_evidence"])
         self.assertIn("never conformance evidence", err)
+
+    def test_invalid_report_is_never_written(self) -> None:
+        def corrupt_exit_code(document: dict[str, Any]) -> None:
+            document["ci"]["exit_code"] = 7
+
+        def unserializable(document: dict[str, Any]) -> None:
+            document["selection"]["cases"] = {"example.case.000001"}
+
+        for corrupt in (corrupt_exit_code, unserializable):
+
+            def build(*arguments: Any, corrupt: Any = corrupt, **options: Any) -> Any:
+                report = build_report(*arguments, **options)
+                corrupt(report.document)
+                return report
+
+            for target in ("-", str(self.report)):
+                with self.subTest(corrupt=corrupt.__name__, target=target):
+                    with mock.patch("opentlv_probe.cli.build_report", build):
+                        code, out, err = self.example(
+                            report=target, responses=self.responses_file(transcript_responses())
+                        )
+                    self.assertEqual((code, out), (1, ""), err)
+                    self.assertIn("the report is invalid against its schema, so it was not written", err)
+                    self.assertNotIn("(exit code", err)
+                    self.assertFalse(self.report.exists())
 
 
 class MisuseTest(RunTestCase):
