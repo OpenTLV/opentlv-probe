@@ -17,20 +17,21 @@ Probe is under development and has no release. The installable package
 provides the `opentlv-probe` command-line interface and an experimental
 Python API. They load one collection of a Corpus snapshot offline, validate
 it, verify its definition digests, project its lifecycle, and list the
-checks that the selection yields, as described in [usage](#usage). Probe
-does not execute adapters, evaluate observations, or write reports yet.
-Version 1 of the [adapter protocol] is published with its JSON Schemas and
-example transcripts ([#19]), but Probe does not run it yet. The repository
-has no report schema. The
+checks that the selection yields, as described in [usage](#usage). The
+Python API also runs one adapter session of version 1 of the
+[adapter protocol] ([#19]) with bounded streams, timeouts, and process tree
+cleanup, and returns an execution status for each check ([#18]). The
+command-line interface does not run adapters yet, and Probe does not
+evaluate observations or write reports yet. The repository has no report
+schema. The
 [development readiness](docs/governance.md#development-readiness) record
 lists the bootstrap evidence and the deferred release work.
 
 The design below was approved in [#16]. Phase 2 of [#16] delivers the first
 minimal runner, and its child issues track each part. Loading, selection,
-and digest verification are implemented ([#22]). Support checks exist as a
-generic decision in the Python API, waiting for the adapter handshake.
-Execution, evaluation, reports, and the exit codes of a test execution are
-planned. The Corpus [consumer contract] and [universal test case contract]
+and digest verification are implemented ([#22]), and so are the support
+checks from the adapter handshake and bounded adapter execution ([#18]).
+Evaluation, reports, and the exit codes of a test execution are planned. The Corpus [consumer contract] and [universal test case contract]
 define the data that Probe consumes.
 
 ## Responsibilities
@@ -203,9 +204,9 @@ imports or runs Corpus contributor tools.
 
 | Path | Contents |
 | --- | --- |
-| `src/opentlv_probe/` | The Probe package: command-line interface, snapshot boundary, loader, digest, lifecycle projection, selection, and support decisions |
+| `src/opentlv_probe/` | The Probe package: command-line interface, snapshot boundary, loader, digest, lifecycle projection, selection, support decisions, adapter protocol records, and bounded adapter execution |
 | `src/opentlv_probe/protocol/` | The JSON Schemas and example transcripts of the [adapter protocol] |
-| `tests/` | Unit tests and the pinned Corpus test snapshot in `tests/data/` |
+| `tests/` | Unit tests, the Probe-owned stub adapter, and the pinned Corpus test snapshot in `tests/data/` |
 | `pyproject.toml` | Package metadata, the runtime dependency, and the command entry point |
 | `docs/` | The adapter protocol specification, contributor documentation, and the governance record |
 | `LICENSES/` | License texts referenced by the SPDX metadata |
@@ -243,6 +244,7 @@ carries SPDX copyright and license metadata, as described in
 [licensing metadata](docs/licensing.md).
 
 [#16]: https://github.com/OpenTLV/opentlv-probe/issues/16
+[#18]: https://github.com/OpenTLV/opentlv-probe/issues/18
 [#19]: https://github.com/OpenTLV/opentlv-probe/issues/19
 [#22]: https://github.com/OpenTLV/opentlv-probe/issues/22
 [adapter protocol]: docs/adapter-protocol.md

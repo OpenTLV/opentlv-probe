@@ -8,7 +8,27 @@ exported here form the experimental Python API: it shares the engine of the
 command-line interface and may change in any release.
 """
 
+from .adapter import (
+    PROTOCOL_VERSIONS,
+    Handshake,
+    Identity,
+    Limit,
+    Limits,
+    ProtocolViolation,
+    Response,
+    ResponseStatus,
+)
 from .canonical import canonicalize, definition_digest, file_digest
+from .execution import (
+    AdapterCommand,
+    CheckExecution,
+    ExecutionControls,
+    ExecutionStatus,
+    SessionResult,
+    SessionStatus,
+    StreamCapture,
+    execute,
+)
 from .model import (
     Case,
     Check,
@@ -31,28 +51,51 @@ from .snapshot import (
     load_snapshot,
 )
 from .strictjson import StrictJsonError
-from .support import Applicability, StandardSupport, SupportDecision, SupportDeclaration, decide
+from .support import (
+    Applicability,
+    InvalidDeclaration,
+    StandardSupport,
+    SupportDecision,
+    SupportDeclaration,
+    decide,
+)
 
 __all__ = [
     "CASE_SCHEMAS",
     "LIFECYCLE_SCHEMAS",
+    "PROTOCOL_VERSIONS",
     "REGISTRY_SCHEMAS",
+    "AdapterCommand",
     "Applicability",
     "Case",
     "Check",
+    "CheckExecution",
     "Collection",
     "Defect",
     "Excluded",
     "Exclusion",
+    "ExecutionControls",
+    "ExecutionStatus",
+    "Handshake",
+    "Identity",
+    "InvalidDeclaration",
+    "Limit",
+    "Limits",
     "Projection",
+    "ProtocolViolation",
     "Request",
+    "Response",
+    "ResponseStatus",
     "Revision",
     "Selection",
     "SelectionPolicy",
+    "SessionResult",
+    "SessionStatus",
     "Snapshot",
     "SnapshotNotFound",
     "StandardSupport",
     "State",
+    "StreamCapture",
     "StrictJsonError",
     "SupportDecision",
     "SupportDeclaration",
@@ -61,6 +104,7 @@ __all__ = [
     "canonicalize",
     "decide",
     "definition_digest",
+    "execute",
     "file_digest",
     "load_snapshot",
     "select",

@@ -1,0 +1,163 @@
+# SPDX-FileCopyrightText: 2026 Marek Cingel
+# SPDX-License-Identifier: MIT
+
+"""A Probe-owned stub adapter for the execution tests.
+
+Usage: `python stub_adapter.py MODE [NAME=VALUE ...]`. The stub speaks
+version 1 of the adapter protocol and answers every request with an empty
+acceptance, except where its mode makes it misbehave. It imports nothing
+from Probe. Parameters:
+
+- `record=PATH`: append every byte read from standard input to PATH.
+- `pidfile=PATH`: start a sleeping grandchild that inherits the standard
+  streams, and write its process ID to PATH.
+- `handshake=PATH`: write the JSON document in PATH as the handshake.
+- `size=N`: the number of bytes for the flood and overlong modes.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import time
+
+FIXED = "urn:opentlv:corpus:standard:fixed:1"
+HANDSHAKE = {
+    "type": "handshake",
+    "version": 1,
+    "adapter": {"name": "stub-adapter", "version": "0"},
+    "implementation": {"name": "stub-implementation", "version": "0"},
+    "standards": [
+        {
+            "ref": FIXED,
+            "rules": ["flat"],
+            "requests": [{"operation": "decode", "strictness": "strict", "view": "sequence"}],
+            "configurations": True,
+            "capabilities": [],
+        }
+    ],
+    "limits": {"complete": False, "known": [{"id": "value-length", "description": "Values up to 255 octets"}]},
+}
+FOREVER = 3600
+
+
+def main() -> None:
+    mode = sys.argv[1]
+    parameters = dict(argument.split("=", 1) for argument in sys.argv[2:])
+    size = int(parameters.get("size", "0"))
+    stdin = sys.stdin.buffer
+    stdout = sys.stdout.buffer
+    record = open(parameters["record"], "ab") if "record" in parameters else None
+
+    def read() -> bytes:
+        line = stdin.readline()
+        if record is not None:
+            record.write(line)
+            record.flush()
+        return line
+
+    def write(value: object, end: bytes = b"\n") -> None:
+        stdout.write(json.dumps(value).encode("utf-8") + end)
+        stdout.flush()
+
+    if "pidfile" in parameters:
+        # The grandchild holds the adapter's standard output and error open.
+        grandchild = subprocess.Popen(
+            [sys.executable, "-c", f"import time; time.sleep({FOREVER})"],
+            stdin=subprocess.DEVNULL,
+            stdout=sys.stdout.fileno(),
+            stderr=sys.stderr.fileno(),
+        )
+        with open(parameters["pidfile"], "w", encoding="ascii") as file:
+            file.write(str(grandchild.pid))
+
+    hello = json.loads(read())
+    if mode == "no-version" or 1 not in hello["versions"]:
+        sys.stderr.write("stub-adapter: no common protocol version\n")
+        sys.exit(3)
+    if mode == "slow-handshake":
+        time.sleep(FOREVER)
+    if mode == "banner":
+        stdout.write(b"stub-adapter 0 starting\n")
+    if mode == "close-stdin":
+        # Stop reading before the handshake, so that every request fails to write.
+        os.close(0)
+    if "handshake" in parameters:
+        with open(parameters["handshake"], encoding="utf-8") as file:
+            write(json.load(file))
+    else:
+        write(HANDSHAKE, b"\r\n" if mode == "crlf" else b"\n")
+
+    if mode == "close-stdin":
+        time.sleep(FOREVER)
+
+    count = 0
+    while True:
+        line = read()
+        if not line:
+            break
+        request = json.loads(line)
+        count += 1
+        response: dict[str, object] = {"type": "response", "id": request["id"], "status": "completed"}
+        response["observation"] = {"outcome": "accept", "elements": []}
+        if mode == "contaminate":
+            stdout.write(b"decoding 1 element\n")
+        elif mode == "invalid-response":
+            del response["observation"]
+        elif mode == "verdict":
+            response["verdict"] = "pass"
+        elif mode == "wrong-id":
+            response["id"] = "x" + request["id"]
+        elif mode == "undeclared-limit-id":
+            response = {"type": "response", "id": request["id"], "status": "unsupported", "cause": "limit"}
+            response["limit"] = "tag-width"
+        elif mode == "unsupported":
+            response = {"type": "response", "id": request["id"], "status": "unsupported"}
+            response.update(
+                [
+                    {"cause": "limit", "limit": "value-length", "native_code": "E2BIG"},
+                    {"cause": "limit", "detail": "too deep"},
+                    {"cause": "configuration"},
+                ][(count - 1) % 3]
+            )
+        elif mode == "bad-request":
+            response = {"type": "response", "id": request["id"], "status": "bad-request", "detail": "no"}
+        elif mode == "crash":
+            sys.stderr.write("Traceback (most recent call last):\nstub-adapter: internal error\n")
+            sys.stderr.flush()
+            os._exit(70)
+        elif mode == "crash-partial":
+            stdout.write(b'{"type": "resp')
+            stdout.flush()
+            os._exit(71)
+        elif mode == "close-stdout":
+            stdout.close()
+            os.close(1)
+            time.sleep(FOREVER)
+        elif mode == "hang":
+            time.sleep(FOREVER)
+        elif mode == "overlong":
+            stdout.write(b'{"type": "response",' + b" " * size + b"}\n")
+            stdout.flush()
+            continue
+        elif mode == "overlong-unterminated":
+            stdout.write(b" " * size)
+            stdout.flush()
+            time.sleep(FOREVER)
+        elif mode == "stderr-flood":
+            sys.stderr.buffer.write(b"e" * (size - 1) + b"\n")
+            sys.stderr.buffer.flush()
+        write(response, b"\r\n" if mode == "crlf" else b"\n")
+
+    if mode == "ignore-eof":
+        time.sleep(FOREVER)
+    if mode == "trailing-output":
+        write({"type": "response", "id": "late", "status": "bad-request"})
+    if mode == "exit-nonzero":
+        sys.exit(5)
+
+
+if __name__ == "__main__":
+    main()
