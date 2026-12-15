@@ -1,0 +1,200 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:opentlv:probe:schema:adapter-handshake:1",
+  "title": "OpenTLV adapter protocol, version 1: handshake record",
+  "description": "The first record that an adapter writes to its standard output. It selects protocol version 1 and declares the adapter, the implementation under test, what it supports, and its known implementation limits. See docs/adapter-protocol.md.",
+  "type": "object",
+  "required": [
+    "type",
+    "version",
+    "adapter",
+    "implementation",
+    "standards",
+    "limits"
+  ],
+  "properties": {
+    "type": {
+      "const": "handshake"
+    },
+    "version": {
+      "description": "The selected protocol version.",
+      "const": 1
+    },
+    "adapter": {
+      "description": "The adapter program.",
+      "$ref": "#/$defs/identity"
+    },
+    "implementation": {
+      "description": "The implementation under test, such as a library.",
+      "$ref": "#/$defs/identity"
+    },
+    "standards": {
+      "description": "The normative contract editions that the adapter supports, each with a distinct ref.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/standard"
+      }
+    },
+    "limits": {
+      "$ref": "#/$defs/limits"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "identity": {
+      "type": "object",
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/label"
+        },
+        "version": {
+          "$ref": "#/$defs/label"
+        },
+        "revision": {
+          "description": "An exact source revision, such as a commit, when the version alone does not identify the build.",
+          "$ref": "#/$defs/label"
+        }
+      },
+      "additionalProperties": false
+    },
+    "standard": {
+      "type": "object",
+      "required": [
+        "ref",
+        "rules",
+        "requests",
+        "configurations",
+        "capabilities"
+      ],
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/standard_ref"
+        },
+        "rules": {
+          "description": "The supported rule sets of the edition.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/rules"
+          }
+        },
+        "requests": {
+          "description": "The supported requests of the edition.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/request"
+          }
+        },
+        "configurations": {
+          "description": "A JSON Schema Draft 2020-12 schema, an object or a boolean, that every supported format configuration of the edition satisfies. true supports every configuration. Its references stay within itself.",
+          "type": [
+            "object",
+            "boolean"
+          ]
+        },
+        "capabilities": {
+          "description": "The capability IDs of the edition that the implementation has. Possibly empty.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/key"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "limits": {
+      "description": "The known implementation limits. complete is true when the adapter states that the implementation has no limits other than those listed, and false when its information is incomplete or missing.",
+      "type": "object",
+      "required": [
+        "complete",
+        "known"
+      ],
+      "properties": {
+        "complete": {
+          "type": "boolean"
+        },
+        "known": {
+          "description": "The known limits, each with a distinct id. Possibly empty.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/limit"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "limit": {
+      "type": "object",
+      "required": [
+        "id",
+        "description"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/key"
+        },
+        "description": {
+          "$ref": "#/$defs/text"
+        }
+      },
+      "additionalProperties": false
+    },
+    "request": {
+      "type": "object",
+      "required": [
+        "operation",
+        "strictness",
+        "view"
+      ],
+      "properties": {
+        "operation": {
+          "$ref": "#/$defs/key"
+        },
+        "strictness": {
+          "$ref": "#/$defs/key"
+        },
+        "view": {
+          "$ref": "#/$defs/key"
+        }
+      },
+      "additionalProperties": false
+    },
+    "standard_ref": {
+      "type": "string",
+      "pattern": "^urn:opentlv:corpus:standard:[a-z]+:[1-9][0-9]*$"
+    },
+    "rules": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]{0,15}$"
+    },
+    "key": {
+      "description": "1 to 32 lowercase letters and digits, with single hyphens between them, starting with a letter.",
+      "type": "string",
+      "maxLength": 32,
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "label": {
+      "description": "One line of 1 to 128 characters.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    },
+    "text": {
+      "description": "One line of 1 to 1024 characters.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    }
+  }
+}

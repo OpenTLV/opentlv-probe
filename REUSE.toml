@@ -17,6 +17,16 @@ path = [
   "requirements-test.txt",
   # Empty typing marker of the package (PEP 561).
   "src/opentlv_probe/py.typed",
+  # Adapter protocol schemas (JSON) and transcripts (JSON Lines), which
+  # have no comment syntax. See docs/adapter-protocol.md.
+  "src/opentlv_probe/protocol/schemas/adapter-handshake-1.schema.json",
+  "src/opentlv_probe/protocol/schemas/adapter-hello-1.schema.json",
+  "src/opentlv_probe/protocol/schemas/adapter-request-1.schema.json",
+  "src/opentlv_probe/protocol/schemas/adapter-response-1.schema.json",
+  "src/opentlv_probe/protocol/transcripts/1/decode.stdin.jsonl",
+  "src/opentlv_probe/protocol/transcripts/1/decode.stdout.jsonl",
+  "src/opentlv_probe/protocol/transcripts/1/limits.stdin.jsonl",
+  "src/opentlv_probe/protocol/transcripts/1/limits.stdout.jsonl",
 ]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Marek Cingel"

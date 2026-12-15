@@ -181,6 +181,7 @@ The `quality` job runs the same commands; see
 | `test_lifecycle.py` | Projection of the example lifecycle log, revision and deprecation digests, tampering, transitions, replacements, and the phase boundary |
 | `test_selection.py` | Default, deprecated, and explicit selection, and the exclusion of invalid, defective, and unsupported cases |
 | `test_support.py` | Unsupported and not applicable decisions from a support declaration |
+| `test_protocol.py` | The installed adapter protocol schemas, every record and the session order of each example transcript, and the request and response forms that the schemas permit and refuse |
 | `test_cli.py` | The command, its output and exit codes, the module entry point, and that no Corpus contributor tool runs |
 
 The symbolic link tests are skipped where the account cannot create

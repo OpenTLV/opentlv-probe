@@ -1,0 +1,4 @@
+{"type":"handshake","version":1,"adapter":{"name":"example-adapter","version":"1.0.0"},"implementation":{"name":"example-library","version":"2.4.1","revision":"0123456789abcdef0123456789abcdef01234567"},"standards":[{"ref":"urn:opentlv:corpus:standard:fixed:1","rules":["flat"],"requests":[{"operation":"decode","strictness":"strict","view":"sequence"}],"configurations":true,"capabilities":[]}],"limits":{"complete":true,"known":[]}}
+{"type":"response","id":"1","status":"completed","observation":{"outcome":"accept","elements":[{"tag":"0000","value":""},{"tag":"1234","value":"aa"},{"tag":"1234","value":"bbcc"}]}}
+{"type":"response","id":"2","status":"completed","observation":{"outcome":"accept","elements":[{"tag":"0102030405060708","value":"ff"}]}}
+{"type":"response","id":"3","status":"completed","observation":{"outcome":"reject","reason":"truncated.value"},"detail":"value needs 18446744073709551615 octets, 1 remain","native_code":"E_TRUNCATED"}

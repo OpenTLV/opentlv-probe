@@ -1,0 +1,181 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:opentlv:probe:schema:adapter-response:1",
+  "title": "OpenTLV adapter protocol, version 1: response record",
+  "description": "A record that an adapter writes to its standard output in answer to one request. It reports an observation, an unsupported request, or a request that the adapter cannot interpret. It never carries a verdict. See docs/adapter-protocol.md.",
+  "type": "object",
+  "required": [
+    "type",
+    "id",
+    "status"
+  ],
+  "properties": {
+    "type": {
+      "const": "response"
+    },
+    "id": {
+      "description": "The id of the request that this record answers.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+    },
+    "status": {
+      "description": "completed: the implementation was executed and observation holds its outcome. unsupported: the implementation cannot perform the request. bad-request: the adapter cannot interpret the request record.",
+      "enum": [
+        "completed",
+        "unsupported",
+        "bad-request"
+      ]
+    },
+    "observation": {
+      "$ref": "#/$defs/observation"
+    },
+    "cause": {
+      "description": "Why the request is unsupported: the standard or rule set, the configuration, the request, or an implementation limit.",
+      "enum": [
+        "standard",
+        "configuration",
+        "request",
+        "limit"
+      ]
+    },
+    "limit": {
+      "description": "The id of the declared limit that the input exceeds.",
+      "$ref": "#/$defs/key"
+    },
+    "detail": {
+      "description": "A diagnostic message. Never used for a decision.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    },
+    "native_code": {
+      "description": "The implementation's own status or error code. Diagnostic only, never used for a decision.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "completed"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "observation"
+        ],
+        "properties": {
+          "cause": false,
+          "limit": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "unsupported"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "cause"
+        ],
+        "properties": {
+          "observation": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "bad-request"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "observation": false,
+          "cause": false,
+          "limit": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "limit"
+        ]
+      },
+      "then": {
+        "properties": {
+          "cause": {
+            "const": "limit"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "observation": {
+      "description": "An acceptance with the logical result in the canonical representation of the domain, or a rejection with an optional reason. A rejection carries no partial result.",
+      "type": "object",
+      "required": [
+        "outcome"
+      ],
+      "properties": {
+        "outcome": {
+          "enum": [
+            "accept",
+            "reject"
+          ]
+        }
+      },
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "reject"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "outcome": true,
+          "reason": {
+            "$ref": "#/$defs/reason"
+          }
+        },
+        "additionalProperties": false
+      },
+      "else": {
+        "not": {
+          "required": [
+            "reason"
+          ]
+        }
+      }
+    },
+    "reason": {
+      "description": "A reason ID: dot-separated segments, each with the grammar of a key.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*(\\.[a-z][a-z0-9]*(-[a-z0-9]+)*)*$",
+      "not": {
+        "pattern": "[^.]{33}"
+      }
+    },
+    "key": {
+      "type": "string",
+      "maxLength": 32,
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    }
+  }
+}

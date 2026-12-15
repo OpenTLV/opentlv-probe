@@ -18,8 +18,10 @@ provides the `opentlv-probe` command-line interface and an experimental
 Python API. They load one collection of a Corpus snapshot offline, validate
 it, verify its definition digests, project its lifecycle, and list the
 checks that the selection yields, as described in [usage](#usage). Probe
-does not execute adapters, evaluate observations, or write reports yet. The
-repository has no protocol specification or report schema. The
+does not execute adapters, evaluate observations, or write reports yet.
+Version 1 of the [adapter protocol] is published with its JSON Schemas and
+example transcripts ([#19]), but Probe does not run it yet. The repository
+has no report schema. The
 [development readiness](docs/governance.md#development-readiness) record
 lists the bootstrap evidence and the deferred release work.
 
@@ -80,10 +82,10 @@ define the data that Probe consumes.
    definition digests, observations, versions, and reproduction
    information.
 
-Probe will publish the protocol specification, its JSON Schemas, and
-example transcripts together, so that an adapter can be written in any
-language without reading Probe source code. TestLab will provide the adapter
-for the OpenTLV library.
+The [adapter protocol] specification, its JSON Schemas, and example
+transcripts are published together, so that an adapter can be written in
+any language without reading Probe source code. TestLab will provide the
+adapter for the OpenTLV library.
 
 ### Results and exit codes
 
@@ -202,9 +204,10 @@ imports or runs Corpus contributor tools.
 | Path | Contents |
 | --- | --- |
 | `src/opentlv_probe/` | The Probe package: command-line interface, snapshot boundary, loader, digest, lifecycle projection, selection, and support decisions |
+| `src/opentlv_probe/protocol/` | The JSON Schemas and example transcripts of the [adapter protocol] |
 | `tests/` | Unit tests and the pinned Corpus test snapshot in `tests/data/` |
 | `pyproject.toml` | Package metadata, the runtime dependency, and the command entry point |
-| `docs/` | Contributor documentation and the governance record |
+| `docs/` | The adapter protocol specification, contributor documentation, and the governance record |
 | `LICENSES/` | License texts referenced by the SPDX metadata |
 | `.github/` | Workflows and Dependabot configuration |
 
@@ -240,7 +243,9 @@ carries SPDX copyright and license metadata, as described in
 [licensing metadata](docs/licensing.md).
 
 [#16]: https://github.com/OpenTLV/opentlv-probe/issues/16
+[#19]: https://github.com/OpenTLV/opentlv-probe/issues/19
 [#22]: https://github.com/OpenTLV/opentlv-probe/issues/22
+[adapter protocol]: docs/adapter-protocol.md
 [OpenTLV Corpus]: https://github.com/OpenTLV/opentlv-corpus
 [OpenTLV TestLab]: https://github.com/OpenTLV/opentlv-testlab
 [consumer contract]: https://github.com/OpenTLV/opentlv-corpus/blob/main/docs/architecture.md#consumer-contract
