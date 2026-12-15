@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:opentlv:probe:schema:adapter-request:1",
+  "title": "OpenTLV adapter protocol, version 1: request record",
+  "description": "A record that Probe writes to the standard input of an adapter to request one observation. It carries an opaque correlation ID and only the four subject and request members of a Corpus assertion: never the expectation, the case ID, the assertion key, the clauses, the required capabilities, or informative content. See docs/adapter-protocol.md.",
+  "type": "object",
+  "required": [
+    "type",
+    "id",
+    "standard",
+    "configuration",
+    "input",
+    "request"
+  ],
+  "properties": {
+    "type": {
+      "const": "request"
+    },
+    "id": {
+      "description": "An opaque correlation ID that Probe assigns. It is unique within the session and reveals nothing about the case.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+    },
+    "standard": {
+      "description": "normative.standard of the case, unchanged.",
+      "type": "object",
+      "required": [
+        "ref",
+        "rules"
+      ],
+      "properties": {
+        "ref": {
+          "type": "string",
+          "pattern": "^urn:opentlv:corpus:standard:[a-z]+:[1-9][0-9]*$"
+        },
+        "rules": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]{0,15}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "configuration": {
+      "description": "normative.configuration of the case, unchanged. Its members are defined by the domain contract of the edition.",
+      "type": "object"
+    },
+    "input": {
+      "description": "normative.input of the case, unchanged. Its members are defined by the domain contract of the edition.",
+      "type": "object"
+    },
+    "request": {
+      "description": "The request of the assertion, unchanged.",
+      "type": "object",
+      "required": [
+        "operation",
+        "strictness",
+        "view"
+      ],
+      "properties": {
+        "operation": {
+          "$ref": "#/$defs/key"
+        },
+        "strictness": {
+          "$ref": "#/$defs/key"
+        },
+        "view": {
+          "$ref": "#/$defs/key"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "key": {
+      "type": "string",
+      "maxLength": 32,
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    }
+  }
+}
