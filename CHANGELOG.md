@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Described Probe in the README as the planned generic Corpus test runner, with its responsibilities, Python 3.11+ baseline, command-line interface, experimental and unstable Python API, test execution steps, and exit codes, and stated that none of it is implemented yet. (#17)
 - Recorded the development readiness of the repository in the governance record, with the clean-checkout and hosted check evidence, the signatures and merge parents of every commit on `main`, the deferred release prerequisites, the Workspace integration status, and the design decisions outside the bootstrap. (#10)
 - Recorded the active `main` ruleset in the governance record, with its verified configuration, effective rules, required check sources, and the negative enforcement tests deliberately left untested. (#9)
 - Recorded the dependency and code security settings in the governance record from dated settings screenshots, including CodeQL default setup for the GitHub Actions workflows, which replaces the earlier CodeQL deferral. (#8)
