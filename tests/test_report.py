@@ -189,7 +189,7 @@ class CiResultTest(ReportTestCase):
                 self.assertEqual(report.exit_code, 1)
 
     def test_empty_selection_judges_nothing(self) -> None:
-        snapshot = load_snapshot(SNAPSHOT)
+        snapshot = load_snapshot(SnapshotCopy(self).root)
         selection = select(snapshot)
         self.assertEqual(selection.checks, ())
         empty = session([])

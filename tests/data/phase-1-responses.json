@@ -1,0 +1,682 @@
+[
+  {
+    "subject": {
+      "standard": {
+        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "rules": "flat"
+      },
+      "configuration": {
+        "tag": {
+          "width": 1,
+          "byte_order": "big-endian"
+        },
+        "length": {
+          "width": 1,
+          "byte_order": "big-endian"
+        }
+      },
+      "input": {
+        "octets": ""
+      },
+      "request": {
+        "operation": "decode",
+        "strictness": "strict",
+        "view": "sequence"
+      }
+    },
+    "response": {
+      "status": "completed",
+      "observation": {
+        "outcome": "accept",
+        "elements": []
+      }
+    }
+  },
+  {
+    "subject": {
+      "standard": {
+        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "rules": "flat"
+      },
+      "configuration": {
+        "tag": {
+          "width": 1,
+          "byte_order": "big-endian"
+        },
+        "length": {
+          "width": 1,
+          "byte_order": "big-endian"
+        }
+      },
+      "input": {
+        "octets": "2a03a1b2c3"
+      },
+      "request": {
+        "operation": "decode",
+        "strictness": "strict",
+        "view": "sequence"
+      }
+    },
+    "response": {
+      "status": "completed",
+      "observation": {
+        "outcome": "accept",
+        "elements": [
+          {
+            "tag": "2a",
+            "value": "a1b2c3"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "subject": {
+      "standard": {
+        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "rules": "flat"
+      },
+      "configuration": {
+        "tag": {
+          "width": 2,
+          "byte_order": "big-endian"
+        },
+        "length": {
+          "width": 2,
+          "byte_order": "big-endian"
+        }
+      },
+      "input": {
+        "octets": "01020002aabb03040001cc05060003ddeeff"
+      },
+      "request": {
+        "operation": "decode",
+        "strictness": "strict",
+        "view": "sequence"
+      }
+    },
+    "response": {
+      "status": "completed",
+      "observation": {
+        "outcome": "accept",
+        "elements": [
+          {
+            "tag": "0102",
+            "value": "aabb"
+          },
+          {
+            "tag": "0304",
+            "value": "cc"
+          },
+          {
+            "tag": "0506",
+            "value": "ddeeff"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "subject": {
+      "standard": {
+        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "rules": "flat"
+      },
+      "configuration": {
+        "tag": {
+          "width": 1,
+          "byte_order": "big-endian"
+        },
+        "length": {
+          "width": 1,
+          "byte_order": "big-endian"
+        }
+      },
+      "input": {
+        "octets": "1001aa1001bb2001cc1001dd"
+      },
+      "request": {
+        "operation": "decode",
+        "strictness": "strict",
+        "view": "sequence"
+      }
+    },
+    "response": {
+      "status": "completed",
+      "observation": {
+        "outcome": "accept",
+        "elements": [
+          {
+            "tag": "10",
+            "value": "aa"
+          },
+          {
+            "tag": "10",
+            "value": "bb"
+          },
+          {
+            "tag": "20",
+            "value": "cc"
+          },
+          {
+            "tag": "10",
+            "value": "dd"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "subject": {
+      "standard": {
+        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "rules": "flat"
+      },
+      "configuration": {
+        "tag": {
+          "width": 2,
+          "byte_order": "big-endian"
+        },
+        "length": {
+          "width": 2,
+          "byte_order": "big-endian"
+        }
+      },
+      "input": {
+        "octets": "abcd0000"
+      },
+      "request": {
+        "operation": "decode",
+        "strictness": "strict",
+        "view": "sequence"
+      }
+    },
+    "response": {
+      "status": "completed",
+      "observation": {
+        "outcome": "accept",
+        "elements": [
+          {
+            "tag": "abcd",
+            "value": ""
+          }
+        ]
+      }
+    }
+  },
+  {
+    "subject": {
+      "standard": {
+        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "rules": "flat"
+      },
+      "configuration": {
+        "tag": {
+          "width": 1,
+          "byte_order": "big-endian"
+        },
+        "length": {
+          "width": 1,
+          "byte_order": "big-endian"
+        }
+      },
+      "input": {
+        "octets": "01000202eeff0300"
+      },
+      "request": {
+        "operation": "decode",
+        "strictness": "strict",
+        "view": "sequence"
+      }
+    },
+    "response": {
+      "status": "completed",
+      "observation": {
+        "outcome": "accept",
+        "elements": [
+          {
+            "tag": "01",
+            "value": ""
+          },
+          {
+            "tag": "02",
+            "value": "eeff"
+          },
+          {
+            "tag": "03",
+            "value": ""
+          }
+        ]
+      }
+    }
+  },
+  {
+    "subject": {
+      "standard": {
+        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "rules": "flat"
+      },
+      "configuration": {
+        "tag": {
+          "width": 1,
+          "byte_order": "big-endian"
+        },
+        "length": {
+          "width": 1,
+          "byte_order": "big-endian"
+        }
+      },
+      "input": {
+        "octets": "1001aa00002001bb"
+      },
+      "request": {
+        "operation": "decode",
+        "strictness": "strict",
+        "view": "sequence"
+      }
+    },
+    "response": {
+      "status": "completed",
+      "observation": {
+        "outcome": "accept",
+        "elements": [
+          {
+            "tag": "10",
+            "value": "aa"
+          },
+          {
+            "tag": "00",
+            "value": ""
+          },
+          {
+            "tag": "20",
+            "value": "bb"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "subject": {
+      "standard": {
+        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "rules": "flat"
+      },
+      "configuration": {
+        "tag": {
+          "width": 2,
+          "byte_order": "little-endian"
+        },
+        "length": {
+          "width": 2,
+          "byte_order": "big-endian"
+        }
+      },
+      "input": {
+        "octets": "34120003aabbcc"
+      },
+      "request": {
+        "operation": "decode",
+        "strictness": "strict",
+        "view": "sequence"
+      }
+    },
+    "response": {
+      "status": "completed",
+      "observation": {
+        "outcome": "accept",
+        "elements": [
+          {
+            "tag": "1234",
+            "value": "aabbcc"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "subject": {
+      "standard": {
+        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "rules": "flat"
+      },
+      "configuration": {
+        "tag": {
+          "width": 2,
+          "byte_order": "big-endian"
+        },
+        "length": {
+          "width": 2,
+          "byte_order": "little-endian"
+        }
+      },
+      "input": {
+        "octets": "12340300aabbcc"
+      },
+      "request": {
+        "operation": "decode",
+        "strictness": "strict",
+        "view": "sequence"
+      }
+    },
+    "response": {
+      "status": "completed",
+      "observation": {
+        "outcome": "accept",
+        "elements": [
+          {
+            "tag": "1234",
+            "value": "aabbcc"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "subject": {
+      "standard": {
+        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "rules": "flat"
+      },
+      "configuration": {
+        "tag": {
+          "width": 4,
+          "byte_order": "little-endian"
+        },
+        "length": {
+          "width": 8,
+          "byte_order": "little-endian"
+        }
+      },
+      "input": {
+        "octets": "785634120200000000000000beef"
+      },
+      "request": {
+        "operation": "decode",
+        "strictness": "strict",
+        "view": "sequence"
+      }
+    },
+    "response": {
+      "status": "completed",
+      "observation": {
+        "outcome": "accept",
+        "elements": [
+          {
+            "tag": "12345678",
+            "value": "beef"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "subject": {
+      "standard": {
+        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "rules": "flat"
+      },
+      "configuration": {
+        "tag": {
+          "width": 8,
+          "byte_order": "little-endian"
+        },
+        "length": {
+          "width": 2,
+          "byte_order": "big-endian"
+        }
+      },
+      "input": {
+        "octets": "efcdab896745230100015a"
+      },
+      "request": {
+        "operation": "decode",
+        "strictness": "strict",
+        "view": "sequence"
+      }
+    },
+    "response": {
+      "status": "completed",
+      "observation": {
+        "outcome": "accept",
+        "elements": [
+          {
+            "tag": "0123456789abcdef",
+            "value": "5a"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "subject": {
+      "standard": {
+        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "rules": "flat"
+      },
+      "configuration": {
+        "tag": {
+          "width": 4,
+          "byte_order": "big-endian"
+        },
+        "length": {
+          "width": 1,
+          "byte_order": "big-endian"
+        }
+      },
+      "input": {
+        "octets": "123456"
+      },
+      "request": {
+        "operation": "decode",
+        "strictness": "strict",
+        "view": "sequence"
+      }
+    },
+    "response": {
+      "status": "completed",
+      "observation": {
+        "outcome": "reject",
+        "reason": "truncated.header.tag"
+      }
+    }
+  },
+  {
+    "subject": {
+      "standard": {
+        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "rules": "flat"
+      },
+      "configuration": {
+        "tag": {
+          "width": 2,
+          "byte_order": "big-endian"
+        },
+        "length": {
+          "width": 1,
+          "byte_order": "big-endian"
+        }
+      },
+      "input": {
+        "octets": "123401ab56"
+      },
+      "request": {
+        "operation": "decode",
+        "strictness": "strict",
+        "view": "sequence"
+      }
+    },
+    "response": {
+      "status": "completed",
+      "observation": {
+        "outcome": "reject",
+        "reason": "truncated.header.tag"
+      }
+    }
+  },
+  {
+    "subject": {
+      "standard": {
+        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "rules": "flat"
+      },
+      "configuration": {
+        "tag": {
+          "width": 1,
+          "byte_order": "big-endian"
+        },
+        "length": {
+          "width": 1,
+          "byte_order": "big-endian"
+        }
+      },
+      "input": {
+        "octets": "1001ab20"
+      },
+      "request": {
+        "operation": "decode",
+        "strictness": "strict",
+        "view": "sequence"
+      }
+    },
+    "response": {
+      "status": "completed",
+      "observation": {
+        "outcome": "reject",
+        "reason": "truncated.header.length"
+      }
+    }
+  },
+  {
+    "subject": {
+      "standard": {
+        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "rules": "flat"
+      },
+      "configuration": {
+        "tag": {
+          "width": 2,
+          "byte_order": "big-endian"
+        },
+        "length": {
+          "width": 4,
+          "byte_order": "big-endian"
+        }
+      },
+      "input": {
+        "octets": "12340000"
+      },
+      "request": {
+        "operation": "decode",
+        "strictness": "strict",
+        "view": "sequence"
+      }
+    },
+    "response": {
+      "status": "completed",
+      "observation": {
+        "outcome": "reject",
+        "reason": "truncated.header.length"
+      }
+    }
+  },
+  {
+    "subject": {
+      "standard": {
+        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "rules": "flat"
+      },
+      "configuration": {
+        "tag": {
+          "width": 1,
+          "byte_order": "big-endian"
+        },
+        "length": {
+          "width": 1,
+          "byte_order": "big-endian"
+        }
+      },
+      "input": {
+        "octets": "1001ab3002cd"
+      },
+      "request": {
+        "operation": "decode",
+        "strictness": "strict",
+        "view": "sequence"
+      }
+    },
+    "response": {
+      "status": "completed",
+      "observation": {
+        "outcome": "reject",
+        "reason": "truncated.value"
+      }
+    }
+  },
+  {
+    "subject": {
+      "standard": {
+        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "rules": "flat"
+      },
+      "configuration": {
+        "tag": {
+          "width": 2,
+          "byte_order": "big-endian"
+        },
+        "length": {
+          "width": 2,
+          "byte_order": "big-endian"
+        }
+      },
+      "input": {
+        "octets": "12340003"
+      },
+      "request": {
+        "operation": "decode",
+        "strictness": "strict",
+        "view": "sequence"
+      }
+    },
+    "response": {
+      "status": "completed",
+      "observation": {
+        "outcome": "reject",
+        "reason": "truncated.value"
+      }
+    }
+  },
+  {
+    "subject": {
+      "standard": {
+        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "rules": "flat"
+      },
+      "configuration": {
+        "tag": {
+          "width": 1,
+          "byte_order": "big-endian"
+        },
+        "length": {
+          "width": 2,
+          "byte_order": "little-endian"
+        }
+      },
+      "input": {
+        "octets": "100001aa"
+      },
+      "request": {
+        "operation": "decode",
+        "strictness": "strict",
+        "view": "sequence"
+      }
+    },
+    "response": {
+      "status": "completed",
+      "observation": {
+        "outcome": "reject",
+        "reason": "truncated.value"
+      }
+    }
+  }
+]

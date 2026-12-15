@@ -4,7 +4,7 @@
 """Canonical JSON and the definition digest against published values.
 
 The expected digests and the canonical line are the digest vectors that the
-universal test case contract of the pinned Corpus release publishes. The
+universal test case contract of the pinned Corpus commit publishes. The
 canonical forms of the RFC 8785 examples were derived by hand from the RFC
 rules. No expected value is computed by Probe.
 """

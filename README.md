@@ -129,6 +129,9 @@ command, which Probe starts without a shell:
 opentlv-probe run --corpus path/to/opentlv-corpus --report report.json -- path/to/adapter
 ```
 
+To reproduce the 18-check stub execution from a clean installation, see the
+[TestLab handoff](docs/phase-2.md) for the commands, artifact pins and expected report.
+
 The [report](docs/report.md#writing-a-report) specification lists the
 options of `run`, the report members, and how the exit code is decided.
 
@@ -222,7 +225,7 @@ imports or runs Corpus contributor tools.
 | `src/opentlv_probe/` | The Probe package: command-line interface, snapshot boundary, loader, digest, lifecycle projection, selection, support decisions, adapter protocol records, bounded adapter execution, evaluation, and reports |
 | `src/opentlv_probe/protocol/` | The JSON Schemas and example transcripts of the [adapter protocol] |
 | `src/opentlv_probe/report/` | The JSON Schema of the [report](docs/report.md) |
-| `tests/` | Unit tests, the Probe-owned stub adapter, and the pinned Corpus test snapshot in `tests/data/` |
+| `tests/` | Tests and Probe-owned stub responses for the external Corpus snapshot |
 | `pyproject.toml` | Package metadata, the runtime dependency, and the command entry point |
 | `docs/` | The adapter protocol and report specifications, contributor documentation, and the governance record |
 | `LICENSES/` | License texts referenced by the SPDX metadata |

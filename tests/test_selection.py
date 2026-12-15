@@ -113,7 +113,7 @@ class InvalidAndDefectiveSelectionTest(unittest.TestCase):
         self.assertTrue(check.conformance_evidence)
 
     def test_empty_collection_selects_nothing(self) -> None:
-        selection = select(load_snapshot(SNAPSHOT))
+        selection = select(load_snapshot(self.copy.root))
         self.assertEqual((selection.checks, selection.excluded, selection.unknown), ((), (), ()))
 
 

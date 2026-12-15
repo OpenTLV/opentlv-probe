@@ -139,7 +139,8 @@ results in the pull request, separately from the CI results.
 
 ## Run the tests
 
-The tests need Probe installed with its runtime dependencies. Install them
+The tests need the [reviewed Corpus checkout](phase-2.md#select-the-corpus-checkout)
+and Probe installed with its runtime dependencies. Install them
 into a second virtual environment, `.venv-test/`, which Git ignores, so that
 they never mix with the contributor tools. With Linux and macOS paths:
 
@@ -161,9 +162,9 @@ place of `.venv`.
   that locked backend, and `--no-deps` installs nothing outside the lock.
 - The installation is a regular, non-editable one. Reinstall Probe with
   the same `pip install` command after changing the source.
-- The tests run offline. They load the pinned Corpus snapshot in
-  `tests/data/`; see the [test data](../tests/data/README.md) for the pin
-  and how to change it. Tests that need other data edit a temporary copy.
+- The tests run offline. They read the pinned data from the external Corpus
+  checkout. The [test data inventory](../tests/data/README.md) names the
+  paths and describes pin updates. Tests that need other data edit a temporary copy.
 - Run a single module from the repository root with, for example,
   `python -m unittest discover --start-directory tests --pattern test_canonical.py`.
 
@@ -187,6 +188,7 @@ The `quality` job runs the same commands; see
 | `test_evaluation.py` | Structural comparison, permitted alternatives, reason matching, differences, verdicts without an observation, and diagnostics that never affect a result, with injected observations against unchanged expectations |
 | `test_report.py` | The published report schema, the report of each session outcome, every condition of the CI result and its precedence, and reports that the schema refuses |
 | `test_run.py` | The `run` command with the stub adapter: each exit code, reports of success and failure, observations from the published `decode` transcript, injected wrong observations, limits and support conflicts, zero judged checks, and misuse without a report |
+| `test_phase1.py` | Installed console script, all 18 default conformance checks, scripted observations, request contents, report schema and reproduction command |
 | `test_cli.py` | The `select` command, its output and exit codes, the module entry point, and that no Corpus contributor tool runs |
 
 The symbolic link tests are skipped where the account cannot create

@@ -58,8 +58,22 @@ jobs:
           python -m pip install --require-hashes --only-binary=:all: -r requirements-test.txt
           python -m pip install --no-deps --no-build-isolation .
           python -m pip check
+      - name: Check out the reviewed Corpus snapshot
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          repository: OpenTLV/opentlv-corpus
+          ref: 07e8541618ca216a83d4c7d995eadf5e58291cbb
+          path: build/corpus
+          persist-credentials: false
       - name: Run the tests
+        env:
+          OPENTLV_CORPUS: build/corpus
         run: |
           . .venv-test/bin/activate
           opentlv-probe --version
           python -m unittest discover --start-directory tests --verbose
+      - name: Record the phase 1 conformance report with the Probe stub
+        run: |
+          . .venv-test/bin/activate
+          opentlv-probe run --corpus build/corpus --report - -- \
+            python -I tests/stub_adapter.py scripted responses=tests/data/phase-1-responses.json

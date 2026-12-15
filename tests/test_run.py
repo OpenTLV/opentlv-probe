@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from helpers import DIGEST_COMPLETE, REGISTRY, SNAPSHOT, SnapshotCopy
+from helpers import DEMO_REF, DIGEST_COMPLETE, REGISTRY, SNAPSHOT, SnapshotCopy, demo_assertion
 from stub_adapter import HANDSHAKE as STUB_HANDSHAKE
 
 from opentlv_probe import REPORT_SCHEMA, build_report, report_error
@@ -174,7 +174,7 @@ class ExitCodeTest(RunTestCase):
 
 class InsufficientEvidenceTest(RunTestCase):
     def test_empty_selection(self) -> None:
-        document = self.assertExit(self.run_probe(), 1, "no-judged-checks")
+        document = self.assertExit(self.run_probe(corpus=SnapshotCopy(self).root), 1, "no-judged-checks")
         implementation = document["implementations"][0]
         self.assertEqual(implementation["counts"]["selected"], 0)
         self.assertEqual(implementation["session"]["status"], "completed")
@@ -199,6 +199,22 @@ class InsufficientEvidenceTest(RunTestCase):
         self.assertEqual([check["support_conflict"] for check in checks], [False, False, True])
         self.assertEqual(checks[0]["response"]["limit"], "value-length")
         self.assertEqual(checks[0]["response"]["native_code"], "E2BIG")
+
+    def test_missing_required_capability_leaves_zero_judged(self) -> None:
+        snapshot = SnapshotCopy(self)
+        snapshot.add_demo_domain()
+        snapshot.write_demo_case(1, [demo_assertion("decode", requires=["view-first"])])
+        handshake = copy.deepcopy(STUB_HANDSHAKE)
+        handshake["standards"][0]["ref"] = DEMO_REF
+        path = self.directory / "handshake.json"
+        path.write_text(json.dumps(handshake), encoding="utf-8")
+        document = self.assertExit(self.run_probe(corpus=snapshot.root, handshake=str(path)), 1, "no-judged-checks")
+        (implementation,) = document["implementations"]
+        counts = implementation["counts"]
+        self.assertEqual([counts[key] for key in ("selected", "attempted", "judged", "not_applicable")], [1, 0, 0, 1])
+        (check,) = implementation["checks"]
+        self.assertEqual(check["execution"]["status"], "not-applicable")
+        self.assertIsNone(check["request_id"])
 
     def test_unusable_collection(self) -> None:
         snapshot = SnapshotCopy(self)
@@ -259,7 +275,7 @@ class MisuseTest(RunTestCase):
         self.assertMisuse(self.example(report=str(self.directory)), "is a directory")
 
     def test_unknown_case(self) -> None:
-        self.assertMisuse(self.run_probe("--case", "fixed.flat.000001"), "has no case fixed.flat.000001")
+        self.assertMisuse(self.run_probe("--case", "fixed.flat.000019"), "has no case fixed.flat.000019")
 
     def test_missing_snapshot(self) -> None:
         self.assertMisuse(self.run_probe(corpus=SNAPSHOT / "missing"), "is not a directory")

@@ -55,11 +55,12 @@ class PinnedSnapshotTest(unittest.TestCase):
             },
         )
 
-    def test_conformance_collection_is_empty(self) -> None:
+    def test_pinned_conformance_collection(self) -> None:
         snapshot = load_snapshot(SNAPSHOT)
         self.assertTrue(snapshot.usable)
         self.assertEqual(snapshot.collection, Collection.CONFORMANCE)
-        self.assertEqual((snapshot.cases, snapshot.unusable, snapshot.defects), ({}, {}, ()))
+        self.assertEqual(set(snapshot.cases), {f"fixed.flat.{i:06d}" for i in range(1, 19)})
+        self.assertEqual((snapshot.unusable, snapshot.defects), ({}, ()))
 
     def test_missing_snapshot_directory(self) -> None:
         with self.assertRaises(SnapshotNotFound):
