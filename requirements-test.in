@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Marek Cingel
+# SPDX-License-Identifier: MIT
+
+# Exact pins of the build backend and the runtime dependencies used to
+# install and test OpenTLV Probe locally and in CI. pyproject.toml declares
+# the version ranges that users install; this file fixes the versions that
+# the tests run against. Regenerate requirements-test.txt after edits; see
+# docs/development.md#updating-the-pins.
+flit-core==4.2.0
+jsonschema==4.26.0

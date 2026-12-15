@@ -1,0 +1,67 @@
+# SPDX-FileCopyrightText: 2026 Marek Cingel
+# SPDX-License-Identifier: MIT
+
+"""OpenTLV Probe, the generic test runner for the OpenTLV Corpus.
+
+The command-line interface is the supported way to use Probe. The names
+exported here form the experimental Python API: it shares the engine of the
+command-line interface and may change in any release.
+"""
+
+from .canonical import canonicalize, definition_digest, file_digest
+from .model import (
+    Case,
+    Check,
+    Collection,
+    Defect,
+    Projection,
+    Request,
+    Revision,
+    State,
+    Unusable,
+    UnusableCase,
+)
+from .selection import Excluded, Exclusion, Selection, SelectionPolicy, select
+from .snapshot import (
+    CASE_SCHEMAS,
+    LIFECYCLE_SCHEMAS,
+    REGISTRY_SCHEMAS,
+    Snapshot,
+    SnapshotNotFound,
+    load_snapshot,
+)
+from .strictjson import StrictJsonError
+from .support import Applicability, StandardSupport, SupportDecision, SupportDeclaration, decide
+
+__all__ = [
+    "CASE_SCHEMAS",
+    "LIFECYCLE_SCHEMAS",
+    "REGISTRY_SCHEMAS",
+    "Applicability",
+    "Case",
+    "Check",
+    "Collection",
+    "Defect",
+    "Excluded",
+    "Exclusion",
+    "Projection",
+    "Request",
+    "Revision",
+    "Selection",
+    "SelectionPolicy",
+    "Snapshot",
+    "SnapshotNotFound",
+    "StandardSupport",
+    "State",
+    "StrictJsonError",
+    "SupportDecision",
+    "SupportDeclaration",
+    "Unusable",
+    "UnusableCase",
+    "canonicalize",
+    "decide",
+    "definition_digest",
+    "file_digest",
+    "load_snapshot",
+    "select",
+]

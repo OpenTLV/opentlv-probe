@@ -1,0 +1,77 @@
+{
+  "schema": "urn:opentlv:corpus:schema:case:1",
+  "id": "example.case.000002",
+  "normative": {
+    "standard": {
+      "ref": "urn:opentlv:corpus:standard:fixed:1",
+      "rules": "flat"
+    },
+    "configuration": {
+      "tag": {
+        "width": 8,
+        "byte_order": "little-endian"
+      },
+      "length": {
+        "width": 1,
+        "byte_order": "big-endian"
+      }
+    },
+    "input": {
+      "octets": "080706050403020101ff"
+    },
+    "assertions": [
+      {
+        "key": "decode",
+        "request": {
+          "operation": "decode",
+          "strictness": "strict",
+          "view": "sequence"
+        },
+        "clauses": [
+          "element.tag",
+          "representation.tag"
+        ],
+        "expect": {
+          "result": {
+            "outcome": "accept",
+            "elements": [
+              {
+                "tag": "0102030405060708",
+                "value": "ff"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "informative": {
+    "title": "Eight-octet little-endian tag",
+    "description": "One element whose tag field has the largest width. The expected tag is a string, most significant octet first, so no JSON number has to hold a 64-bit value.",
+    "tags": [
+      "byte-order",
+      "tag-width"
+    ],
+    "related": [
+      "example.case.000001"
+    ],
+    "oracle": {
+      "kind": "specification",
+      "rationale": "The tag field 08 07 06 05 04 03 02 01 holds 0x0102030405060708 in little-endian order (element.tag), written most significant octet first at its full width of eight octets (representation.tag). The length field 01 declares one value octet, ff, which ends the input.",
+      "review": {
+        "status": "peer-reviewed",
+        "reviewers": [
+          "example-reviewer"
+        ],
+        "date": "2026-12-12"
+      }
+    },
+    "provenance": {
+      "origin": "authored",
+      "authors": [
+        "example-author"
+      ],
+      "license": "MIT"
+    }
+  }
+}

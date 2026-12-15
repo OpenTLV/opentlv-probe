@@ -1,0 +1,647 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:opentlv:corpus:schema:fixed:1",
+  "title": "Fixed TLV edition 1 payload",
+  "description": "The domain members of a case whose normative.standard.ref is urn:opentlv:corpus:standard:fixed:1, as defined by the Fixed TLV normative contract (fixed/README.md). It validates and closes the configuration, the input, each request, and each expected result, and restricts the assertions to the single decode assertion that edition 1 permits. It applies to the whole case document and leaves every other member to the case schema.",
+  "type": "object",
+  "required": [
+    "normative"
+  ],
+  "properties": {
+    "normative": {
+      "type": "object",
+      "required": [
+        "standard",
+        "configuration",
+        "input",
+        "assertions"
+      ],
+      "properties": {
+        "standard": {
+          "type": "object",
+          "required": [
+            "ref",
+            "rules"
+          ],
+          "properties": {
+            "ref": {
+              "const": "urn:opentlv:corpus:standard:fixed:1"
+            },
+            "rules": {
+              "const": "flat"
+            }
+          }
+        },
+        "configuration": {
+          "type": "object",
+          "required": [
+            "tag",
+            "length"
+          ],
+          "properties": {
+            "tag": {
+              "$ref": "#/$defs/field"
+            },
+            "length": {
+              "$ref": "#/$defs/field"
+            }
+          },
+          "additionalProperties": false
+        },
+        "input": {
+          "type": "object",
+          "required": [
+            "octets"
+          ],
+          "properties": {
+            "octets": {
+              "$ref": "#/$defs/octets"
+            }
+          },
+          "additionalProperties": false
+        },
+        "assertions": {
+          "description": "Edition 1 registers one request and no capabilities, so a case has exactly one assertion.",
+          "type": "array",
+          "maxItems": 1,
+          "items": {
+            "$ref": "#/$defs/assertion"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "configuration": {
+                "properties": {
+                  "tag": {
+                    "properties": {
+                      "width": {
+                        "const": 1
+                      }
+                    },
+                    "required": [
+                      "width"
+                    ]
+                  }
+                },
+                "required": [
+                  "tag"
+                ]
+              }
+            },
+            "required": [
+              "configuration"
+            ]
+          },
+          "then": {
+            "properties": {
+              "assertions": {
+                "items": {
+                  "properties": {
+                    "expect": {
+                      "properties": {
+                        "result": {
+                          "properties": {
+                            "elements": {
+                              "items": {
+                                "properties": {
+                                  "tag": {
+                                    "pattern": "^[0-9a-f]{2}$"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "configuration": {
+                "properties": {
+                  "tag": {
+                    "properties": {
+                      "width": {
+                        "const": 2
+                      }
+                    },
+                    "required": [
+                      "width"
+                    ]
+                  }
+                },
+                "required": [
+                  "tag"
+                ]
+              }
+            },
+            "required": [
+              "configuration"
+            ]
+          },
+          "then": {
+            "properties": {
+              "assertions": {
+                "items": {
+                  "properties": {
+                    "expect": {
+                      "properties": {
+                        "result": {
+                          "properties": {
+                            "elements": {
+                              "items": {
+                                "properties": {
+                                  "tag": {
+                                    "pattern": "^[0-9a-f]{4}$"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "configuration": {
+                "properties": {
+                  "tag": {
+                    "properties": {
+                      "width": {
+                        "const": 3
+                      }
+                    },
+                    "required": [
+                      "width"
+                    ]
+                  }
+                },
+                "required": [
+                  "tag"
+                ]
+              }
+            },
+            "required": [
+              "configuration"
+            ]
+          },
+          "then": {
+            "properties": {
+              "assertions": {
+                "items": {
+                  "properties": {
+                    "expect": {
+                      "properties": {
+                        "result": {
+                          "properties": {
+                            "elements": {
+                              "items": {
+                                "properties": {
+                                  "tag": {
+                                    "pattern": "^[0-9a-f]{6}$"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "configuration": {
+                "properties": {
+                  "tag": {
+                    "properties": {
+                      "width": {
+                        "const": 4
+                      }
+                    },
+                    "required": [
+                      "width"
+                    ]
+                  }
+                },
+                "required": [
+                  "tag"
+                ]
+              }
+            },
+            "required": [
+              "configuration"
+            ]
+          },
+          "then": {
+            "properties": {
+              "assertions": {
+                "items": {
+                  "properties": {
+                    "expect": {
+                      "properties": {
+                        "result": {
+                          "properties": {
+                            "elements": {
+                              "items": {
+                                "properties": {
+                                  "tag": {
+                                    "pattern": "^[0-9a-f]{8}$"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "configuration": {
+                "properties": {
+                  "tag": {
+                    "properties": {
+                      "width": {
+                        "const": 5
+                      }
+                    },
+                    "required": [
+                      "width"
+                    ]
+                  }
+                },
+                "required": [
+                  "tag"
+                ]
+              }
+            },
+            "required": [
+              "configuration"
+            ]
+          },
+          "then": {
+            "properties": {
+              "assertions": {
+                "items": {
+                  "properties": {
+                    "expect": {
+                      "properties": {
+                        "result": {
+                          "properties": {
+                            "elements": {
+                              "items": {
+                                "properties": {
+                                  "tag": {
+                                    "pattern": "^[0-9a-f]{10}$"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "configuration": {
+                "properties": {
+                  "tag": {
+                    "properties": {
+                      "width": {
+                        "const": 6
+                      }
+                    },
+                    "required": [
+                      "width"
+                    ]
+                  }
+                },
+                "required": [
+                  "tag"
+                ]
+              }
+            },
+            "required": [
+              "configuration"
+            ]
+          },
+          "then": {
+            "properties": {
+              "assertions": {
+                "items": {
+                  "properties": {
+                    "expect": {
+                      "properties": {
+                        "result": {
+                          "properties": {
+                            "elements": {
+                              "items": {
+                                "properties": {
+                                  "tag": {
+                                    "pattern": "^[0-9a-f]{12}$"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "configuration": {
+                "properties": {
+                  "tag": {
+                    "properties": {
+                      "width": {
+                        "const": 7
+                      }
+                    },
+                    "required": [
+                      "width"
+                    ]
+                  }
+                },
+                "required": [
+                  "tag"
+                ]
+              }
+            },
+            "required": [
+              "configuration"
+            ]
+          },
+          "then": {
+            "properties": {
+              "assertions": {
+                "items": {
+                  "properties": {
+                    "expect": {
+                      "properties": {
+                        "result": {
+                          "properties": {
+                            "elements": {
+                              "items": {
+                                "properties": {
+                                  "tag": {
+                                    "pattern": "^[0-9a-f]{14}$"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "configuration": {
+                "properties": {
+                  "tag": {
+                    "properties": {
+                      "width": {
+                        "const": 8
+                      }
+                    },
+                    "required": [
+                      "width"
+                    ]
+                  }
+                },
+                "required": [
+                  "tag"
+                ]
+              }
+            },
+            "required": [
+              "configuration"
+            ]
+          },
+          "then": {
+            "properties": {
+              "assertions": {
+                "items": {
+                  "properties": {
+                    "expect": {
+                      "properties": {
+                        "result": {
+                          "properties": {
+                            "elements": {
+                              "items": {
+                                "properties": {
+                                  "tag": {
+                                    "pattern": "^[0-9a-f]{16}$"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "no_lf": {
+      "description": "A string without LF. Every pattern that ends in $ also refers to this, because some validators let $ match before a final LF.",
+      "not": {
+        "type": "string",
+        "pattern": "\\n"
+      }
+    },
+    "assertion": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "type": "object",
+          "required": [
+            "operation",
+            "strictness",
+            "view"
+          ],
+          "properties": {
+            "operation": {
+              "const": "decode"
+            },
+            "strictness": {
+              "const": "strict"
+            },
+            "view": {
+              "const": "sequence"
+            }
+          },
+          "additionalProperties": false
+        },
+        "requires": false,
+        "expect": {
+          "description": "Edition 1 defines exactly one result for each input, so alternatives are not permitted.",
+          "type": "object",
+          "required": [
+            "result"
+          ],
+          "properties": {
+            "result": {
+              "$ref": "#/$defs/result"
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "element": {
+      "type": "object",
+      "required": [
+        "tag",
+        "value"
+      ],
+      "properties": {
+        "tag": {
+          "$ref": "#/$defs/no_lf",
+          "description": "The tag as lowercase hexadecimal, most significant octet first, with two digits per octet of the configured tag width.",
+          "type": "string",
+          "pattern": "^([0-9a-f]{2}){1,8}$"
+        },
+        "value": {
+          "$ref": "#/$defs/octets"
+        }
+      },
+      "additionalProperties": false
+    },
+    "field": {
+      "type": "object",
+      "required": [
+        "width",
+        "byte_order"
+      ],
+      "properties": {
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        },
+        "byte_order": {
+          "enum": [
+            "big-endian",
+            "little-endian"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "octets": {
+      "$ref": "#/$defs/no_lf",
+      "description": "An octet string: lowercase hexadecimal with two digits per octet, in wire order.",
+      "type": "string",
+      "pattern": "^([0-9a-f]{2})*$"
+    },
+    "result": {
+      "type": "object",
+      "required": [
+        "outcome"
+      ],
+      "properties": {
+        "outcome": {
+          "enum": [
+            "accept",
+            "reject"
+          ]
+        }
+      },
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "accept"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "elements"
+        ],
+        "properties": {
+          "outcome": true,
+          "elements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/element"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "else": {
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "outcome": true,
+          "reason": {
+            "description": "The leaf reasons of edition 1.",
+            "enum": [
+              "truncated.header.tag",
+              "truncated.header.length",
+              "truncated.value"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}

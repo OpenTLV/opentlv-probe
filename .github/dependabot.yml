@@ -19,8 +19,9 @@ updates:
       github-actions:
         patterns: ["*"]
 
-  # Hash-locked tool requirements: requirements-dev.in/.txt,
-  # requirements-lock.in/.txt, and requirements-actions.txt. Before merging,
+  # Hash-locked requirements: requirements-dev.in/.txt,
+  # requirements-lock.in/.txt, requirements-test.in/.txt, and
+  # requirements-actions.txt. Before merging,
   # the lock files must match the output of the pinned generator, and
   # requirements-actions.txt must list exactly the wheel hashes of the release.
   - package-ecosystem: pip

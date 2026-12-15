@@ -1,0 +1,90 @@
+{
+  "schema": "urn:opentlv:corpus:schema:case:1",
+  "id": "example.case.000001",
+  "normative": {
+    "standard": {
+      "ref": "urn:opentlv:corpus:standard:fixed:1",
+      "rules": "flat"
+    },
+    "configuration": {
+      "tag": {
+        "width": 2,
+        "byte_order": "little-endian"
+      },
+      "length": {
+        "width": 2,
+        "byte_order": "big-endian"
+      }
+    },
+    "input": {
+      "octets": "0000000034120001aa34120002bbcc"
+    },
+    "assertions": [
+      {
+        "key": "decode",
+        "request": {
+          "operation": "decode",
+          "strictness": "strict",
+          "view": "sequence"
+        },
+        "clauses": [
+          "sequence.layout",
+          "element.tag",
+          "element.length",
+          "element.value",
+          "representation.tag"
+        ],
+        "expect": {
+          "result": {
+            "outcome": "accept",
+            "elements": [
+              {
+                "tag": "0000",
+                "value": ""
+              },
+              {
+                "tag": "1234",
+                "value": "aa"
+              },
+              {
+                "tag": "1234",
+                "value": "bbcc"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "informative": {
+    "title": "Zero, empty, and repeated tags with independent byte orders",
+    "description": "Three elements with a little-endian tag field and a big-endian length field. The first element has tag zero and an empty value; the next two repeat the same tag.",
+    "tags": [
+      "byte-order",
+      "empty-value",
+      "repeated-tag",
+      "zero-tag"
+    ],
+    "related": [
+      "example.case.000002"
+    ],
+    "oracle": {
+      "kind": "specification",
+      "rationale": "The input is exactly three complete elements under the configuration (sequence.layout). The tag fields 00 00 and 34 12 hold 0 and 0x1234 in little-endian order (element.tag), and the length fields 00 00, 00 01, and 00 02 hold 0, 1, and 2 in big-endian order (element.length, element.value). Tags are written most significant octet first at their full width (representation.tag).",
+      "review": {
+        "status": "peer-reviewed",
+        "reviewers": [
+          "example-reviewer"
+        ],
+        "date": "2026-12-12"
+      }
+    },
+    "provenance": {
+      "origin": "authored",
+      "authors": [
+        "example-author"
+      ],
+      "license": "MIT"
+    }
+  }
+}

@@ -13,11 +13,11 @@ them locally.
 
 | Workflow | File | Triggers | Job (check name) | Checks |
 | --- | --- | --- | --- | --- |
-| Quality | `.github/workflows/quality.yml` | Pull requests targeting `main`, pushes to `main`, manual dispatch | `quality` | Installs the hash-locked contributor tools, runs `pip check`, and runs every pre-commit hook on all files |
+| Quality | `.github/workflows/quality.yml` | Pull requests targeting `main`, pushes to `main`, manual dispatch | `quality` | Installs the hash-locked contributor tools, runs `pip check`, and runs every pre-commit hook on all files; then installs Probe with its hash-locked runtime dependencies in a separate environment and runs the tests |
 | Workflow analyzers | `.github/workflows/workflow-analyzers.yml` | Pull requests targeting `main`, pushes to `main`, manual dispatch | `workflow-analyzers` | Checks every workflow with actionlint, and every workflow and the Dependabot configuration with zizmor |
 
 Both jobs run on GitHub-hosted Ubuntu 24.04 x86-64 runners with CPython
-3.11, the oldest release the contributor tools support. The push runs check
+3.11, the oldest release that Probe and the contributor tools support. The push runs check
 the merged commit on `main`.
 
 ### Quality
@@ -32,6 +32,25 @@ python -m pip install --require-hashes --only-binary=:all: -r requirements-dev.t
 python -m pip check
 pre-commit run --all-files --show-diff-on-failure
 ```
+
+It then [runs the tests](development.md#run-the-tests) in a second
+environment that contains only Probe and its locked dependencies:
+
+```sh
+python -m venv .venv-test
+. .venv-test/bin/activate
+python -m pip install --require-hashes --only-binary=:all: -r requirements-test.txt
+python -m pip install --no-deps --no-build-isolation .
+python -m pip check
+opentlv-probe --version
+python -m unittest discover --start-directory tests --verbose
+```
+
+The install builds Probe from the checked-out commit with the locked build
+backend, so `opentlv-probe --version` shows that a clean installation
+provides the command. The tests run offline against the pinned Corpus
+snapshot in `tests/data/`. They run in the required `quality` job, so no
+ruleset change is needed for them.
 
 Every hook is a `language: system` hook that runs a tool from the lock, so
 the job downloads only the locked wheels from PyPI. A hook that modifies a
@@ -186,7 +205,8 @@ git ls-remote https://github.com/actions/checkout refs/tags/v7.0.1
   workflow changes in the pull request diff.
 - No full CI, release workflow, or publication credentials exist yet; see
   [deferred release work](governance.md#deferred-release-work).
-- No CI job builds or tests Probe, because no implementation exists yet.
+- The tests run only with CPython 3.11 on Ubuntu 24.04 x86-64. No job tests
+  later Python versions or other platforms.
 
 [actionlint]: https://github.com/rhysd/actionlint
 [actionlint release]: https://github.com/rhysd/actionlint/releases/tag/v1.7.12

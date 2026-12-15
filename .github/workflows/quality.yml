@@ -2,8 +2,10 @@
 # SPDX-License-Identifier: MIT
 
 # Quality gate for pull requests and for each push to main. Runs every
-# pre-commit hook with the hash-locked contributor tools. The job name
-# `quality` is the stable required check name. See docs/ci.md.
+# pre-commit hook with the hash-locked contributor tools, then installs Probe
+# with its hash-locked runtime dependencies into a separate environment and
+# runs the tests. The job name `quality` is the stable required check name.
+# See docs/ci.md.
 name: Quality
 
 on:
@@ -49,3 +51,15 @@ jobs:
         run: |
           . .venv/bin/activate
           pre-commit run --all-files --show-diff-on-failure
+      - name: Install Probe with the locked runtime dependencies
+        run: |
+          python -m venv .venv-test
+          . .venv-test/bin/activate
+          python -m pip install --require-hashes --only-binary=:all: -r requirements-test.txt
+          python -m pip install --no-deps --no-build-isolation .
+          python -m pip check
+      - name: Run the tests
+        run: |
+          . .venv-test/bin/activate
+          opentlv-probe --version
+          python -m unittest discover --start-directory tests --verbose

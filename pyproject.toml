@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: 2026 Marek Cingel
+# SPDX-License-Identifier: MIT
+
+# Package metadata of OpenTLV Probe. See docs/development.md for how to
+# install it and run the tests with the hash-locked requirements-test.txt.
+
+[build-system]
+requires = ["flit_core>=4,<5"]
+build-backend = "flit_core.buildapi"
+
+[project]
+name = "opentlv-probe"
+version = "0.1.0.dev0"
+description = "Generic test runner for the OpenTLV Corpus"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Marek Cingel" }]
+dependencies = ["jsonschema>=4.18"]
+classifiers = [
+  "Development Status :: 2 - Pre-Alpha",
+  "Environment :: Console",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Software Development :: Testing",
+  "Typing :: Typed",
+]
+
+[project.scripts]
+opentlv-probe = "opentlv_probe.cli:run"
+
+[project.urls]
+Source = "https://github.com/OpenTLV/opentlv-probe"
+Changelog = "https://github.com/OpenTLV/opentlv-probe/blob/main/CHANGELOG.md"
+
+[tool.flit.module]
+name = "opentlv_probe"

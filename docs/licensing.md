@@ -64,6 +64,14 @@ The REUSE Specification exempts `LICENSE`, the texts under `LICENSES/`,
 `REUSE.toml`, and `.license` sidecars. Files that Git ignores are not
 checked.
 
+## Corpus test data
+
+`tests/data/` holds unmodified files of an OpenTLV Corpus release, which the
+tests load as a snapshot. They have the same copyright holder and the same
+MIT license in the Corpus, and `REUSE.toml` records both for each copied
+path. The [test data](../tests/data/README.md) names the release and commit
+they come from.
+
 ## Third-party material
 
 The repository contains no third-party code, data, or documents. Code,
@@ -83,8 +91,23 @@ Do not add samples or captures that contain personal data, credentials, or
 other sensitive values, even when their license permits redistribution.
 
 Contributor tools are installed from PyPI and are not redistributed here.
-Their licenses do not apply to the files they check. Runtime dependencies
-of a future implementation need the same review before they are added.
+Their licenses do not apply to the files they check.
+
+## Dependencies
+
+Probe's dependencies are installed from PyPI and are not redistributed
+here. A new runtime dependency or build backend needs a license that is
+compatible with the MIT License, reviewed before it is added:
+
+| Package | Role | License |
+| --- | --- | --- |
+| `jsonschema` | Runtime | MIT |
+| `attrs`, `jsonschema-specifications`, `referencing`, `rpds-py` | Runtime, through `jsonschema` | MIT |
+| `typing-extensions` | Runtime, through `referencing`, on Python before 3.13 | PSF-2.0 |
+| `flit-core` | Build backend only; not installed with Probe | BSD-3-Clause |
+
+The licenses were taken from the package metadata of the versions in
+`requirements-test.txt`.
 
 ## Checking the metadata
 
