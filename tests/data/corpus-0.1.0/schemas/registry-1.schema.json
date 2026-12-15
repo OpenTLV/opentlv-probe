@@ -1,0 +1,309 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:opentlv:corpus:schema:registry:1",
+  "title": "OpenTLV Corpus registry, version 1",
+  "description": "The shared registry, registry.json, as defined by the universal test case contract (docs/test-case-contract.md). Uniqueness of entry IDs, the reason hierarchy, and every rule that compares entries or revisions are collection and history rules, not schema rules.",
+  "type": "object",
+  "required": [
+    "schema",
+    "standards",
+    "namespaces",
+    "reasons",
+    "capabilities",
+    "licenses"
+  ],
+  "properties": {
+    "schema": {
+      "const": "urn:opentlv:corpus:schema:registry:1"
+    },
+    "standards": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/standard"
+      }
+    },
+    "namespaces": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/namespace"
+      }
+    },
+    "reasons": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/reason"
+      }
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/capability"
+      }
+    },
+    "licenses": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/license"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "capability": {
+      "type": "object",
+      "required": [
+        "id",
+        "description"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/key"
+        },
+        "description": {
+          "$ref": "#/$defs/text"
+        }
+      },
+      "additionalProperties": false
+    },
+    "dotted_id": {
+      "$ref": "#/$defs/no_lf",
+      "description": "A reason or clause ID: one or more dot-separated segments, each with the grammar of an assertion key.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*(\\.[a-z][a-z0-9]*(-[a-z0-9]+)*)*$",
+      "not": {
+        "pattern": "[^.]{33}"
+      }
+    },
+    "key": {
+      "$ref": "#/$defs/no_lf",
+      "description": "An assertion key, tag, or capability ID: 1 to 32 lowercase letters and digits, with single hyphens between them, starting with a letter.",
+      "type": "string",
+      "maxLength": 32,
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "license": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/spdx_id"
+        }
+      },
+      "additionalProperties": false
+    },
+    "line": {
+      "$ref": "#/$defs/no_lf",
+      "description": "Nonempty text on one line, without control characters.",
+      "type": "string",
+      "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    },
+    "namespace": {
+      "type": "object",
+      "required": [
+        "id",
+        "collection",
+        "purpose",
+        "standards",
+        "highest_serial",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/no_lf",
+          "description": "The namespace, family.rules.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]{0,15}\\.[a-z][a-z0-9]{0,15}$"
+        },
+        "collection": {
+          "enum": [
+            "conformance",
+            "example"
+          ]
+        },
+        "purpose": {
+          "$ref": "#/$defs/text"
+        },
+        "standards": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "required": [
+              "ref",
+              "rules"
+            ],
+            "properties": {
+              "ref": {
+                "$ref": "#/$defs/standard_ref"
+              },
+              "rules": {
+                "$ref": "#/$defs/rules"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "highest_serial": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999999
+        },
+        "status": {
+          "enum": [
+            "open",
+            "closed"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "no_lf": {
+      "description": "A string without LF. Every pattern that ends in $ also refers to this, because some validators let $ match before a final LF.",
+      "not": {
+        "type": "string",
+        "pattern": "\\n"
+      }
+    },
+    "reason": {
+      "type": "object",
+      "required": [
+        "id",
+        "description"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/dotted_id"
+        },
+        "parent": {
+          "$ref": "#/$defs/dotted_id"
+        },
+        "description": {
+          "$ref": "#/$defs/text"
+        }
+      },
+      "additionalProperties": false
+    },
+    "request": {
+      "type": "object",
+      "required": [
+        "operation",
+        "strictness",
+        "view"
+      ],
+      "properties": {
+        "operation": {
+          "$ref": "#/$defs/key"
+        },
+        "strictness": {
+          "$ref": "#/$defs/key"
+        },
+        "view": {
+          "$ref": "#/$defs/key"
+        }
+      },
+      "additionalProperties": false
+    },
+    "rules": {
+      "$ref": "#/$defs/no_lf",
+      "description": "A rule set name, with the grammar of the rules part of a case ID.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]{0,15}$"
+    },
+    "spdx_id": {
+      "$ref": "#/$defs/no_lf",
+      "description": "An SPDX license identifier.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9.+-]*$"
+    },
+    "standard": {
+      "type": "object",
+      "required": [
+        "ref",
+        "title",
+        "contract",
+        "payload_schema",
+        "rules",
+        "requests",
+        "clauses",
+        "reasons",
+        "capabilities"
+      ],
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/standard_ref"
+        },
+        "title": {
+          "$ref": "#/$defs/line"
+        },
+        "contract": {
+          "$ref": "#/$defs/no_lf",
+          "description": "The repository path of the normative contract, <domain>/README.md.",
+          "type": "string",
+          "pattern": "^[a-z]+/README\\.md$"
+        },
+        "payload_schema": {
+          "$ref": "#/$defs/no_lf",
+          "description": "The identity of the payload schema. The names case, registry, and lifecycle are never domain names.",
+          "type": "string",
+          "pattern": "^urn:opentlv:corpus:schema:[a-z]+:[1-9][0-9]*$",
+          "not": {
+            "pattern": "^urn:opentlv:corpus:schema:(case|registry|lifecycle):"
+          }
+        },
+        "rules": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/rules"
+          }
+        },
+        "requests": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/request"
+          }
+        },
+        "clauses": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/dotted_id"
+          }
+        },
+        "reasons": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/dotted_id"
+          }
+        },
+        "capabilities": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/key"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "standard_ref": {
+      "$ref": "#/$defs/no_lf",
+      "description": "A normative contract edition, urn:opentlv:corpus:standard:<domain>:<edition>.",
+      "type": "string",
+      "pattern": "^urn:opentlv:corpus:standard:[a-z]+:[1-9][0-9]*$"
+    },
+    "text": {
+      "description": "Text with at least one character that is not white space.",
+      "type": "string",
+      "pattern": "\\S"
+    }
+  }
+}

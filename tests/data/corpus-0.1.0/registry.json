@@ -1,0 +1,105 @@
+{
+  "schema": "urn:opentlv:corpus:schema:registry:1",
+  "standards": [
+    {
+      "ref": "urn:opentlv:corpus:standard:fixed:1",
+      "title": "Fixed TLV, edition 1",
+      "contract": "fixed/README.md",
+      "payload_schema": "urn:opentlv:corpus:schema:fixed:1",
+      "rules": [
+        "flat"
+      ],
+      "requests": [
+        {
+          "operation": "decode",
+          "strictness": "strict",
+          "view": "sequence"
+        }
+      ],
+      "clauses": [
+        "configuration.tag",
+        "configuration.length",
+        "element.layout",
+        "element.tag",
+        "element.length",
+        "element.value",
+        "sequence.layout",
+        "sequence.empty",
+        "decode.subject",
+        "decode.accept",
+        "decode.reject",
+        "representation.octets",
+        "representation.tag",
+        "representation.result"
+      ],
+      "reasons": [
+        "truncated",
+        "truncated.header",
+        "truncated.header.tag",
+        "truncated.header.length",
+        "truncated.value"
+      ],
+      "capabilities": []
+    }
+  ],
+  "namespaces": [
+    {
+      "id": "fixed.flat",
+      "collection": "conformance",
+      "purpose": "Fixed TLV cases with the flat rule set",
+      "standards": [
+        {
+          "ref": "urn:opentlv:corpus:standard:fixed:1",
+          "rules": "flat"
+        }
+      ],
+      "highest_serial": 0,
+      "status": "open"
+    },
+    {
+      "id": "example.case",
+      "collection": "example",
+      "purpose": "Examples and fixtures. Never conformance data",
+      "standards": [
+        {
+          "ref": "urn:opentlv:corpus:standard:fixed:1",
+          "rules": "flat"
+        }
+      ],
+      "highest_serial": 3,
+      "status": "open"
+    }
+  ],
+  "reasons": [
+    {
+      "id": "truncated",
+      "description": "The input ends inside an element"
+    },
+    {
+      "id": "truncated.header",
+      "parent": "truncated",
+      "description": "The input ends inside the tag or length field"
+    },
+    {
+      "id": "truncated.header.tag",
+      "parent": "truncated.header",
+      "description": "The input ends inside the tag field"
+    },
+    {
+      "id": "truncated.header.length",
+      "parent": "truncated.header",
+      "description": "The input ends inside the length field"
+    },
+    {
+      "id": "truncated.value",
+      "parent": "truncated",
+      "description": "The input ends inside the value"
+    }
+  ],
+  "capabilities": [],
+  "licenses": [
+    {
+      "id": "MIT"
+    }
+  ]
+}

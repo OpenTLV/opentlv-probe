@@ -1,8 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Marek Cingel
 # SPDX-License-Identifier: MIT
 
-# Local contributor environments
+# Local contributor environments: the contributor tools, and Probe with its
+# locked runtime dependencies for the tests
 /.venv/
+/.venv-test/
 .env
 
 # Local scratch output, such as task build directories and test logs

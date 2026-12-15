@@ -1,0 +1,402 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:opentlv:corpus:schema:lifecycle:1",
+  "title": "OpenTLV Corpus lifecycle log, version 1",
+  "description": "A lifecycle log, lifecycle.json or examples/lifecycle.json, as defined by the universal test case contract (docs/test-case-contract.md). Sequence numbers, transitions, digest binding, replacements, the phase boundary, and the projection are collection and history rules, not schema rules.",
+  "type": "object",
+  "required": [
+    "schema",
+    "collection",
+    "events"
+  ],
+  "properties": {
+    "schema": {
+      "const": "urn:opentlv:corpus:schema:lifecycle:1"
+    },
+    "collection": {
+      "enum": [
+        "conformance",
+        "example"
+      ]
+    },
+    "stable": {
+      "$ref": "#/$defs/stable"
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/event"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "collection": {
+        "const": "example"
+      }
+    },
+    "required": [
+      "collection"
+    ]
+  },
+  "then": {
+    "properties": {
+      "stable": false
+    }
+  },
+  "$defs": {
+    "case_id": {
+      "$ref": "#/$defs/no_lf",
+      "description": "A case ID, family.rules.serial. The serial 000000 is reserved.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]{0,15}\\.[a-z][a-z0-9]{0,15}\\.[0-9]{6}$",
+      "not": {
+        "pattern": "000000$"
+      }
+    },
+    "date": {
+      "$ref": "#/$defs/no_lf",
+      "description": "A calendar date, YYYY-MM-DD.",
+      "type": "string",
+      "format": "date",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "digest": {
+      "$ref": "#/$defs/no_lf",
+      "description": "A definition digest.",
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "event": {
+      "type": "object",
+      "required": [
+        "seq",
+        "event",
+        "case",
+        "digest",
+        "reason",
+        "detail",
+        "actor",
+        "review"
+      ],
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "event": {
+          "enum": [
+            "deprecate",
+            "invalidate",
+            "reinstate",
+            "revise"
+          ]
+        },
+        "case": {
+          "$ref": "#/$defs/case_id"
+        },
+        "digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "revised_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "removed_keys": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/key"
+          }
+        },
+        "replacement": {
+          "$ref": "#/$defs/case_id"
+        },
+        "reason": {
+          "enum": [
+            "superseded",
+            "duplicate",
+            "retired",
+            "incorrect",
+            "unjustified",
+            "reconsidered",
+            "correction",
+            "migration"
+          ]
+        },
+        "detail": {
+          "$ref": "#/$defs/text"
+        },
+        "actor": {
+          "$ref": "#/$defs/identity"
+        },
+        "review": {
+          "$ref": "#/$defs/review"
+        },
+        "reference": {
+          "$ref": "#/$defs/https_url"
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "deprecate"
+              }
+            },
+            "required": [
+              "event"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "enum": [
+                  "superseded",
+                  "duplicate",
+                  "retired"
+                ]
+              }
+            },
+            "if": {
+              "properties": {
+                "reason": {
+                  "const": "retired"
+                }
+              },
+              "required": [
+                "reason"
+              ]
+            },
+            "then": {
+              "properties": {
+                "replacement": false
+              }
+            },
+            "else": {
+              "required": [
+                "replacement"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "invalidate"
+              }
+            },
+            "required": [
+              "event"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "enum": [
+                  "incorrect",
+                  "superseded",
+                  "unjustified"
+                ]
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "reason": {
+                      "const": "superseded"
+                    }
+                  },
+                  "required": [
+                    "reason"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "replacement"
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "reason": {
+                      "const": "unjustified"
+                    }
+                  },
+                  "required": [
+                    "reason"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "replacement": false
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "reinstate"
+              }
+            },
+            "required": [
+              "event"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "enum": [
+                  "reconsidered"
+                ]
+              },
+              "replacement": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "revise"
+              }
+            },
+            "required": [
+              "event"
+            ]
+          },
+          "then": {
+            "required": [
+              "revised_digest"
+            ],
+            "properties": {
+              "reason": {
+                "enum": [
+                  "correction",
+                  "migration"
+                ]
+              },
+              "replacement": false
+            },
+            "if": {
+              "properties": {
+                "reason": {
+                  "const": "migration"
+                }
+              },
+              "required": [
+                "reason"
+              ]
+            },
+            "then": {
+              "properties": {
+                "removed_keys": false
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "revised_digest": false,
+              "removed_keys": false
+            }
+          }
+        }
+      ]
+    },
+    "https_url": {
+      "$ref": "#/$defs/no_lf",
+      "description": "An HTTPS URL with a DNS host name and an optional port. The rest of the URL is not validated.",
+      "type": "string",
+      "pattern": "^https://[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*(:[0-9]{1,5})?([/?#]\\S*)?$"
+    },
+    "identities": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/identity"
+      }
+    },
+    "identity": {
+      "$ref": "#/$defs/no_lf",
+      "description": "A contributor identity: a GitHub account login.",
+      "type": "string",
+      "maxLength": 39,
+      "pattern": "^[A-Za-z0-9](-?[A-Za-z0-9])*$"
+    },
+    "key": {
+      "$ref": "#/$defs/no_lf",
+      "description": "An assertion key, tag, or capability ID: 1 to 32 lowercase letters and digits, with single hyphens between them, starting with a letter.",
+      "type": "string",
+      "maxLength": 32,
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "no_lf": {
+      "description": "A string without LF. Every pattern that ends in $ also refers to this, because some validators let $ match before a final LF.",
+      "not": {
+        "type": "string",
+        "pattern": "\\n"
+      }
+    },
+    "review": {
+      "type": "object",
+      "required": [
+        "status",
+        "reviewers",
+        "date"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "self-reviewed",
+            "peer-reviewed"
+          ]
+        },
+        "reviewers": {
+          "$ref": "#/$defs/identities"
+        },
+        "date": {
+          "$ref": "#/$defs/date"
+        }
+      },
+      "additionalProperties": false
+    },
+    "stable": {
+      "description": "The phase boundary: the first release of 1.0.0 or higher, and the seq of the last event before it.",
+      "type": "object",
+      "required": [
+        "release",
+        "after_seq"
+      ],
+      "properties": {
+        "release": {
+          "$ref": "#/$defs/no_lf",
+          "type": "string",
+          "pattern": "^[1-9][0-9]*\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+        },
+        "after_seq": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "additionalProperties": false
+    },
+    "text": {
+      "description": "Text with at least one character that is not white space.",
+      "type": "string",
+      "pattern": "\\S"
+    }
+  }
+}

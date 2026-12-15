@@ -13,17 +13,23 @@ will contain no format-specific logic and no adapter for a concrete library.
 
 ## Status
 
-Probe is not implemented yet. The repository contains documentation,
-licensing metadata, the governance record, and the local and hosted quality
-checks. It contains no package, command-line interface, Python API,
-protocol specification, or report schema. The
+Probe is under development and has no release. The installable package
+provides the `opentlv-probe` command-line interface and an experimental
+Python API. They load one collection of a Corpus snapshot offline, validate
+it, verify its definition digests, project its lifecycle, and list the
+checks that the selection yields, as described in [usage](#usage). Probe
+does not execute adapters, evaluate observations, or write reports yet. The
+repository has no protocol specification or report schema. The
 [development readiness](docs/governance.md#development-readiness) record
 lists the bootstrap evidence and the deferred release work.
 
-The design below was approved in [#16]. Everything in it is planned, not
-implemented. Phase 2 of [#16] delivers the first minimal runner, and its child
-issues track each part. The Corpus [consumer contract] and
-[universal test case contract] define the data that Probe will consume.
+The design below was approved in [#16]. Phase 2 of [#16] delivers the first
+minimal runner, and its child issues track each part. Loading, selection,
+and digest verification are implemented ([#22]). Support checks exist as a
+generic decision in the Python API, waiting for the adapter handshake.
+Execution, evaluation, reports, and the exit codes of a test execution are
+planned. The Corpus [consumer contract] and [universal test case contract]
+define the data that Probe consumes.
 
 ## Responsibilities
 
@@ -37,15 +43,15 @@ issues track each part. The Corpus [consumer contract] and
 
 ### Runtime and interfaces
 
-- **Python 3.11 or later.** Probe will be a Python package defined in
+- **Python 3.11 or later.** Probe is a Python package defined in
   `pyproject.toml`, with typed interfaces and `jsonschema` as a regular
   runtime dependency.
-- **Command-line interface.** The CLI will be the supported way to run
-  Probe. A standard test execution will need no user-written Python.
-- **Python API.** The Python API will be experimental and unstable. Its
-  interfaces may change in any release. The CLI and the API will share one
-  generic engine. API stability will be reconsidered after the first real
-  extension.
+- **Command-line interface.** The CLI is the supported way to run Probe. A
+  standard test execution will need no user-written Python.
+- **Python API.** The Python API, the names that the `opentlv_probe`
+  package exports, is experimental and unstable. Its interfaces may change
+  in any release. The CLI and the API share one generic engine. API
+  stability will be reconsidered after the first real extension.
 
 ### Test execution
 
@@ -102,24 +108,113 @@ evaluators, triage of known defects, isolated crash reproduction, advanced
 resource limits, richer reporting, replay, parallelism, plug-ins,
 benchmarking, fuzzing, and releases.
 
+## Usage
+
+Install Probe with Python 3.11 or later from a checkout of this repository:
+
+```sh
+python -m pip install .
+```
+
+The installation provides the `opentlv-probe` command. `select` loads one
+collection of a Corpus snapshot, verifies it, and lists the checks that the
+selection yields. It executes nothing:
+
+```sh
+opentlv-probe select --corpus path/to/opentlv-corpus
+```
+
+| Option | Effect |
+| --- | --- |
+| `--corpus DIR` | The directory of the Corpus snapshot, such as a checkout of a Corpus release tag. Required |
+| `--collection NAME` | `conformance`, the default, or `example`. Example cases are never conformance evidence |
+| `--case ID` | Consider only the named case. Repeat it to name several. The lifecycle rules still apply |
+| `--include-deprecated` | Also select deprecated cases |
+
+Standard output has one line per selected check, with the check ID, the
+verified definition digest, and the lifecycle state, separated by tabs.
+Standard error lists Corpus defects, excluded cases, and a summary. This
+output is informational; it is not the planned report format.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | The collection has no Corpus defects, and the selection is not empty |
+| 1 | The collection has a Corpus defect, or the selection is empty |
+| 2 | Command-line misuse, including a case ID that the collection does not contain and a snapshot path that is not a directory |
+
+### Snapshot verification
+
+Probe never uses the network. Choosing and pinning the snapshot belongs to
+the test execution configuration. Probe verifies the snapshot as follows:
+
+- **Snapshot boundary.** Probe resolves the `--corpus` directory once and
+  then reads only regular files below it, through plain relative paths. A
+  symbolic link or a Windows junction anywhere below the snapshot root is a
+  Corpus defect, wherever it points, and so is an entry that is not a
+  regular file where Probe expects one. The `--corpus` path itself may be
+  a link.
+- **Strict JSON.** Every document is UTF-8 without a byte order mark,
+  without duplicate member names, with integers only within
+  -(2^53 - 1) through 2^53 - 1 and without `-0`, and with strings of Unicode
+  scalar values.
+- **Schemas.** The registry, the lifecycle log, and each case are valid
+  against the schema that their `schema` identity names, and each case also
+  against the payload schema that the registry records for its edition.
+  Each identity resolves to `schemas/<name>-<version>.schema.json` in the
+  snapshot, whose `$id` must match. A schema must use JSON Schema Draft
+  2020-12 and must not refer outside itself. Formats, such as dates, are
+  checked.
+- **Registry.** Identities are unique, reasons form the dotted hierarchy,
+  each edition lists the ancestors of its reasons and only registered
+  capabilities, and its payload schema and contract directory match its
+  domain and edition.
+- **Collection.** A case file is named after its ID and lies in the
+  directory of its domain. Its namespace is registered for the collection,
+  permits its standard, and has allocated its serial. Its rule set,
+  requests, clauses, and capabilities are registered for its edition, and
+  its expected reasons are leaves of that edition. Assertion keys are
+  unique, never reuse a removed key, and no two assertions repeat a request
+  and its `requires`. Related cases exist in the same collection.
+- **Lifecycle and digests.** Probe projects the lifecycle log in `seq`
+  order: each event must be permitted from the current state, bound to the
+  current definition digest, and name an active replacement where it names
+  one. Probe computes each case's definition digest with its own
+  implementation of the contract's canonical JSON and SHA-256 computation,
+  and the projected digest must equal it. A correction after the phase
+  boundary is rejected.
+
+A case that fails a check is a Corpus defect and is never selected. A case
+whose case schema identity Probe does not support is unsupported, not a
+defect. An invalid registry or lifecycle log makes the whole collection
+unusable. Active cases are selected by default. Deprecated cases need
+`--include-deprecated`, also when named with `--case`. Invalid cases are
+never selected.
+
+Probe does not enforce the Corpus contributor rules that do not affect the
+meaning of a case: member order, ascending order of tags, related cases,
+and removed keys, case-insensitive uniqueness of contributor identities,
+review independence, licenses, and the history rules that compare
+revisions. The Corpus checks them before its data is merged. Probe never
+imports or runs Corpus contributor tools.
+
 ## Repository layout
 
 | Path | Contents |
 | --- | --- |
+| `src/opentlv_probe/` | The Probe package: command-line interface, snapshot boundary, loader, digest, lifecycle projection, selection, and support decisions |
+| `tests/` | Unit tests and the pinned Corpus test snapshot in `tests/data/` |
+| `pyproject.toml` | Package metadata, the runtime dependency, and the command entry point |
 | `docs/` | Contributor documentation and the governance record |
 | `LICENSES/` | License texts referenced by the SPDX metadata |
 | `.github/` | Workflows and Dependabot configuration |
-
-No source, test, or package directories exist yet. They are added together
-with the first implementation.
 
 ## Development
 
 The [development guide](docs/development.md) describes how to set up a clean
 checkout, install the pinned contributor tools, run the local quality
-checks, and update the tool pins. [Continuous integration](docs/ci.md)
-describes the hosted checks. The contributor tools are written in Python,
-but they are not dependencies of Probe.
+checks and the tests, and update the pins. [Continuous integration](docs/ci.md)
+describes the hosted checks. The contributor tools are not dependencies of
+Probe.
 
 ## Contributing
 
@@ -145,6 +240,7 @@ carries SPDX copyright and license metadata, as described in
 [licensing metadata](docs/licensing.md).
 
 [#16]: https://github.com/OpenTLV/opentlv-probe/issues/16
+[#22]: https://github.com/OpenTLV/opentlv-probe/issues/22
 [OpenTLV Corpus]: https://github.com/OpenTLV/opentlv-corpus
 [OpenTLV TestLab]: https://github.com/OpenTLV/opentlv-testlab
 [consumer contract]: https://github.com/OpenTLV/opentlv-corpus/blob/main/docs/architecture.md#consumer-contract

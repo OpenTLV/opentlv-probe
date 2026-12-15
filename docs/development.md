@@ -10,20 +10,22 @@ checks and a ready pull request. It applies only to OpenTLV/opentlv-probe.
 The shared [contribution guidelines] define branch names, commit messages,
 pull requests, labels, and changelog entries for every OpenTLV repository.
 
-The repository does not contain any Probe implementation yet. Python is
-needed only to run the pinned contributor tools; the tools are not
-dependencies of Probe, and they do not select its implementation language.
-Language-specific tooling is added together with the first implementation.
+Probe is a Python package in `src/opentlv_probe/`, tested with `unittest`
+from the standard library. Two separate hash-locked environments serve
+development: the contributor tools that check the repository's files, and
+Probe itself with its runtime dependencies for the tests. The contributor
+tools are not dependencies of Probe.
 
 ## Prerequisites
 
 - [Git](https://git-scm.com/).
 - CPython 3.11, 3.12, 3.13, or 3.14 with `pip` and `venv`. CI uses
-  CPython 3.11, the oldest release that every pinned tool supports.
-  CPython 3.15 is not supported yet: `pyjson5` 2.0.1, a dependency of
-  PyMarkdown, publishes no wheels for it, so the lock does not install.
+  CPython 3.11, the oldest release that Probe and every pinned tool
+  support. CPython 3.15 is not supported yet: `pyjson5` 2.0.1, a dependency
+  of PyMarkdown, publishes no wheels for it, so the lock does not install.
 - Network access to GitHub to clone, and to PyPI to install the pinned
-  contributor tools. The checks themselves run offline.
+  contributor tools and Probe's locked dependencies. The checks and the
+  tests themselves run offline.
 
 On Windows, the `python` command can be an alias that opens the Microsoft
 Store. Use the `py` launcher described in [Using Python on Windows] if
@@ -135,6 +137,61 @@ results in the pull request, separately from the CI results.
 - No spelling checker is configured. Add one only with a reviewed word list
   when the documentation grows enough to need it.
 
+## Run the tests
+
+The tests need Probe installed with its runtime dependencies. Install them
+into a second virtual environment, `.venv-test/`, which Git ignores, so that
+they never mix with the contributor tools. With Linux and macOS paths:
+
+```sh
+python -m venv .venv-test
+. .venv-test/bin/activate
+python -m pip install --require-hashes --only-binary=:all: -r requirements-test.txt
+python -m pip install --no-deps --no-build-isolation .
+python -m pip check
+python -m unittest discover --start-directory tests
+```
+
+On Windows, activate the environment as shown in
+[set up a clean checkout](#set-up-a-clean-checkout), with `.venv-test` in
+place of `.venv`.
+
+- `requirements-test.txt` pins the build backend, `flit-core`, and every
+  runtime dependency with hashes. `--no-build-isolation` builds Probe with
+  that locked backend, and `--no-deps` installs nothing outside the lock.
+- The installation is a regular, non-editable one. Reinstall Probe with
+  the same `pip install` command after changing the source.
+- The tests run offline. They load the pinned Corpus snapshot in
+  `tests/data/`; see the [test data](../tests/data/README.md) for the pin
+  and how to change it. Tests that need other data edit a temporary copy.
+- Run a single module from the repository root with, for example,
+  `python -m unittest discover --start-directory tests --pattern test_canonical.py`.
+
+The `quality` job runs the same commands; see
+[continuous integration](ci.md#quality).
+
+### What the tests cover
+
+| Module | Covers |
+| --- | --- |
+| `test_strictjson.py` | Step 1 of the definition digest: encoding, duplicate members, numbers, strings, and syntax |
+| `test_canonical.py` | The digest vectors and canonical form published by the Corpus contract, and the RFC 8785 rules that Corpus documents use |
+| `test_snapshot.py` | Schema, registry, and collection validation, Corpus defects, unsupported case schemas, and a synthetic second domain |
+| `test_boundary.py` | The snapshot boundary: symbolic links and Windows junctions to files and directories inside and outside the snapshot, entries that are not regular files, and paths that are not plain |
+| `test_lifecycle.py` | Projection of the example lifecycle log, revision and deprecation digests, tampering, transitions, replacements, and the phase boundary |
+| `test_selection.py` | Default, deprecated, and explicit selection, and the exclusion of invalid, defective, and unsupported cases |
+| `test_support.py` | Unsupported and not applicable decisions from a support declaration |
+| `test_cli.py` | The command, its output and exit codes, the module entry point, and that no Corpus contributor tool runs |
+
+The symbolic link tests are skipped where the account cannot create
+symbolic links, such as Windows without the privilege or Developer Mode, and
+the junction tests run only on Windows. CI runs the symbolic link tests on
+Linux.
+
+Expected digests always come from the published Corpus contract. A test
+never compares a digest with one that Probe computed, except to build a
+well-formed lifecycle log for a synthetic case.
+
 ## File conventions
 
 `.editorconfig` and `.gitattributes` define the format of every text file:
@@ -181,11 +238,26 @@ wheels. Do not edit `requirements-dev.txt` by hand.
 | [pymarkdownlnt] | 0.9.42 | Markdown style, configured in `.pymarkdown` |
 | [REUSE] | 6.3.0 | SPDX copyright and license metadata, configured in file headers and `REUSE.toml` |
 
-The lock contains only wheels and has no platform-specific entries. It
-records the hashes of every published wheel, so a platform is supported when
-each locked package has a compatible wheel for it. Use a new virtual
-environment when validating a pin change: pip does not remove packages that
-are already installed, so they could hide a missing requirement.
+`requirements-test.in` pins the build backend and the direct runtime
+dependency of Probe, and `requirements-test.txt` is generated from it in the
+same way. `pyproject.toml` declares the ranges that a user installation
+accepts; the test lock fixes the versions that the tests run against.
+
+| Package | Version | Role |
+| --- | --- | --- |
+| [flit-core] | 4.2.0 | Build backend. `pyproject.toml` accepts `>=4,<5` |
+| [jsonschema] | 4.26.0 | JSON Schema Draft 2020-12 validation at run time. `pyproject.toml` accepts `>=4.18`, the first release that resolves references through `referencing`, which Probe uses to refuse references outside a schema |
+
+The test lock also pins the dependencies of jsonschema: `attrs`,
+`jsonschema-specifications`, `referencing`, `rpds-py`, and, on Python
+before 3.13, `typing-extensions`.
+
+The locks contain only wheels and have no platform-specific entries; only
+`typing-extensions` carries a Python version marker. A lock records the
+hashes of every published wheel, so a platform is supported when each
+locked package has a compatible wheel for it. Use a new virtual environment
+when validating a pin change: pip does not remove packages that are already
+installed, so they could hide a missing requirement.
 
 ## Updating the pins
 
@@ -210,16 +282,23 @@ possible. Use `--upgrade` instead to refresh every transitive package. Run
 the generator without package index environment overrides, so it uses the
 default PyPI index. To update uv itself, change `requirements-lock.in` and
 run the same command with `requirements-lock.in` and
-`requirements-lock.txt`.
+`requirements-lock.txt`. To update the build backend or a runtime
+dependency, change `requirements-test.in` and run the same command with
+`requirements-test.in` and `requirements-test.txt`. If the new version
+falls outside the range in `pyproject.toml`, change the range in the same
+pull request.
 
 Before submitting an update:
 
 1. Review the release notes of every changed package and any added
    dependency. Hashes prove that the downloaded files match the reviewed
-   ones; they do not prove that a package is trustworthy.
-2. Update the versions in the [pinned tools](#pinned-tools) table.
+   ones; they do not prove that a package is trustworthy. A new runtime
+   dependency also needs the license review in
+   [licensing metadata](licensing.md#dependencies).
+2. Update the versions in the [pinned tools](#pinned-tools) tables.
 3. Install the new lock into a new virtual environment, then run
-   `python -m pip check` and `pre-commit run --all-files`.
+   `python -m pip check` and `pre-commit run --all-files`. For the test
+   lock, [run the tests](#run-the-tests) instead of the hooks.
 4. Regenerate the lock a second time without `--upgrade` options and
    confirm that the file does not change.
 
@@ -235,7 +314,7 @@ ecosystems:
 | Ecosystem | Files | Schedule | Pull request |
 | --- | --- | --- | --- |
 | GitHub Actions | Action pins in `.github/workflows` | Monthly, releases at least seven days old | One `github-actions` group |
-| pip | `requirements-dev.in`, `requirements-dev.txt`, `requirements-lock.in`, `requirements-lock.txt`, and `requirements-actions.txt` | Monthly, releases at least seven days old | One `python-tools` group |
+| pip | `requirements-dev.in`, `requirements-dev.txt`, `requirements-lock.in`, `requirements-lock.txt`, `requirements-test.in`, `requirements-test.txt`, and `requirements-actions.txt` | Monthly, releases at least seven days old | One `python-tools` group |
 
 Dependabot security updates are a repository setting, not part of this file.
 The actionlint release in the workflow analyzers is not covered; update it
@@ -258,9 +337,10 @@ merging:
    wheel hashes of the release.
 5. For an action update, verify that the release tag resolves to the pinned
    commit and update the [action pins](ci.md#action-pins) table.
-6. Update the [pinned tools](#pinned-tools) table, install the new lock into
-   a new virtual environment, and run `python -m pip check` and
-   `pre-commit run --all-files`.
+6. Update the [pinned tools](#pinned-tools) tables, install the new lock
+   into a new virtual environment, and run `python -m pip check` and
+   `pre-commit run --all-files`, or the [tests](#run-the-tests) for the test
+   lock.
 
 Commits pushed to a Dependabot branch must be signed, like every commit
 merged to `main`. Never merge a pull request whose lock differs from the
@@ -293,6 +373,10 @@ output.
 - A tool installed globally takes effect only if it appears before the
   virtual environment on `PATH`. Activate the environment so that the locked
   tools are used.
+- CI runs the tests only with CPython 3.11 on Ubuntu. Other supported
+  Python versions and platforms are tested locally only.
+- No type checker or Python linter is configured yet. The package declares
+  its types with annotations and `py.typed`, but no check verifies them.
 
 [contribution guidelines]: https://github.com/OpenTLV/.github/blob/main/CONTRIBUTING.md
 [governance baseline]: https://github.com/OpenTLV/.github/blob/main/docs/governance.md
@@ -304,3 +388,5 @@ output.
 [pymarkdownlnt]: https://pymarkdown.readthedocs.io/
 [REUSE]: https://reuse.software/
 [uv]: https://docs.astral.sh/uv/
+[flit-core]: https://flit.pypa.io/
+[jsonschema]: https://python-jsonschema.readthedocs.io/
