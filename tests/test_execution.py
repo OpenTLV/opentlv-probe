@@ -21,7 +21,7 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-from helpers import SNAPSHOT
+from helpers import DIGEST_EXAMPLE_2, EXAMPLE_LOG, SNAPSHOT, SnapshotCopy
 
 from opentlv_probe import (
     AdapterCommand,
@@ -29,9 +29,11 @@ from opentlv_probe import (
     Collection,
     ExecutionControls,
     ExecutionStatus,
+    Request,
     SelectionPolicy,
     SessionResult,
     SessionStatus,
+    State,
     execute,
     load_snapshot,
     select,
@@ -351,6 +353,16 @@ class RequestFailureTest(ExecutionTestCase):
         self.assertIn("closed standard output", result.detail)
         self.assertTrue(result.terminated)
 
+    def test_standard_input_closed_early(self) -> None:
+        # The adapter stays alive but stops reading: Probe reports the
+        # failed write at once instead of waiting for the response timeout.
+        started = time.monotonic()
+        result = self.run_stub("close-stdin")
+        self.assertTerminatedAfterFirst(result, ExecutionStatus.PROTOCOL_ERROR)
+        self.assertIn("cannot write the request to the adapter's standard input", result.detail)
+        self.assertTrue(result.terminated)
+        self.assertLess(time.monotonic() - started, 20)
+
     def test_timeout(self) -> None:
         controls = ExecutionControls(response_timeout=SHORT)
         result = self.run_stub("hang", controls)
@@ -457,10 +469,39 @@ class HarnessErrorTest(ExecutionTestCase):
 
 
 class ArgumentTest(ExecutionTestCase):
+    """Checks that execute() refuses before it starts the adapter."""
+
+    def assertRefused(self, snapshot: Any, checks: Any, message: str) -> None:
+        with self.assertRaises(ValueError) as caught:
+            execute(AdapterCommand(str(self.directory / "never-started")), snapshot, checks, CONTROLS)
+        self.assertIn(message, str(caught.exception))
+
     def test_checks_must_belong_to_the_snapshot(self) -> None:
-        conformance = load_snapshot(SNAPSHOT)
-        with self.assertRaises(ValueError):
-            execute(AdapterCommand(PYTHON), conformance, self.checks)
+        self.assertRefused(load_snapshot(SNAPSHOT), self.checks, "is not a check of a loaded case")
+
+    def test_checks_must_match_an_assertion_of_their_case(self) -> None:
+        check = self.checks[0]
+        for change in (
+            {"key": "other"},
+            {"digest": "sha256:" + "0" * 64},
+            {"request": Request("decode", "strict", "first")},
+            {"requires": frozenset({"view-first"})},
+            {"standard_ref": "urn:opentlv:corpus:standard:other:1"},
+            {"state": State.DEPRECATED},
+            {"collection": Collection.CONFORMANCE},
+        ):
+            with self.subTest(change):
+                self.assertRefused(self.snapshot, [dataclasses.replace(check, **change)], "does not match an assertion")
+
+    def test_invalid_cases_are_never_executed(self) -> None:
+        copy = SnapshotCopy(self)
+        copy.append_event(
+            EXAMPLE_LOG, event="invalidate", case="example.case.000002", digest=DIGEST_EXAMPLE_2, reason="incorrect"
+        )
+        snapshot = load_snapshot(copy.root, Collection.EXAMPLE)
+        invalid = snapshot.cases["example.case.000002"].checks()
+        self.assertEqual(invalid[0].state, State.INVALID)
+        self.assertRefused(snapshot, invalid, "belongs to an invalid case")
 
 
 if __name__ == "__main__":

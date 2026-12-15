@@ -81,11 +81,17 @@ def main() -> None:
         time.sleep(FOREVER)
     if mode == "banner":
         stdout.write(b"stub-adapter 0 starting\n")
+    if mode == "close-stdin":
+        # Stop reading before the handshake, so that every request fails to write.
+        os.close(0)
     if "handshake" in parameters:
         with open(parameters["handshake"], encoding="utf-8") as file:
             write(json.load(file))
     else:
         write(HANDSHAKE, b"\r\n" if mode == "crlf" else b"\n")
+
+    if mode == "close-stdin":
+        time.sleep(FOREVER)
 
     count = 0
     while True:

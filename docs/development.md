@@ -183,7 +183,7 @@ The `quality` job runs the same commands; see
 | `test_support.py` | Unsupported and not applicable decisions from a support declaration, including configuration schemas and the capabilities of each edition |
 | `test_protocol.py` | The installed adapter protocol schemas, every record and the session order of each example transcript, and the request and response forms that the schemas permit and refuse |
 | `test_adapter.py` | Reading adapter records: strict JSON lines, handshake validation and declarations, response correlation and limits, and requests that carry only the subject |
-| `test_execution.py` | Adapter sessions with the stub adapter `stub_adapter.py`: correlation without oracle leakage, support decisions from the handshake, protocol errors, contaminated standard output, crashes, timeouts, exit failures, stream bounds under pressure, and the cleanup of descendant processes |
+| `test_execution.py` | Adapter sessions with the stub adapter `stub_adapter.py`: refused checks of invalid cases and checks that do not match their case, correlation without oracle leakage, support decisions from the handshake, protocol errors, contaminated standard output, standard input closed early, crashes, timeouts, exit failures, stream bounds under pressure, and the cleanup of descendant processes |
 | `test_cli.py` | The command, its output and exit codes, the module entry point, and that no Corpus contributor tool runs |
 
 The symbolic link tests are skipped where the account cannot create

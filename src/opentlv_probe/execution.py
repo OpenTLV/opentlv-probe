@@ -53,7 +53,7 @@ from .adapter import (
     read_record,
     request_record,
 )
-from .model import Case, Check
+from .model import Case, Check, State
 from .snapshot import Snapshot
 from .support import Applicability, InvalidDeclaration, SupportDecision, decide
 
@@ -514,7 +514,11 @@ class _TailReader(threading.Thread):
 
 
 class _Writer(threading.Thread):
-    """Writes records to standard input, so that a full pipe never blocks Probe."""
+    """Writes records to standard input, so that a full pipe never blocks Probe.
+
+    Once a write fails, every record that is not written puts
+    `("write-error", message)` on the event queue.
+    """
 
     def __init__(self, stream: IO[bytes], events: queue.Queue[tuple[str, Any]]) -> None:
         super().__init__(name="adapter-stdin", daemon=True)
@@ -530,18 +534,23 @@ class _Writer(threading.Thread):
         self.pending.put(None)
 
     def run(self) -> None:
+        failure: str | None = None
         try:
             while True:
                 data = self.pending.get()
                 if data is None:
                     return
-                view = memoryview(data)
-                while view:
-                    written = self.stream.write(view)
-                    view = view[written or 0 :]
-                self.stream.flush()
-        except (OSError, ValueError) as error:
-            self.events.put(("write-error", str(error)))
+                if failure is None:
+                    try:
+                        view = memoryview(data)
+                        while view:
+                            written = self.stream.write(view)
+                            view = view[written or 0 :]
+                        self.stream.flush()
+                        continue
+                    except (OSError, ValueError) as error:
+                        failure = str(error) or type(error).__name__
+                self.events.put(("write-error", failure))
         finally:
             try:
                 self.stream.close()
@@ -611,30 +620,43 @@ class _Session:
         status = self.process.wait(_EXIT_GRACE)
         return what if status is None else f"{what} and exited with status {status}"
 
-    def _next(self, timeout: float) -> tuple[str, Any]:
-        """Return the next standard output event, `("exited", None)`, or `("timeout", None)`.
+    def _next(self, timeout: float, *, writing: bool = True) -> tuple[str, Any]:
+        """Return the next event of standard output, or `exited`, `write-error`, or `timeout`.
 
         An adapter that has exited but whose standard output stays open,
         because a descendant holds it, is reported as exited once the
-        output it left in the pipe has been read.
+        output it left in the pipe has been read. A failed write to
+        standard input is reported only if the adapter neither exits nor
+        writes within the same grace period, so that a crash is reported as
+        a crash. With `writing` false, after the end of input, write
+        failures are ignored.
         """
         assert self.process is not None
         deadline = time.monotonic() + timeout
         exited_at: float | None = None
+        write_error: tuple[float, str] | None = None
         while True:
             now = time.monotonic()
             if exited_at is None and self.process.poll() is not None:
                 exited_at = now
             if exited_at is not None and now - exited_at >= _EXIT_GRACE:
                 return ("exited", None)
+            if exited_at is None and write_error is not None and now - write_error[0] >= _EXIT_GRACE:
+                return ("write-error", write_error[1])
             if now >= deadline:
-                return ("exited", None) if exited_at is not None else ("timeout", None)
+                if exited_at is not None:
+                    return ("exited", None)
+                if write_error is not None:
+                    return ("write-error", write_error[1])
+                return ("timeout", None)
             try:
                 event = self.events.get(timeout=min(deadline - now, _POLL))
             except queue.Empty:
                 continue
             if event[0] != "write-error":
                 return event
+            if writing and write_error is None:
+                write_error = (now, event[1])
 
     # Phases
 
@@ -652,6 +674,8 @@ class _Session:
             raise _Failure(failed, f"the handshake exceeds the record limit of {self.controls.record_limit} bytes")
         if kind == "timeout":
             raise _Failure(failed, f"no handshake within {_seconds(timeout)}")
+        if kind == "write-error":
+            raise _Failure(failed, f"cannot write hello to the adapter's standard input ({value})")
         raise _Failure(failed, self._closed("the adapter closed standard output") + " before the handshake")
 
     def _decide(self, handshake: Handshake) -> list[int]:
@@ -693,6 +717,12 @@ class _Session:
             )
         if kind == "timeout":
             raise _Failure(terminated, f"no response within {_seconds(timeout)}", ExecutionStatus.TIMEOUT)
+        if kind == "write-error":
+            raise _Failure(
+                terminated,
+                f"cannot write the request to the adapter's standard input ({value})",
+                ExecutionStatus.PROTOCOL_ERROR,
+            )
         if kind == "partial":
             detail = self._closed("the adapter closed standard output inside a record")
         elif kind == "eof":
@@ -707,7 +737,7 @@ class _Session:
         writer.finish()
         timeout = self.controls.exit_timeout
         deadline = time.monotonic() + timeout
-        kind, _ = self._next(timeout)
+        kind, _ = self._next(timeout, writing=False)
         if kind in ("line", "overlong", "partial"):
             return SessionStatus.EXIT_FAILED, "the adapter wrote to standard output after the end of input"
         status: int | None = None
@@ -804,11 +834,20 @@ def execute(
     `checks` are checks of cases that the snapshot loaded, normally the
     checks of a selection. Probe sends requests only for the checks that
     the handshake declares applicable, in the given order, with request
-    IDs that reveal nothing about the check. Raises `ValueError` when a
-    check does not belong to a loaded case of the snapshot.
+    IDs that reveal nothing about the check. Raises `ValueError`, before
+    starting the adapter, when a check is not exactly one of the checks
+    of a loaded case, or when its case is invalid: invalid cases are never
+    executed, whatever the selection.
     """
+    loaded: dict[str, tuple[Check, ...]] = {}
     for check in checks:
         case = snapshot.cases.get(check.case_id)
-        if case is None or case.digest != check.digest:
+        if case is None:
             raise ValueError(f"check {check.check_id} is not a check of a loaded case of the snapshot")
+        if case.case_id not in loaded:
+            loaded[case.case_id] = case.checks()
+        if check not in loaded[case.case_id]:
+            raise ValueError(f"check {check.check_id} does not match an assertion of its loaded case")
+        if case.state is State.INVALID:
+            raise ValueError(f"check {check.check_id} belongs to an invalid case, which is never executed")
     return _Session(command, snapshot.cases, checks, controls or ExecutionControls()).run()

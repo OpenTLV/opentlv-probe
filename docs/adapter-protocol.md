@@ -418,6 +418,7 @@ and none of them is a pass:
 | The handshake has repeated standard refs or limit IDs, or an invalid or external `configurations` schema | The session fails; its checks are not run |
 | A line on standard output is not a valid record, is too long, or is a record that the session does not expect, such as a response with another `id` or one that names an undeclared `limit` | `protocol-error` for the outstanding request; Probe terminates the session |
 | No response within the timeout | `timeout`; Probe terminates the session |
+| The adapter stops reading standard input before the end of input, so that Probe cannot write a request, but neither exits nor answers | `protocol-error` for that request; Probe terminates the session. Before the handshake, the session fails |
 | The adapter exits or closes standard output while a request is outstanding | `crashed` |
 | The adapter does not exit, or exits with a nonzero status, after the end of input | Reported as a failure of the session; responses already received are kept |
 
