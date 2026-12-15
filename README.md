@@ -144,10 +144,15 @@ output is informational; it is not the planned report format.
 
 ### Snapshot verification
 
-Probe reads only the snapshot directory and never uses the network.
-Choosing and pinning the snapshot belongs to the test execution
-configuration. Probe verifies the snapshot as follows:
+Probe never uses the network. Choosing and pinning the snapshot belongs to
+the test execution configuration. Probe verifies the snapshot as follows:
 
+- **Snapshot boundary.** Probe resolves the `--corpus` directory once and
+  then reads only regular files below it, through plain relative paths. A
+  symbolic link or a Windows junction anywhere below the snapshot root is a
+  Corpus defect, wherever it points, and so is an entry that is not a
+  regular file where Probe expects one. The `--corpus` path itself may be
+  a link.
 - **Strict JSON.** Every document is UTF-8 without a byte order mark,
   without duplicate member names, with integers only within
   -(2^53 - 1) through 2^53 - 1 and without `-0`, and with strings of Unicode
@@ -196,7 +201,7 @@ imports or runs Corpus contributor tools.
 
 | Path | Contents |
 | --- | --- |
-| `src/opentlv_probe/` | The Probe package: command-line interface, loader, digest, lifecycle projection, selection, and support decisions |
+| `src/opentlv_probe/` | The Probe package: command-line interface, snapshot boundary, loader, digest, lifecycle projection, selection, and support decisions |
 | `tests/` | Unit tests and the pinned Corpus test snapshot in `tests/data/` |
 | `pyproject.toml` | Package metadata, the runtime dependency, and the command entry point |
 | `docs/` | Contributor documentation and the governance record |

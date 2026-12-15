@@ -177,10 +177,16 @@ The `quality` job runs the same commands; see
 | `test_strictjson.py` | Step 1 of the definition digest: encoding, duplicate members, numbers, strings, and syntax |
 | `test_canonical.py` | The digest vectors and canonical form published by the Corpus contract, and the RFC 8785 rules that Corpus documents use |
 | `test_snapshot.py` | Schema, registry, and collection validation, Corpus defects, unsupported case schemas, and a synthetic second domain |
+| `test_boundary.py` | The snapshot boundary: symbolic links and Windows junctions to files and directories inside and outside the snapshot, entries that are not regular files, and paths that are not plain |
 | `test_lifecycle.py` | Projection of the example lifecycle log, revision and deprecation digests, tampering, transitions, replacements, and the phase boundary |
 | `test_selection.py` | Default, deprecated, and explicit selection, and the exclusion of invalid, defective, and unsupported cases |
 | `test_support.py` | Unsupported and not applicable decisions from a support declaration |
 | `test_cli.py` | The command, its output and exit codes, the module entry point, and that no Corpus contributor tool runs |
+
+The symbolic link tests are skipped where the account cannot create
+symbolic links, such as Windows without the privilege or Developer Mode, and
+the junction tests run only on Windows. CI runs the symbolic link tests on
+Linux.
 
 Expected digests always come from the published Corpus contract. A test
 never compares a digest with one that Probe computed, except to build a

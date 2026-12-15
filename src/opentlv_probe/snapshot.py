@@ -5,7 +5,9 @@
 
 The loader reads the registry, the collection's lifecycle log, and its case
 files from a snapshot directory, such as a checkout of a Corpus release. It
-never reads anything outside that directory and never uses the network.
+never uses the network, and it reads only regular files below the snapshot
+root through no link, as `paths` defines, so it never reads anything outside
+that directory.
 
 A case is usable only when its file is strictly valid JSON, valid against
 the case schema that its `schema` identity names and the payload schema
@@ -26,6 +28,7 @@ from pathlib import Path
 from .canonical import DEFINITION_MEMBERS, definition_digest
 from .lifecycle import LogDefect, LogProjection, project
 from .model import Case, Collection, Defect, Request, Unusable, UnusableCase
+from .paths import OutsideSnapshot, snapshot_path
 from .schemas import SchemaStore, SchemaUnavailable
 from .strictjson import JsonValue, StrictJsonError, parse
 
@@ -59,10 +62,11 @@ def is_case_id(text: str) -> bool:
 class Snapshot:
     """One loaded collection of a Corpus snapshot.
 
-    `usable` is false when the registry or the lifecycle log is invalid; no
-    case is usable then. `cases` holds every usable case, with its verified
-    projection, and `unusable` every other case file that has a case ID as
-    its name. `defects` lists every Corpus defect that was found.
+    `root` is the resolved snapshot directory. `usable` is false when the
+    registry or the lifecycle log is invalid; no case is usable then.
+    `cases` holds every usable case, with its verified projection, and
+    `unusable` every other case file that has a case ID as its name.
+    `defects` lists every Corpus defect that was found.
     """
 
     root: Path
@@ -145,9 +149,12 @@ class _Loader:
 
     def read(self, relative: str, case_id: str | None = None) -> JsonValue | None:
         try:
-            data = (self.root / relative).read_bytes()
+            data = snapshot_path(self.root, relative).read_bytes()
         except FileNotFoundError:
             self.defect(relative, "snapshot.missing", "file does not exist", case_id)
+            return None
+        except OutsideSnapshot as error:
+            self.defect(relative, error.code, error.message, case_id)
             return None
         except OSError as error:
             self.defect(relative, "snapshot.unreadable", f"cannot read file: {error.strerror}", case_id)
@@ -334,16 +341,22 @@ class _Loader:
             directories = [(f"{domain}/cases", domain) for domain in domains]
         files: list[_CaseFile] = []
         for relative, domain in directories:
-            directory = self.root / relative
-            if not directory.exists():
+            try:
+                directory = snapshot_path(self.root, relative, directory=True)
+                entries = sorted(directory.iterdir(), key=lambda item: item.name)
+            except FileNotFoundError:
                 continue
-            if not directory.is_dir():
-                self.defect(relative, "case.path", "cases path is not a directory")
+            except OutsideSnapshot as error:
+                self.defect(relative, error.code, error.message)
                 continue
-            for entry in sorted(directory.iterdir(), key=lambda item: item.name):
+            except OSError as error:
+                self.defect(relative, "snapshot.unreadable", f"cannot read directory: {error.strerror}")
+                continue
+            for entry in entries:
                 path = f"{relative}/{entry.name}"
                 stem = entry.name.removesuffix(".json")
-                if not entry.is_file() or not entry.name.endswith(".json") or not is_case_id(stem):
+                # Reading the file checks that it is a regular file and not a link.
+                if not entry.name.endswith(".json") or not is_case_id(stem):
                     self.defect(path, "case.path", "the cases directory holds only files named <case-id>.json")
                     continue
                 files.append(_CaseFile(stem, path, domain))
@@ -352,7 +365,7 @@ class _Loader:
     def parse_case(self, case_file: _CaseFile) -> None:
         document = self.read(case_file.path, case_file.case_id)
         if document is None:
-            case_file.unusable, case_file.detail = Unusable.DEFECT, "case file is not strictly valid JSON"
+            case_file.unusable, case_file.detail = Unusable.DEFECT, "case file cannot be read as strict JSON"
             return
         if not isinstance(document, dict):
             self.defect(case_file.path, "case.schema", "case document is not a JSON object", case_file.case_id)
@@ -538,4 +551,4 @@ def load_snapshot(root: Path | str, collection: Collection = Collection.CONFORMA
     path = Path(root)
     if not path.is_dir():
         raise SnapshotNotFound(f"{root} is not a directory")
-    return _Loader(path, collection).load()
+    return _Loader(path.resolve(strict=True), collection).load()

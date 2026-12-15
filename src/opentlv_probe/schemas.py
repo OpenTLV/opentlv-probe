@@ -7,7 +7,8 @@ A schema identity `urn:opentlv:corpus:schema:<name>:<version>` resolves to
 the file `schemas/<name>-<version>.schema.json` of the same snapshot, whose
 `$id` must be the identity. Schemas use JSON Schema Draft 2020-12 and must
 be self-contained: a reference that leaves the schema is refused, so
-validation never reads another file or the network.
+validation never reads another file or the network. Schema files are read
+only inside the snapshot boundary that `paths` defines.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from jsonschema.exceptions import best_match
 from referencing import Registry
 from referencing.exceptions import Unresolvable
 
+from .paths import OutsideSnapshot, snapshot_path
 from .strictjson import JsonValue, StrictJsonError, parse
 
 DIALECT = "https://json-schema.org/draft/2020-12/schema"
@@ -89,11 +91,12 @@ class SchemaStore:
         relative = schema_path(identity)
         if relative is None:
             raise SchemaUnavailable("schemas", "schema.identity", f"malformed schema identity {identity!r}")
-        path = self._root / relative
         try:
-            data = path.read_bytes()
+            data = snapshot_path(self._root, relative).read_bytes()
         except FileNotFoundError:
             raise SchemaUnavailable(relative, "schema.missing", f"no schema file for {identity}") from None
+        except OutsideSnapshot as error:
+            raise SchemaUnavailable(relative, error.code, error.message) from None
         except OSError as error:
             raise SchemaUnavailable(relative, "schema.missing", f"cannot read schema: {error.strerror}") from None
         try:
