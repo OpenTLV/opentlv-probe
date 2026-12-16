@@ -28,6 +28,27 @@ path = [
   "src/opentlv_probe/protocol/transcripts/1/decode.stdout.jsonl",
   "src/opentlv_probe/protocol/transcripts/1/limits.stdin.jsonl",
   "src/opentlv_probe/protocol/transcripts/1/limits.stdout.jsonl",
+  # Known-defect declaration schema and examples (JSON), which have no
+  # comment syntax. See docs/known-defects.md.
+  "src/opentlv_probe/declarations/examples/1/invalid/check-without-key.json",
+  "src/opentlv_probe/declarations/examples/1/invalid/conflict-digest.json",
+  "src/opentlv_probe/declarations/examples/1/invalid/conflict-finding.json",
+  "src/opentlv_probe/declarations/examples/1/invalid/conflict-observation.json",
+  "src/opentlv_probe/declarations/examples/1/invalid/digest-uppercase.json",
+  "src/opentlv_probe/declarations/examples/1/invalid/duplicate.json",
+  "src/opentlv_probe/declarations/examples/1/invalid/execution-error.json",
+  "src/opentlv_probe/declarations/examples/1/invalid/finding-url.json",
+  "src/opentlv_probe/declarations/examples/1/invalid/missing-review.json",
+  "src/opentlv_probe/declarations/examples/1/invalid/missing-version.json",
+  "src/opentlv_probe/declarations/examples/1/invalid/proposed-required.json",
+  "src/opentlv_probe/declarations/examples/1/invalid/rejection-with-result.json",
+  "src/opentlv_probe/declarations/examples/1/invalid/reviewed-without-reviewers.json",
+  "src/opentlv_probe/declarations/examples/1/invalid/unsupported-version.json",
+  "src/opentlv_probe/declarations/examples/1/invalid/wildcard-member.json",
+  "src/opentlv_probe/declarations/examples/1/valid/empty.json",
+  "src/opentlv_probe/declarations/examples/1/valid/proposed.json",
+  "src/opentlv_probe/declarations/examples/1/valid/reviewed.json",
+  "src/opentlv_probe/declarations/schemas/known-defects-1.schema.json",
   # Report schema (JSON), which has no comment syntax. See docs/report.md.
   "src/opentlv_probe/report/schemas/report-1.schema.json",
 ]

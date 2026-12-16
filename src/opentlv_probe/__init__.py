@@ -39,6 +39,14 @@ from .execution import (
     StreamCapture,
     execute,
 )
+from .known_defects import (
+    KNOWN_DEFECTS_SCHEMAS,
+    InvalidKnownDefects,
+    KnownDefect,
+    Review,
+    ReviewStatus,
+    read_known_defects,
+)
 from .model import (
     Case,
     Check,
@@ -73,6 +81,7 @@ from .support import (
 
 __all__ = [
     "CASE_SCHEMAS",
+    "KNOWN_DEFECTS_SCHEMAS",
     "LIFECYCLE_SCHEMAS",
     "MISSING",
     "PROTOCOL_VERSIONS",
@@ -98,6 +107,8 @@ __all__ = [
     "Handshake",
     "Identity",
     "InvalidDeclaration",
+    "InvalidKnownDefects",
+    "KnownDefect",
     "Limit",
     "Limits",
     "Projection",
@@ -107,6 +118,8 @@ __all__ = [
     "Request",
     "Response",
     "ResponseStatus",
+    "Review",
+    "ReviewStatus",
     "Revision",
     "Selection",
     "SelectionPolicy",
@@ -131,6 +144,7 @@ __all__ = [
     "execute",
     "file_digest",
     "load_snapshot",
+    "read_known_defects",
     "report_error",
     "select",
 ]
