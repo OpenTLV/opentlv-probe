@@ -45,9 +45,11 @@ from .known_defects import (
     DeclarationOutcome,
     InvalidKnownDefects,
     KnownDefect,
+    KnownDefects,
     Review,
     ReviewStatus,
     StaleCause,
+    load_known_defects,
     match_known_defects,
     read_known_defects,
 )
@@ -64,7 +66,7 @@ from .model import (
     UnusableCase,
 )
 from .policy import Assessment, CheckResult, CiReason, CiResult, SessionAssessment, assess
-from .reporting import REPORT_SCHEMA, Report, build_report, report_error
+from .reporting import KNOWN_DEFECTS_REPORT_SCHEMA, REPORT_SCHEMA, REPORT_SCHEMAS, Report, build_report, report_error
 from .selection import Excluded, Exclusion, Selection, SelectionPolicy, select
 from .snapshot import (
     CASE_SCHEMAS,
@@ -86,12 +88,14 @@ from .support import (
 
 __all__ = [
     "CASE_SCHEMAS",
+    "KNOWN_DEFECTS_REPORT_SCHEMA",
     "KNOWN_DEFECTS_SCHEMAS",
     "LIFECYCLE_SCHEMAS",
     "MISSING",
     "PROTOCOL_VERSIONS",
     "REGISTRY_SCHEMAS",
     "REPORT_SCHEMA",
+    "REPORT_SCHEMAS",
     "AdapterCommand",
     "Applicability",
     "Assessment",
@@ -118,6 +122,7 @@ __all__ = [
     "InvalidDeclaration",
     "InvalidKnownDefects",
     "KnownDefect",
+    "KnownDefects",
     "Limit",
     "Limits",
     "Projection",
@@ -155,6 +160,7 @@ __all__ = [
     "evaluate",
     "execute",
     "file_digest",
+    "load_known_defects",
     "load_snapshot",
     "match_known_defects",
     "read_known_defects",

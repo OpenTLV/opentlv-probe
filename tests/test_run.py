@@ -8,12 +8,15 @@ Each test runs the command-line interface in process. It starts
 report file. Correct observations come from the published `decode`
 transcript of the adapter protocol; wrong observations are injected
 through the stub's `responses` file. No expectation is ever changed.
+Known-defect documents are written for the stub's implementation identity,
+so that each outcome of a declaration follows from injected observations.
 """
 
 from __future__ import annotations
 
 import contextlib
 import copy
+import hashlib
 import io
 import json
 import sys
@@ -24,10 +27,19 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from helpers import DEMO_REF, DIGEST_COMPLETE, REGISTRY, SNAPSHOT, SnapshotCopy, demo_assertion
+from helpers import (
+    DEMO_REF,
+    DIGEST_COMPLETE,
+    DIGEST_EXAMPLE_2,
+    DIGEST_EXAMPLE_3,
+    REGISTRY,
+    SNAPSHOT,
+    SnapshotCopy,
+    demo_assertion,
+)
 from stub_adapter import HANDSHAKE as STUB_HANDSHAKE
 
-from opentlv_probe import REPORT_SCHEMA, build_report, report_error
+from opentlv_probe import KNOWN_DEFECTS_REPORT_SCHEMA, REPORT_SCHEMA, build_report, report_error
 from opentlv_probe.cli import main
 
 STUB = Path(__file__).resolve().parent / "stub_adapter.py"
@@ -35,6 +47,35 @@ STUB = Path(__file__).resolve().parent / "stub_adapter.py"
 PYTHON = getattr(sys, "_base_executable", sys.executable)
 TRANSCRIPT = files("opentlv_probe") / "protocol" / "transcripts" / "1"
 SUBJECT = ("standard", "configuration", "input", "request")
+KNOWN_DEFECTS_1 = "urn:opentlv:probe:schema:known-defects:1"
+DIGESTS = {
+    "example.case.000001/decode": DIGEST_COMPLETE,
+    "example.case.000002/decode": DIGEST_EXAMPLE_2,
+    "example.case.000003/decode": DIGEST_EXAMPLE_3,
+}
+EMPTY = {"outcome": "accept", "elements": []}
+"""The stub's default observation, which fails every example check."""
+STUB_IMPLEMENTATION = STUB_HANDSHAKE["implementation"]
+REVIEW = {"status": "reviewed", "reviewers": ["run-reviewer"], "date": "2026-12-16"}
+
+
+def declaration(
+    check_id: str,
+    observation: dict[str, Any] | None = None,
+    *,
+    finding: str = "EX-1",
+    required: bool = True,
+    implementation: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    return {
+        "finding": finding,
+        "implementation": implementation or STUB_IMPLEMENTATION,
+        "check_id": check_id,
+        "digest": DIGESTS[check_id],
+        "observation": observation or EMPTY,
+        "review": REVIEW,
+        "required": required,
+    }
 
 
 def transcript_responses() -> list[dict[str, Any]]:
@@ -83,15 +124,23 @@ class RunTestCase(unittest.TestCase):
     def example(self, *options: str, **parameters: str) -> tuple[int, str, str]:
         return self.run_probe("--collection", "example", "--include-deprecated", *options, **parameters)
 
-    def read_report(self) -> dict[str, Any]:
+    def known_defects_file(self, *declarations: dict[str, Any], name: str = "known-defects.json") -> str:
+        path = self.directory / name
+        document = {"schema": KNOWN_DEFECTS_1, "declarations": list(declarations)}
+        path.write_text(json.dumps(document), encoding="utf-8")
+        return str(path)
+
+    def read_report(self, schema: str = REPORT_SCHEMA) -> dict[str, Any]:
         document = json.loads(self.report.read_text(encoding="utf-8"))
         self.assertIsNone(report_error(document))
-        self.assertEqual(document["schema"], REPORT_SCHEMA)
+        self.assertEqual(document["schema"], schema)
         return document
 
-    def assertExit(self, result: tuple[int, str, str], code: int, *reasons: str) -> dict[str, Any]:
+    def assertExit(
+        self, result: tuple[int, str, str], code: int, *reasons: str, schema: str = REPORT_SCHEMA
+    ) -> dict[str, Any]:
         self.assertEqual(result[0], code, result[2])
-        document = self.read_report()
+        document = self.read_report(schema)
         self.assertEqual(document["ci"]["exit_code"], code)
         self.assertEqual(document["ci"]["reasons"], list(reasons))
         self.assertIn(f"(exit code {code})", result[2])
@@ -263,6 +312,110 @@ class OutputTest(RunTestCase):
                     self.assertFalse(self.report.exists())
 
 
+class KnownDefectsTest(RunTestCase):
+    """`run --known-defects`: report version 2, each outcome, and its exit code."""
+
+    def declared(self, *declarations: dict[str, Any], options: tuple[str, ...] = (), **parameters: str) -> Any:
+        path = self.known_defects_file(*declarations)
+        return self.example("--known-defects", path, *options, **parameters), path
+
+    def assertSameEvidence(self, first: dict[str, Any], second: dict[str, Any]) -> None:
+        ignored = ("disposition", "declaration")
+        for old, new in zip(first["implementations"][0]["checks"], second["implementations"][0]["checks"], strict=True):
+            self.assertEqual(
+                {name: value for name, value in old.items() if name not in ignored},
+                {name: value for name, value in new.items() if name not in ignored},
+            )
+
+    def test_exact_reviewed_declarations_tolerate_the_findings(self) -> None:
+        undeclared = self.assertExit(self.example(), 3, "unresolved-mismatch")
+        result, path = self.declared(*(declaration(check_id) for check_id in DIGESTS))
+        document = self.assertExit(result, 0, schema=KNOWN_DEFECTS_REPORT_SCHEMA)
+        self.assertSameEvidence(undeclared, document)
+        known_defects = document["known_defects"]
+        self.assertEqual(known_defects["path"], path)
+        self.assertEqual(known_defects["schema"], KNOWN_DEFECTS_1)
+        self.assertEqual(known_defects["sha256"], hashlib.sha256(Path(path).read_bytes()).hexdigest())
+        self.assertEqual([item["check_id"] for item in known_defects["declarations"]], list(DIGESTS))
+        (implementation,) = document["implementations"]
+        self.assertEqual({item["outcome"] for item in implementation["declarations"]}, {"matched"})
+        checks = implementation["checks"]
+        self.assertEqual([check["verdict"] for check in checks], ["fail"] * 3)
+        self.assertEqual([check["disposition"] for check in checks], ["known"] * 3)
+        self.assertEqual([check["declaration"] for check in checks], [0, 1, 2])
+        self.assertEqual([check["response"]["observation"] for check in checks], [EMPTY] * 3)
+        self.assertIn("--known-defects", document["reproduction"]["command"])
+        self.assertIn("3 failed, 0 unsupported, 0 not applicable, 0 errors, 3 known, 0 unresolved", result[2])
+        self.assertIn("declarations: 3 matched, 0 stale, 0 missing evidence, 0 out of scope", result[2])
+        self.assertNotIn("declaration: ", result[2])
+
+    def test_empty_document_writes_version_2_with_the_same_result(self) -> None:
+        result, _ = self.declared()
+        document = self.assertExit(result, 3, "unresolved-mismatch", schema=KNOWN_DEFECTS_REPORT_SCHEMA)
+        self.assertEqual(document["known_defects"]["declarations"], [])
+        self.assertEqual(document["implementations"][0]["declarations"], [])
+        self.assertIn("declarations: 0 matched, 0 stale, 0 missing evidence, 0 out of scope", result[2])
+
+    def test_changed_observation_is_an_unresolved_mismatch(self) -> None:
+        pairs = transcript_responses()
+        pairs[1]["response"]["observation"]["elements"][0]["value"] = "fe"
+        declared = declaration("example.case.000002/decode", {"outcome": "reject"}, finding="EX-2", required=False)
+        result, _ = self.declared(declared, responses=self.responses_file(pairs))
+        document = self.assertExit(result, 3, "unresolved-mismatch", schema=KNOWN_DEFECTS_REPORT_SCHEMA)
+        (implementation,) = document["implementations"]
+        self.assertEqual(implementation["declarations"], [{"index": 0, "outcome": "stale", "cause": "observation-changed"}])
+        check = implementation["checks"][1]
+        self.assertEqual((check["verdict"], check["disposition"], check["declaration"]), ("fail", "unresolved", 0))
+        self.assertIn(
+            "declaration: 0: EX-2: example.case.000002/decode: stale (observation-changed), not required", result[2]
+        )
+
+    def test_fixed_defect_makes_a_required_declaration_stale(self) -> None:
+        pairs = self.responses_file(transcript_responses())
+        result, _ = self.declared(declaration("example.case.000001/decode"), responses=pairs)
+        document = self.assertExit(result, 1, "stale-declaration", schema=KNOWN_DEFECTS_REPORT_SCHEMA)
+        (implementation,) = document["implementations"]
+        self.assertEqual([check["verdict"] for check in implementation["checks"]], ["pass"] * 3)
+        self.assertEqual(implementation["declarations"], [{"index": 0, "outcome": "stale", "cause": "passed"}])
+        self.assertIn("declaration: 0: EX-1: example.case.000001/decode: stale (passed), required", result[2])
+
+    def test_required_declaration_without_evidence_fails(self) -> None:
+        handshake = copy.deepcopy(STUB_HANDSHAKE)
+        handshake["standards"][0]["configurations"] = False
+        path = self.directory / "handshake.json"
+        path.write_text(json.dumps(handshake), encoding="utf-8")
+        result, _ = self.declared(declaration("example.case.000001/decode"), handshake=str(path))
+        document = self.assertExit(
+            result, 1, "no-judged-checks", "missing-evidence", schema=KNOWN_DEFECTS_REPORT_SCHEMA
+        )
+        self.assertEqual(
+            document["implementations"][0]["declarations"], [{"index": 0, "outcome": "missing-evidence", "cause": None}]
+        )
+        self.assertIn("missing-evidence, required", result[2])
+
+    def test_execution_errors_are_never_tolerated(self) -> None:
+        result, _ = self.declared(*(declaration(check_id, required=False) for check_id in DIGESTS), mode="crash")
+        document = self.assertExit(
+            result, 1, "session-failed", "execution-error", "no-judged-checks", schema=KNOWN_DEFECTS_REPORT_SCHEMA
+        )
+        checks = document["implementations"][0]["checks"]
+        self.assertEqual([check["verdict"] for check in checks], ["error"] * 3)
+        self.assertEqual([check["disposition"] for check in checks], [None] * 3)
+
+    def test_declarations_outside_the_selection_are_not_stale(self) -> None:
+        other = {"name": "other-implementation", "version": "0"}
+        result, _ = self.declared(
+            declaration("example.case.000001/decode"),
+            declaration("example.case.000002/decode", implementation=other),
+            options=("--case", "example.case.000002"),
+        )
+        document = self.assertExit(result, 3, "unresolved-mismatch", schema=KNOWN_DEFECTS_REPORT_SCHEMA)
+        (implementation,) = document["implementations"]
+        self.assertEqual({item["outcome"] for item in implementation["declarations"]}, {"out-of-scope"})
+        self.assertEqual([check["declaration"] for check in implementation["checks"]], [None])
+        self.assertIn("declarations: 0 matched, 0 stale, 0 missing evidence, 2 out of scope", result[2])
+
+
 class MisuseTest(RunTestCase):
     def assertMisuse(self, result: tuple[int, str, str], message: str) -> None:
         code, out, err = result
@@ -284,6 +437,38 @@ class MisuseTest(RunTestCase):
         for options in (("--response-timeout", "0"), ("--exit-timeout", "nan"), ("--handshake-timeout", "x")):
             with self.subTest(options=options):
                 self.assertMisuse(self.example(*options), "is not a positive number of seconds")
+
+    def test_invalid_known_defects_are_refused_before_execution(self) -> None:
+        valid = {"schema": KNOWN_DEFECTS_1, "declarations": [declaration("example.case.000001/decode")]}
+        conflict = copy.deepcopy(valid)
+        conflict["declarations"].append(declaration("example.case.000001/decode", {"outcome": "reject"}))
+        documents = {
+            "syntax": (b'{"schema": ', "json.syntax"),
+            "duplicate member": (b'{"schema": 1, "schema": 2}', "json.duplicate-member"),
+            "unsupported version": (
+                json.dumps(dict(valid, schema="urn:opentlv:probe:schema:known-defects:2")).encode(),
+                "known-defects.unsupported",
+            ),
+            "invalid": (json.dumps(dict(valid, note="x")).encode(), "known-defects.invalid"),
+            "conflict": (json.dumps(conflict).encode(), "known-defects.conflict"),
+        }
+        record = self.directory / "stdin.log"
+        for name, (data, code) in documents.items():
+            with self.subTest(name):
+                path = self.directory / "known-defects.json"
+                path.write_bytes(data)
+                self.assertMisuse(
+                    self.example("--known-defects", str(path), record=str(record)),
+                    f"the known-defect document {path} is invalid: {code}:",
+                )
+                self.assertFalse(record.exists())
+        for path, message in (
+            (self.directory / "missing.json", "cannot read the known-defect document"),
+            (self.directory, "is a directory"),
+        ):
+            with self.subTest(str(path)):
+                self.assertMisuse(self.example("--known-defects", str(path), record=str(record)), message)
+                self.assertFalse(record.exists())
 
     def test_adapter_is_required(self) -> None:
         out, err = io.StringIO(), io.StringIO()

@@ -5,12 +5,15 @@
 
 The sessions here are built directly from execution results, without an
 adapter process, so that each condition of the CI result can be combined
-with the others. `test_cli` runs the same paths with the stub adapter.
+with the others. `test_run` runs the same paths with the stub adapter.
+Report version 2 is compared with version 1 of the same sessions, so that
+the tests show that declarations never change the evidence.
 """
 
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import unittest
 from importlib.resources import files
@@ -20,8 +23,10 @@ from helpers import REGISTRY, SNAPSHOT, SnapshotCopy, demo_assertion
 from jsonschema import Draft202012Validator
 
 from opentlv_probe import (
+    KNOWN_DEFECTS_REPORT_SCHEMA,
     PROTOCOL_VERSIONS,
     REPORT_SCHEMA,
+    REPORT_SCHEMAS,
     AdapterCommand,
     Applicability,
     Check,
@@ -29,6 +34,8 @@ from opentlv_probe import (
     CiReason,
     CiResult,
     Collection,
+    DeclarationOutcome,
+    Disposition,
     ExecutionControls,
     ExecutionStatus,
     Response,
@@ -37,16 +44,22 @@ from opentlv_probe import (
     SessionResult,
     SessionStatus,
     Snapshot,
+    StaleCause,
     StreamCapture,
     SupportDecision,
     build_report,
+    load_known_defects,
     load_snapshot,
     report_error,
     select,
 )
 from opentlv_probe.adapter import parse_handshake
 
-SCHEMA_FILE = files("opentlv_probe") / "report" / "schemas" / "report-1.schema.json"
+SCHEMAS = files("opentlv_probe") / "report" / "schemas"
+SCHEMA_FILE = SCHEMAS / "report-1.schema.json"
+SCHEMA_FILE_2 = SCHEMAS / "report-2.schema.json"
+DECLARATIONS_SCHEMA = files("opentlv_probe") / "declarations" / "schemas" / "known-defects-1.schema.json"
+KNOWN_DEFECTS_1 = "urn:opentlv:probe:schema:known-defects:1"
 DEMO = "urn:opentlv:corpus:standard:demo:1"
 ACCEPT = {"outcome": "accept", "elements": []}
 OTHER = {"outcome": "accept", "elements": [{"tag": "01", "value": ""}]}
@@ -67,6 +80,57 @@ HANDSHAKE = {
     "limits": {"complete": False, "known": [{"id": "value-length", "description": "Short values only"}]},
 }
 APPLICABLE = SupportDecision(Applicability.APPLICABLE)
+IMPLEMENTATION = {"name": "report-test-implementation", "version": "2"}
+REVIEW = {"status": "reviewed", "reviewers": ["report-reviewer"], "date": "2026-12-16"}
+
+# The members that report version 2 adds to version 1.
+ADDED = {
+    "document": ("known_defects",),
+    "implementation": ("declarations",),
+    "counts": ("known", "unresolved"),
+    "check": ("declaration",),
+}
+
+
+def declaration(
+    check: Check,
+    observation: dict[str, Any],
+    *,
+    finding: str = "EX-1",
+    implementation: dict[str, str] | None = None,
+    review: dict[str, Any] | None = None,
+    required: bool = True,
+) -> dict[str, Any]:
+    return {
+        "finding": finding,
+        "implementation": implementation or IMPLEMENTATION,
+        "check_id": check.check_id,
+        "digest": check.digest,
+        "observation": observation,
+        "review": review or REVIEW,
+        "required": required,
+    }
+
+
+def document_bytes(*declarations: dict[str, Any]) -> bytes:
+    return json.dumps({"schema": KNOWN_DEFECTS_1, "declarations": list(declarations)}).encode("utf-8")
+
+
+def version_1(document: dict[str, Any]) -> dict[str, Any]:
+    """Return a report version 2 without the members that version 2 adds."""
+    result = copy.deepcopy(document)
+    result["schema"] = REPORT_SCHEMA
+    for name in ADDED["document"]:
+        del result[name]
+    for implementation in result["implementations"]:
+        for name in ADDED["implementation"]:
+            del implementation[name]
+        for name in ADDED["counts"]:
+            del implementation["counts"][name]
+        for check in implementation["checks"]:
+            for name in ADDED["check"]:
+                del check[name]
+    return result
 
 
 def completed(check: Check, number: int, observation: dict[str, Any], **diagnostics: str) -> CheckExecution:
@@ -371,17 +435,341 @@ class DocumentTest(ReportTestCase):
                 mutate(changed)
                 self.assertIsNotNone(report_error(changed))
 
+    def test_version_1_never_records_declarations(self) -> None:
+        executions = self.passing()
+        executions[0] = completed(self.checks[0], 1, OTHER)
+        document = self.build(session(executions)).document
+        self.assertNotIn("known_defects", document)
+        mutations = {
+            "known disposition": lambda d: d["implementations"][0]["checks"][0].update(disposition="known"),
+            "declaration reason": lambda d: d["ci"].update(
+                result="failure", exit_code=1, reasons=["stale-declaration", "unresolved-mismatch"]
+            ),
+            "declaration of a check": lambda d: d["implementations"][0]["checks"][0].update(declaration=None),
+            "declarations": lambda d: d.update(
+                known_defects={"path": None, "schema": KNOWN_DEFECTS_1, "sha256": "0" * 64, "declarations": []}
+            ),
+        }
+        for name, mutate in mutations.items():
+            with self.subTest(name):
+                changed = copy.deepcopy(document)
+                mutate(changed)
+                self.assertIsNotNone(report_error(changed))
+
+    def test_unsupported_schema_identity(self) -> None:
+        document = self.build(session(self.passing())).document
+        for identity in ("urn:opentlv:probe:schema:report:3", None, 1):
+            with self.subTest(identity=identity):
+                changed = dict(document, schema=identity)
+                self.assertIn("unsupported report schema identity", report_error(changed) or "")
+        self.assertIsNotNone(report_error([]))
+
+
+class KnownDefectsReportTest(ReportTestCase):
+    """Report version 2: the declarations, their outcomes, and unchanged evidence."""
+
+    def build_2(self, data: bytes, *sessions: SessionResult, **options: Any) -> Any:
+        known_defects = load_known_defects(data)
+        report = self.build(*sessions, known_defects=known_defects, **options)
+        self.assertEqual(report.document["schema"], KNOWN_DEFECTS_REPORT_SCHEMA)
+        return report
+
+    def assertSameEvidence(self, first: dict[str, Any], second: dict[str, Any]) -> None:
+        """Assert that two reports record the same evidence of every check."""
+        evidence = ("disposition", *ADDED["check"])
+        for old, new in zip(first["implementations"], second["implementations"], strict=True):
+            for old_check, new_check in zip(old["checks"], new["checks"], strict=True):
+                self.assertEqual(
+                    {name: value for name, value in old_check.items() if name not in evidence},
+                    {name: value for name, value in new_check.items() if name not in evidence},
+                )
+
+    def test_without_declarations_the_report_has_version_1(self) -> None:
+        report = self.build(session(self.passing()))
+        self.assertEqual(report.document["schema"], REPORT_SCHEMA)
+        self.assertNotIn("known_defects", report.document)
+
+    def test_an_empty_document_changes_only_the_version(self) -> None:
+        executions = self.passing()
+        executions[1] = completed(self.checks[1], 2, OTHER)
+        first = self.build(session(executions))
+        second = self.build_2(document_bytes(), session(executions), known_defects_path="none.json")
+        self.assertEqual((second.result, second.reasons), (first.result, first.reasons))
+        self.assertEqual(
+            second.document["known_defects"],
+            {
+                "path": "none.json",
+                "schema": KNOWN_DEFECTS_1,
+                "sha256": hashlib.sha256(document_bytes()).hexdigest(),
+                "declarations": [],
+            },
+        )
+        (implementation,) = second.document["implementations"]
+        self.assertEqual(implementation["declarations"], [])
+        self.assertEqual((implementation["counts"]["known"], implementation["counts"]["unresolved"]), (0, 1))
+        self.assertEqual([check["declaration"] for check in implementation["checks"]], [None] * 3)
+        self.assertEqual(version_1(second.document), first.document)
+
+    def test_known_finding_keeps_its_evidence(self) -> None:
+        executions = self.passing()
+        executions[1] = completed(self.checks[1], 2, OTHER, native_code="E_X")
+        declared = declaration(self.checks[1], OTHER)
+        first = self.build(session(executions))
+        second = self.build_2(document_bytes(declared), session(executions))
+        self.assertEqual((first.result, first.exit_code), (CiResult.MISMATCH, 3))
+        self.assertEqual((second.result, second.exit_code, second.reasons), (CiResult.SUCCESS, 0, ()))
+        self.assertSameEvidence(first.document, second.document)
+
+        self.assertEqual(second.document["known_defects"]["path"], None)
+        self.assertEqual(second.document["known_defects"]["declarations"], [declared])
+        (implementation,) = second.document["implementations"]
+        self.assertEqual(implementation["declarations"], [{"index": 0, "outcome": "matched", "cause": None}])
+        check = implementation["checks"][1]
+        self.assertEqual((check["verdict"], check["disposition"], check["declaration"]), ("fail", "known", 0))
+        self.assertEqual(check["response"]["observation"], OTHER)
+        self.assertEqual(check["response"]["native_code"], "E_X")
+        self.assertEqual(check["differences"], first.document["implementations"][0]["checks"][1]["differences"])
+        counts = implementation["counts"]
+        self.assertEqual(
+            [counts[name] for name in ("judged", "pass", "fail", "known", "unresolved")], [3, 2, 1, 1, 0]
+        )
+        # Apart from the disposition, the report is version 1 with the
+        # members that version 2 adds.
+        expected = copy.deepcopy(first.document)
+        expected["implementations"][0]["checks"][1]["disposition"] = "known"
+        expected["ci"] = {"result": "success", "exit_code": 0, "reasons": []}
+        self.assertEqual(version_1(second.document), expected)
+
+    def test_each_outcome_is_recorded(self) -> None:
+        executions = [
+            completed(self.checks[0], 1, OTHER),
+            completed(self.checks[1], 2, ACCEPT),
+            completed(self.checks[2], 3, OTHER),
+        ]
+        declared = [
+            declaration(self.checks[0], OTHER, finding="EX-A"),
+            declaration(self.checks[1], OTHER, finding="EX-B"),
+            declaration(self.checks[2], OTHER, finding="EX-C", review={"status": "proposed"}, required=False),
+            declaration(self.checks[0], OTHER, finding="EX-D", implementation={"name": "other", "version": "2"}),
+        ]
+        report = self.build_2(document_bytes(*declared), session(executions))
+        self.assertEqual((report.result, report.exit_code), (CiResult.FAILURE, 1))
+        self.assertEqual(report.reasons, (CiReason.STALE_DECLARATION, CiReason.UNRESOLVED_MISMATCH))
+        self.assertEqual(report.document["known_defects"]["declarations"], declared)
+        (implementation,) = report.document["implementations"]
+        self.assertEqual(
+            implementation["declarations"],
+            [
+                {"index": 0, "outcome": "matched", "cause": None},
+                {"index": 1, "outcome": "stale", "cause": "passed"},
+                {"index": 2, "outcome": "matched", "cause": None},
+                {"index": 3, "outcome": "out-of-scope", "cause": None},
+            ],
+        )
+        checks = implementation["checks"]
+        self.assertEqual(
+            [(check["verdict"], check["disposition"], check["declaration"]) for check in checks],
+            [("fail", "known", 0), ("pass", None, 1), ("fail", "unresolved", 2)],
+        )
+        self.assertEqual((implementation["counts"]["known"], implementation["counts"]["unresolved"]), (1, 1))
+
+    def test_changed_observation_and_missing_evidence(self) -> None:
+        executions = [
+            completed(self.checks[0], 1, ACCEPT),
+            unsupported(self.checks[1], 2, cause="limit", limit="value-length"),
+            completed(self.checks[2], 3, {"outcome": "reject"}),
+        ]
+        declared = [declaration(self.checks[1], OTHER), declaration(self.checks[2], OTHER, required=False)]
+        first = self.build(session(executions))
+        report = self.build_2(document_bytes(*declared), session(executions))
+        self.assertEqual(report.reasons, (CiReason.MISSING_EVIDENCE, CiReason.UNRESOLVED_MISMATCH))
+        self.assertEqual(report.exit_code, 1)
+        self.assertSameEvidence(first.document, report.document)
+        (implementation,) = report.document["implementations"]
+        self.assertEqual(
+            implementation["declarations"],
+            [
+                {"index": 0, "outcome": "missing-evidence", "cause": None},
+                {"index": 1, "outcome": "stale", "cause": "observation-changed"},
+            ],
+        )
+        self.assertEqual(
+            [(check["disposition"], check["declaration"]) for check in implementation["checks"]],
+            [(None, None), (None, 0), ("unresolved", 1)],
+        )
+
+    def test_failed_session_has_no_declaration_in_scope(self) -> None:
+        executions = [CheckExecution(check, ExecutionStatus.NOT_RUN, detail="no handshake") for check in self.checks]
+        failed = session(executions, SessionStatus.HANDSHAKE_FAILED, "no handshake", handshake=False)
+        report = self.build_2(document_bytes(declaration(self.checks[0], OTHER)), failed)
+        self.assertEqual(
+            report.reasons, (CiReason.SESSION_FAILED, CiReason.EXECUTION_ERROR, CiReason.NO_JUDGED_CHECKS)
+        )
+        (implementation,) = report.document["implementations"]
+        self.assertEqual(implementation["declarations"], [{"index": 0, "outcome": "out-of-scope", "cause": None}])
+
+    def test_unusable_collection_records_the_declarations(self) -> None:
+        broken = SnapshotCopy(self)
+        broken.write_bytes(REGISTRY, b"{")
+        snapshot = load_snapshot(broken.root)
+        data = document_bytes(declaration(self.checks[0], OTHER))
+        report = build_report(snapshot, SelectionPolicy(), None, known_defects=load_known_defects(data))
+        self.assertIsNone(report_error(report.document), report.to_json())
+        self.assertEqual(report.document["implementations"], [])
+        self.assertEqual(len(report.document["known_defects"]["declarations"]), 1)
+
+    def test_report_text_is_reproducible(self) -> None:
+        data = document_bytes(declaration(self.checks[0], OTHER), declaration(self.checks[1], ACCEPT, required=False))
+        executions = self.passing()
+        executions[0] = completed(self.checks[0], 1, OTHER)
+        texts = {self.build_2(data, session(executions)).to_json() for _ in range(2)}
+        self.assertEqual(len(texts), 1)
+
+    def test_declaration_references_are_checked(self) -> None:
+        # Regression: the schema alone accepted any index, such as 999, and
+        # a declaration of another check or implementation.
+        executions = [
+            completed(self.checks[0], 1, OTHER),
+            completed(self.checks[1], 2, ACCEPT),
+            completed(self.checks[2], 3, OTHER),
+        ]
+        declared = [
+            declaration(self.checks[0], OTHER, finding="EX-A"),
+            declaration(self.checks[1], OTHER, finding="EX-B"),
+            declaration(self.checks[2], OTHER, finding="EX-C", review={"status": "proposed"}, required=False),
+            declaration(self.checks[0], OTHER, finding="EX-D", implementation={"name": "other", "version": "2"}),
+        ]
+        document = self.build_2(document_bytes(*declared), session(executions)).document
+
+        def check(position: int, **members: Any) -> Any:
+            return lambda d: d["implementations"][0]["checks"][position].update(**members)
+
+        def outcome(position: int, **members: Any) -> Any:
+            return lambda d: d["implementations"][0]["declarations"][position].update(**members)
+
+        def swap_outcomes(d: Any) -> None:
+            outcomes = d["implementations"][0]["declarations"]
+            outcomes[0], outcomes[2] = outcomes[2], outcomes[0]
+
+        def reassign(d: Any) -> None:
+            d["known_defects"]["declarations"][0]["check_id"] = self.checks[1].check_id
+
+        mutations = {
+            "index beyond the declarations": (check(2, declaration=999), "/implementations/0/checks/2/declaration"),
+            "declaration of another check": (check(2, declaration=0), "/implementations/0/checks/2/declaration"),
+            "no declaration while one is in scope": (check(1, declaration=None), "/implementations/0/checks/1/declaration"),
+            "out-of-scope declaration of a check": (check(0, declaration=3), "/implementations/0/checks/0/declaration"),
+            "missing outcome": (
+                lambda d: d["implementations"][0]["declarations"].pop(),
+                "/implementations/0/declarations",
+            ),
+            "outcomes out of order": (swap_outcomes, "/implementations/0/declarations/0/index"),
+            "outcome index beyond the declarations": (outcome(3, index=999), "/implementations/0/declarations/3/index"),
+            "in scope for another implementation": (
+                outcome(3, outcome="matched"),
+                "/implementations/0/declarations/3",
+            ),
+            "declaration names another check": (reassign, "/implementations/0/declarations/1"),
+            "in scope without a selected check": (
+                lambda d: d["known_defects"]["declarations"][1].update(check_id="demo.flat.000009/decode"),
+                "/implementations/0/checks/1/declaration",
+            ),
+            "known with a proposed declaration": (
+                check(2, disposition="known"),
+                "/implementations/0/checks/2/disposition",
+            ),
+            "known with a stale declaration": (
+                lambda d: (check(0, disposition="known")(d), outcome(0, outcome="stale", cause="observation-changed")(d)),
+                "/implementations/0/checks/0/disposition",
+            ),
+            "unresolved although a reviewed declaration matches": (
+                check(0, disposition="unresolved"),
+                "/implementations/0/checks/0/disposition",
+            ),
+            # Regression: a check without a disposition was not compared
+            # with its declaration.
+            "pass with a matched, reviewed declaration": (
+                outcome(1, outcome="matched", cause=None),
+                "/implementations/0/checks/1/disposition",
+            ),
+        }
+        for name, (mutate, pointer) in mutations.items():
+            with self.subTest(name):
+                changed = copy.deepcopy(document)
+                mutate(changed)
+                error = report_error(changed)
+                self.assertIsNotNone(error)
+                self.assertTrue(error.startswith(f"{pointer}:"), error)
+
+    def test_schema_rejects_inconsistent_reports(self) -> None:
+        executions = self.passing()
+        executions[0] = completed(self.checks[0], 1, OTHER)
+        executions[2] = completed(self.checks[2], 3, OTHER)
+        data = document_bytes(
+            declaration(self.checks[0], OTHER),
+            declaration(self.checks[1], OTHER, review={"status": "proposed"}, required=False),
+        )
+        document = self.build_2(data, session(executions)).document
+        checks = document["implementations"][0]["checks"]
+        self.assertEqual([check["disposition"] for check in checks], ["known", None, "unresolved"])
+
+        def outcome(index: int, **members: Any) -> Any:
+            return lambda d: d["implementations"][0]["declarations"][index].update(**members)
+
+        def declared(index: int, **members: Any) -> Any:
+            return lambda d: d["known_defects"]["declarations"][index].update(**members)
+
+        mutations = {
+            "version 1 identity": lambda d: d.update(schema=REPORT_SCHEMA),
+            "without declarations": lambda d: d.pop("known_defects"),
+            "known without a declaration": lambda d: d["implementations"][0]["checks"][0].update(declaration=None),
+            "known disposition of a pass": lambda d: d["implementations"][0]["checks"][1].update(disposition="known"),
+            "unknown disposition": lambda d: d["implementations"][0]["checks"][0].update(disposition="accepted"),
+            "negative declaration index": lambda d: d["implementations"][0]["checks"][2].update(declaration=-1),
+            "stale without a cause": outcome(0, outcome="stale"),
+            "matched with a cause": outcome(0, cause="passed"),
+            "unknown outcome": outcome(1, outcome="ignored"),
+            "unknown cause": outcome(1, outcome="stale", cause="fixed"),
+            "without a count": lambda d: d["implementations"][0]["counts"].pop("known"),
+            "unknown document identity": lambda d: d["known_defects"].update(
+                schema="urn:opentlv:probe:schema:known-defects:2"
+            ),
+            "short hash": lambda d: d["known_defects"].update(sha256="abc"),
+            "finding as a URL": declared(0, finding="https://example.com/1"),
+            "reviewed without reviewers": declared(0, review={"status": "reviewed", "date": "2026-12-16"}),
+            "proposed with reviewers": declared(1, review={"status": "proposed", "reviewers": ["x"]}),
+            "declaration with an extra member": declared(0, note="x"),
+            "unknown CI reason": lambda d: d["ci"].update(result="failure", exit_code=1, reasons=["stale"]),
+        }
+        for name, mutate in mutations.items():
+            with self.subTest(name):
+                changed = copy.deepcopy(document)
+                mutate(changed)
+                self.assertIsNotNone(report_error(changed))
+
+
+def read_schema(file: Any) -> Any:
+    return json.loads(file.read_text(encoding="utf-8"))
+
 
 class SchemaTest(unittest.TestCase):
-    def test_schema_is_published_with_its_identity(self) -> None:
-        schema = json.loads(SCHEMA_FILE.read_text(encoding="utf-8"))
-        Draft202012Validator.check_schema(schema)
-        self.assertEqual(schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
-        self.assertEqual(schema["$id"], REPORT_SCHEMA)
-        self.assertEqual(schema["properties"]["schema"], {"const": REPORT_SCHEMA})
+    def test_schemas_are_published_with_their_identities(self) -> None:
+        self.assertEqual(REPORT_SCHEMAS, (REPORT_SCHEMA, KNOWN_DEFECTS_REPORT_SCHEMA))
+        self.assertEqual(sorted(entry.name for entry in SCHEMAS.iterdir()), ["report-1.schema.json", "report-2.schema.json"])
+        for identity, file in zip(REPORT_SCHEMAS, (SCHEMA_FILE, SCHEMA_FILE_2), strict=True):
+            with self.subTest(identity):
+                schema = read_schema(file)
+                Draft202012Validator.check_schema(schema)
+                self.assertEqual(schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
+                self.assertEqual(schema["$id"], identity)
+                self.assertEqual(schema["properties"]["schema"], {"const": identity})
 
-    def test_schema_is_self_contained_and_closed(self) -> None:
-        schema = json.loads(SCHEMA_FILE.read_text(encoding="utf-8"))
+    def test_schemas_are_self_contained_and_closed(self) -> None:
+        for file in (SCHEMA_FILE, SCHEMA_FILE_2):
+            with self.subTest(file.name):
+                self.assert_self_contained_and_closed(read_schema(file))
+
+    def assert_self_contained_and_closed(self, schema: Any) -> None:
         pending: list[Any] = [schema]
         while pending:
             item = pending.pop()
@@ -409,6 +797,51 @@ class SchemaTest(unittest.TestCase):
             schema["properties"]["ci"]["properties"]["reasons"]["items"]["enum"],
             [reason.value for reason in CiReason if reason not in declarations],
         )
+
+    def test_version_2_matches_the_engine(self) -> None:
+        schema = read_schema(SCHEMA_FILE_2)
+        definitions = schema["$defs"]
+        check = definitions["check"]["properties"]
+        self.assertEqual(check["execution"]["properties"]["status"]["enum"], [status.value for status in ExecutionStatus])
+        self.assertEqual(definitions["session"]["properties"]["status"]["enum"], [status.value for status in SessionStatus])
+        self.assertEqual(
+            schema["properties"]["ci"]["properties"]["reasons"]["items"]["enum"], [reason.value for reason in CiReason]
+        )
+        self.assertEqual(check["disposition"]["anyOf"][0]["enum"], [item.value for item in Disposition])
+        outcome = definitions["declaration_outcome"]["properties"]
+        self.assertEqual(outcome["outcome"]["enum"], [item.value for item in DeclarationOutcome])
+        self.assertEqual(outcome["cause"]["anyOf"][0]["enum"], [item.value for item in StaleCause])
+        self.assertEqual(
+            schema["properties"]["known_defects"]["properties"]["schema"]["enum"], [KNOWN_DEFECTS_1]
+        )
+
+    def test_version_2_records_declarations_as_the_contract_defines_them(self) -> None:
+        contract = read_schema(DECLARATIONS_SCHEMA)["$defs"]
+        recorded = read_schema(SCHEMA_FILE_2)["$defs"]
+        self.assertEqual(recorded["declaration"]["required"], contract["declaration"]["required"])
+        self.assertEqual(list(recorded["declaration"]["properties"]), list(contract["declaration"]["properties"]))
+        self.assertEqual(
+            recorded["declaration"]["properties"]["finding"]["pattern"],
+            contract["declaration"]["properties"]["finding"]["pattern"],
+        )
+        self.assertEqual(recorded["review"]["required"], contract["review"]["required"])
+        self.assertEqual(list(recorded["review"]["properties"]), list(contract["review"]["properties"]))
+        for member in ("if", "then", "else"):
+            self.assertEqual(recorded["review"][member], contract["review"][member])
+
+    def test_version_2_adds_members_to_version_1(self) -> None:
+        first, second = read_schema(SCHEMA_FILE), read_schema(SCHEMA_FILE_2)
+        objects = {
+            "document": lambda schema: schema,
+            "implementation": lambda schema: schema["$defs"]["implementation"],
+            "counts": lambda schema: schema["$defs"]["implementation"]["properties"]["counts"],
+            "check": lambda schema: schema["$defs"]["check"],
+        }
+        for name, find in objects.items():
+            with self.subTest(name):
+                old, new = find(first), find(second)
+                self.assertEqual([item for item in new["required"] if item not in ADDED[name]], old["required"])
+                self.assertEqual([item for item in new["properties"] if item not in ADDED[name]], list(old["properties"]))
 
 
 if __name__ == "__main__":

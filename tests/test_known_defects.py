@@ -9,6 +9,7 @@ also show that a clean installation ships them.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import unittest
 from dataclasses import FrozenInstanceError
@@ -23,6 +24,7 @@ from opentlv_probe import (
     InvalidKnownDefects,
     ReviewStatus,
     canonicalize,
+    load_known_defects,
     read_known_defects,
 )
 from opentlv_probe.strictjson import parse
@@ -295,6 +297,19 @@ class ReadTest(unittest.TestCase):
         declarations = read_known_defects(data)
         expected = [item["observation"] for item in parse(data)["declarations"]]
         self.assertEqual([item.observation for item in declarations], expected)
+
+    def test_loaded_document_keeps_its_identity_and_hash(self) -> None:
+        for name in VALID:
+            with self.subTest(name):
+                data = example("valid", name)
+                loaded = load_known_defects(data)
+                self.assertEqual(loaded.schema, IDENTITY)
+                self.assertEqual(loaded.sha256, hashlib.sha256(data).hexdigest())
+                self.assertEqual(loaded.declarations, read_known_defects(data))
+        for name, code in INVALID.items():
+            with self.subTest(name), self.assertRaises(InvalidKnownDefects) as raised:
+                load_known_defects(example("invalid", name))
+            self.assertEqual(raised.exception.code, code)
 
     def test_declarations_are_immutable(self) -> None:
         # Regression: the observation that matching compares and the one

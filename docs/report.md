@@ -5,10 +5,12 @@ SPDX-License-Identifier: MIT
 
 # Report
 
-This document specifies version 1 of the JSON report that Probe writes for
-a test execution, how Probe evaluates each check, and how the report
-decides the exit code. With this document and the
-[report schema](#published-file), a consumer such as TestLab can validate
+This document specifies versions 1 and 2 of the JSON report that Probe
+writes for a test execution, how Probe evaluates each check, and how the
+report decides the exit code. Version 2 adds the
+[known-defect declarations](#known-defect-declarations) that a test
+execution applies. With this document and the
+[report schemas](#published-files), a consumer such as TestLab can validate
 and read a report without reading Probe source code.
 
 The key words "must", "must not", "should", and "may" are to be
@@ -17,7 +19,7 @@ interpreted as described in [RFC 2119].
 ## Contents
 
 - [Overview](#overview)
-- [Published file](#published-file)
+- [Published files](#published-files)
 - [Writing a report](#writing-a-report)
 - [Five separate results](#five-separate-results)
 - [Evaluation](#evaluation)
@@ -25,6 +27,7 @@ interpreted as described in [RFC 2119].
 - [Document](#document)
 - [Implementations](#implementations)
 - [Checks](#checks)
+- [Known-defect declarations](#known-defect-declarations)
 - [Reproducibility](#reproducibility)
 - [Versioning and compatibility](#versioning-and-compatibility)
 
@@ -40,22 +43,40 @@ and the CI result, which is also the exit code of the command.
 Probe writes a report for every test execution that reaches the snapshot,
 including one whose collection is unusable or whose adapter fails. It
 writes no report for command-line misuse, and never writes a report that
-is invalid against the schema.
+is invalid against its schema.
 
-## Published file
+The report version depends only on the command line:
+
+| `--known-defects` | Report version | Schema identity |
+| --- | --- | --- |
+| Not given | 1 | `urn:opentlv:probe:schema:report:1` |
+| Given, even for a document without declarations | 2 | `urn:opentlv:probe:schema:report:2` |
+
+Without declarations, a test execution writes exactly the version 1 report
+that it wrote before version 2 existed. Version 2 has every member of
+version 1, with the same meaning and the same evidence, and adds the
+members that [known-defect declarations](#known-defect-declarations)
+describes. Unless a section names a version, it applies to both.
+
+## Published files
 
 | File | Content |
 | --- | --- |
-| [`report-1.schema.json`][report schema] | The report, `urn:opentlv:probe:schema:report:1` |
+| [`report-1.schema.json`][report schema] | The report without declarations, `urn:opentlv:probe:schema:report:1` |
+| [`report-2.schema.json`][report schema 2] | The report with known-defect declarations, `urn:opentlv:probe:schema:report:2` |
 
-The schema uses JSON Schema Draft 2020-12, refers only within itself, and
-is part of the Probe package. Every object that it defines is closed,
-except the objects that Probe copies unchanged from the Corpus or the
-adapter: `expect`, `handshake`, and `response`. Probe validates the exact
-text of each report against the schema before it writes it. A report that
-fails this check, which only a defect in Probe can cause, is not written:
+The schemas use JSON Schema Draft 2020-12, refer only within themselves,
+and are part of the Probe package. Every object that they define is
+closed, except the objects that Probe copies unchanged from the Corpus,
+the adapter, or a declaration: `expect`, `handshake`, `response`, and the
+declared `observation`. Probe validates the exact text of each report
+against the schema of its version, and a version 2 report also against the
+[declaration references](#validating-declaration-references), before it
+writes it. A report that fails these checks, which only a defect in Probe
+can cause, is not written:
 the command reports the first violation on standard error and exits with
-status 1. The tests validate success and failure reports in CI.
+status 1. The tests validate success and failure reports of both versions
+in CI.
 
 ## Writing a report
 
@@ -69,6 +90,7 @@ opentlv-probe run --corpus path/to/opentlv-corpus --report report.json -- path/t
 | `--collection NAME` | `conformance`, the default, or `example`. Example cases are never conformance evidence |
 | `--case ID` | Consider only the named case. Repeat it to name several. The lifecycle rules still apply |
 | `--include-deprecated` | Also select deprecated cases |
+| `--known-defects FILE` | The [known-defect document][known-defect declaration contract] to apply. The report then has version 2 |
 | `--report FILE` | The file to write the report to, or `-` for standard output. Required. Its directory must exist |
 | `--handshake-timeout SECONDS` | The handshake timeout, 30 by default |
 | `--response-timeout SECONDS` | The timeout for each response, 30 by default |
@@ -78,7 +100,16 @@ Everything after `--` is the adapter command: the program and its
 arguments. Probe starts it directly, without a shell, with Probe's
 environment and working directory. Standard error lists Corpus defects,
 excluded cases, the session status, a summary of the counts, and the CI
-result. Standard output is empty unless the report is written to it.
+result. With `--known-defects`, the summary also counts known and
+unresolved findings, followed by one line for each stale declaration and
+each declaration without evidence, and a summary of the declaration
+outcomes. Standard output is empty unless the report is written to it.
+
+Probe reads and validates the known-defect document before it loads the
+snapshot or starts the adapter. A document that cannot be read or that the
+contract refuses is command-line misuse: Probe names the file and the
+`InvalidKnownDefects` code on standard error, exits with status 2, and
+writes no report.
 
 ## Five separate results
 
@@ -90,7 +121,7 @@ another:
 | Execution status | `execution.status` | `completed`, `unsupported`, `not-applicable`, `bad-request`, `protocol-error`, `crashed`, `timeout`, `harness-error`, `not-run` | Check |
 | Conformance verdict | `verdict` | `pass`, `fail`, `not-applicable`, `unsupported`, `error` | Check |
 | Reason match | `reason_match` | `exact`, `ancestor`, `mismatch`, `unavailable`, or `null` | Check |
-| Finding disposition | `disposition` | `unresolved`, or `null` | Check |
+| Finding disposition | `disposition` | `unresolved`, `known` in version 2 only, or `null` | Check |
 | CI result | `ci.result` | `success`, `failure`, `mismatch` | Report |
 
 The execution statuses are defined by the [adapter protocol] and the
@@ -158,12 +189,12 @@ were left out. A check that does not fail has no differences.
 
 ### Findings
 
-A failed check is a finding. Report version 1 records no known-defect
-declarations, so the disposition of every finding is `unresolved`. A check
-that does not fail has the disposition `null`. The
-[known-defect declaration contract] specifies the `known` disposition of a
-finding that a reviewed declaration matches, and the experimental Python
-API decides it; a later report version records it.
+A failed check is a finding. A check that does not fail has the
+disposition `null`. A finding is `known` when a reviewed declaration
+matches it, as the [known-defect declaration contract] specifies, and
+`unresolved` otherwise. Report version 1 records no declarations, so the
+disposition of every finding in it is `unresolved`. A known finding keeps
+its verdict `fail`, its response, its reason match, and its differences.
 
 ### Unsupported checks, limits, and conflicts
 
@@ -194,6 +225,8 @@ Probe collects every condition that it finds, in this order, in
 | `execution-error` | A check has the verdict `error` |
 | `support-conflict` | A check has a support conflict |
 | `no-judged-checks` | An implementation has no judged check, or no adapter ran; this includes an empty selection and selections that are all unsupported or not applicable |
+| `stale-declaration` | Version 2 only: a required declaration is `stale` |
+| `missing-evidence` | Version 2 only: a required declaration has the outcome `missing-evidence` |
 | `unresolved-mismatch` | A check has an unresolved finding |
 
 The CI result follows from the reasons:
@@ -206,10 +239,13 @@ The CI result follows from the reasons:
 
 An execution failure therefore takes precedence over a mismatch, and
 `ci.reasons` still lists `unresolved-mismatch` when a failure hides it.
-Exit code 2 means command-line misuse, such as a missing option, a case ID
-that the collection does not contain, a snapshot path that is not a
-directory, or a report path whose directory does not exist; then Probe
-writes no report. Exit code 1 is also used when the report cannot be
+A known finding is not an unresolved mismatch, so a test execution whose
+findings are all known, without any other reason, succeeds. No declaration
+tolerates a reason other than `unresolved-mismatch`. Exit code 2 means
+command-line misuse, such as a missing option, a case ID that the
+collection does not contain, a snapshot path that is not a directory, a
+report path whose directory does not exist, or a known-defect document
+that cannot be read or is invalid; then Probe writes no report. Exit code 1 is also used when the report cannot be
 written, or is invalid against its schema and therefore not written.
 
 A deprecated case is still correct and is judged like an active one when
@@ -223,11 +259,12 @@ The top-level members of a report:
 
 | Member | Content |
 | --- | --- |
-| `schema` | `urn:opentlv:probe:schema:report:1` |
+| `schema` | `urn:opentlv:probe:schema:report:1`, or `urn:opentlv:probe:schema:report:2` with known-defect declarations |
 | `probe` | `name`, `opentlv-probe`, and the `version` of the Probe package |
 | `reproduction` | `command`, the command line that ran Probe, or `null` when the Python API built the report; `python`, the Python version; `platform`, the value of `sys.platform`; and `dependencies`, the versions of the runtime dependencies |
 | `corpus` | The snapshot: `path` as given, the resolved `root`, the `collection`, `conformance_evidence`, `usable`, `files`, and `defects` |
 | `selection` | The named `cases`, `include_deprecated`, the number of selected `checks`, and the `excluded` cases with their reason |
+| `known_defects` | Version 2 only: the [known-defect document](#document-of-declarations) |
 | `implementations` | One element for each adapter session, empty when the collection is unusable |
 | `ci` | `result`, `exit_code`, and `reasons` |
 
@@ -248,6 +285,7 @@ Each element of `implementations` records one adapter session:
 | `session` | The session `status` and `detail`; the `protocol` versions `offered` and `selected`; the process `containment`; the effective `controls`; the adapter's `exit_status` and whether Probe `terminated` it; and the retained end of standard error |
 | `handshake` | The handshake record as the adapter wrote it, or `null` |
 | `counts` | The counts below |
+| `declarations` | Version 2 only: the [outcome of each declaration](#outcomes-in-each-session) in this session |
 | `checks` | One element for each selected check, ordered by check ID |
 
 The session statuses are those of the Python API: `completed`,
@@ -268,6 +306,7 @@ Probe counts the checks of each implementation itself:
 | `judged` | With the verdict `pass` or `fail` |
 | `pass`, `fail`, `unsupported`, `not_applicable`, `error` | With that verdict |
 | `undeclared_limit`, `support_conflict` | With that flag |
+| `known`, `unresolved` | Version 2 only: failed checks with that disposition. Together they equal `fail` |
 
 Probe does not group checks by domain or by any other Corpus metadata.
 
@@ -288,20 +327,102 @@ Each element of `checks` records one check:
 | `response` | The valid response record as the adapter wrote it, with the observation and its diagnostics, or `null` |
 | `undeclared_limit`, `support_conflict` | See [unsupported checks](#unsupported-checks-limits-and-conflicts) |
 | `verdict`, `reason_match`, `differences`, `disposition` | See [evaluation](#evaluation) |
+| `declaration` | Version 2 only: the index of the declaration in scope for the check, whatever its outcome, or `null` when no declaration is in scope |
 
 The check ID and the definition digest keep each result attributable after
 a revision of the case, as the Corpus requires.
+
+## Known-defect declarations
+
+Report version 2 records the known-defect document of the test execution,
+the outcome of each of its declarations in each session, and the
+declaration in scope for each check. The
+[known-defect declaration contract] defines the document, the matching
+rules, and the outcomes. Declarations never change the evidence: every
+member of a check other than `disposition` and `declaration` is the same as
+in the version 1 report of the same sessions.
+
+### Document of declarations
+
+`known_defects` records the document as Probe read it:
+
+| Member | Content |
+| --- | --- |
+| `path` | The document file as given on the command line, or `null` when the Python API built the report |
+| `schema` | The schema identity of the document, `urn:opentlv:probe:schema:known-defects:1` |
+| `sha256` | The SHA-256 of the raw bytes of the document |
+| `declarations` | Every declaration, in document order, with the members of the contract: `finding`, `implementation`, `check_id`, `digest`, `observation`, `review`, and `required` |
+
+A declaration is identified by its index, its position in
+`known_defects.declarations`, counted from 0. Probe copies the finding
+reference unchanged and never resolves it. An empty document is valid:
+the report then has version 2 and no declarations, and its CI result is
+the one that version 1 would record.
+
+### Outcomes in each session
+
+`declarations` of each implementation has one element for each declaration,
+in document order, including the declarations out of scope:
+
+| Member | Content |
+| --- | --- |
+| `index` | The index of the declaration |
+| `outcome` | `matched`, `stale`, `missing-evidence`, or `out-of-scope` |
+| `cause` | For a `stale` declaration, `digest-changed`, `passed`, or `observation-changed`; otherwise `null` |
+
+Each session matches every declaration separately. Without a valid
+handshake, every declaration is `out-of-scope`. A declaration for another
+implementation, or for a check that the selection does not contain, is
+`out-of-scope` and never affects the CI result.
+
+### Declaration of a check
+
+At most one declaration is in scope for each check of a session. The
+check's `declaration` is its index, whatever its outcome, so that a
+consumer can tell a known finding from a proposed match, a stale
+declaration, or missing evidence. A check whose `disposition` is `known`
+always has a `declaration`. Consumers must not infer the disposition from
+the declaration; the report records both.
+
+### Validating declaration references
+
+A schema can check the form of each index, but not what it refers to. A
+version 2 report is valid only when it is valid against its schema and
+these references hold for each implementation:
+
+1. `declarations` has one element for each declaration of
+   `known_defects.declarations`, and the `index` of each element is its
+   position.
+2. A declaration whose outcome is not `out-of-scope` names the
+   `implementation` of the session, member by member, and its `check_id`
+   is the ID of one of the session's checks. No two such declarations name
+   the same check ID.
+3. The `declaration` of each check is the index of the declaration in scope
+   for its check ID, or `null` when there is none.
+4. The `disposition` of a check is `known` exactly when its declaration is
+   `matched` and reviewed. Because only a failed check can be `known`, a
+   matched, reviewed declaration always belongs to a failed check.
+
+`report_error` of the experimental Python API checks the schema and these
+references, and names the JSON Pointer of the first violation. A consumer
+that validates a report with the schema alone must check the references
+itself. Neither check evaluates the evidence again: whether an outcome
+follows from the digest, the verdict, and the observation of its check is
+decided by the [matching rules][known-defect declaration contract], which
+only a new test execution applies.
 
 ## Reproducibility
 
 A report contains no time stamps and no durations, and Probe writes its
 members in a fixed order with fixed formatting. The same snapshot,
-selection, adapter, and observations yield the same report, except for the
-diagnostics that the adapter writes, such as standard error, and the
-fields of `reproduction` and `corpus` that describe the machine. To
-reproduce a test execution, use the recorded command line, Probe version,
-and adapter command with a snapshot whose `corpus.files` hashes and check
-digests are the same.
+selection, known-defect document, adapter, and observations yield the same
+report, except for the diagnostics that the adapter writes, such as
+standard error, and the fields of `reproduction`, `corpus`, and
+`known_defects` that describe the machine, such as paths. To reproduce a
+test execution, use the recorded command line, Probe version, and adapter
+command with a snapshot whose `corpus.files` hashes and check digests are
+the same, and, for version 2, a known-defect document with the same
+`known_defects.sha256`.
 
 ## Versioning and compatibility
 
@@ -312,13 +433,22 @@ digests are the same.
   member or a new value, such as a new finding disposition, needs a new
   report version. A consumer must check `schema` and reject an identity
   that it does not support.
+- **Version 2.** Version 2 adds `known_defects`, the `declarations` and the
+  `known` and `unresolved` counts of each implementation, the `declaration`
+  of each check, the `known` disposition, and the reasons
+  `stale-declaration` and `missing-evidence`. It changes no member of
+  version 1. A consumer of version 1 needs no change as long as its test
+  executions do not use `--known-defects`; to read declarations, it must
+  accept version 2. Probe writes both versions, and the command line
+  decides which one.
 - **Before the first release.** Probe has no release yet. Until a release
-  writes version 1, a correction to version 1 is still possible. Each one
-  is listed in the changelog, and a consumer that pins a Probe revision
-  keeps the exact schema of that revision.
+  writes a version, a correction to that version is still possible. Each
+  one is listed in the changelog, and a consumer that pins a Probe revision
+  keeps the exact schemas of that revision.
 
 [RFC 2119]: https://www.rfc-editor.org/rfc/rfc2119
 [adapter protocol]: adapter-protocol.md
 [consumer contract]: https://github.com/OpenTLV/opentlv-corpus/blob/main/docs/architecture.md#consumer-contract
 [known-defect declaration contract]: known-defects.md
 [report schema]: ../src/opentlv_probe/report/schemas/report-1.schema.json
+[report schema 2]: ../src/opentlv_probe/report/schemas/report-2.schema.json

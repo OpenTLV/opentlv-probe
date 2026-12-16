@@ -31,10 +31,10 @@ and digest verification are implemented ([#22]), and so are the support
 checks from the adapter handshake, bounded adapter execution ([#18]), and
 evaluation, reports, and exit codes ([#21]). The versioned
 [known-defect declaration contract] is specified, Probe reads and
-validates its documents ([#30]), and the experimental Python API matches
-declarations and applies the CI policy that tolerates reviewed known
-defects ([#31]); the command-line option and the report version that record
-them are not implemented yet. The Corpus
+validates its documents ([#30]), matches declarations and applies the CI
+policy that tolerates reviewed known defects ([#31]), and `run` reads them
+with `--known-defects` and records them in report version 2 ([#32]). The
+Corpus
 [consumer contract] and [universal test case contract] define the data that
 Probe consumes.
 
@@ -112,6 +112,8 @@ known-defect declarations, every conformance mismatch is unresolved. The
 [known-defect declaration contract] specifies how a reviewed declaration of
 one exact implementation, check, definition digest, and observation
 tolerates a known finding in the CI result without changing its verdict.
+A stale required declaration, or a required declaration without evidence,
+is a failure, exit code 1.
 
 ### Not planned for the first runner
 
@@ -142,6 +144,17 @@ To reproduce the 18-check stub execution from a clean installation, see the
 
 The [report](docs/report.md#writing-a-report) specification lists the
 options of `run`, the report members, and how the exit code is decided.
+
+To apply reviewed [known-defect declarations][known-defect declaration contract],
+name their document with `--known-defects`. Probe refuses an invalid
+document before it starts the adapter, with exit code 2 and no report.
+With the option, the report has version 2 and records each declaration,
+its outcome, and the disposition of each finding; without it, the report
+has version 1, as before:
+
+```sh
+opentlv-probe run --corpus path/to/opentlv-corpus --known-defects known-defects.json --report report.json -- path/to/adapter
+```
 
 `select` loads and verifies the collection the same way and lists the
 checks that the selection yields. It executes nothing:
@@ -232,7 +245,7 @@ imports or runs Corpus contributor tools.
 | --- | --- |
 | `src/opentlv_probe/` | The Probe package: command-line interface, snapshot boundary, loader, digest, lifecycle projection, selection, support decisions, adapter protocol records, bounded adapter execution, evaluation, known-defect declarations and their matching, the CI policy, and reports |
 | `src/opentlv_probe/protocol/` | The JSON Schemas and example transcripts of the [adapter protocol] |
-| `src/opentlv_probe/report/` | The JSON Schema of the [report](docs/report.md) |
+| `src/opentlv_probe/report/` | The JSON Schemas of the [report](docs/report.md) versions |
 | `src/opentlv_probe/declarations/` | The JSON Schema and examples of the [known-defect declaration contract] |
 | `tests/` | Tests and Probe-owned stub responses for the external Corpus snapshot |
 | `pyproject.toml` | Package metadata, the runtime dependency, and the command entry point |
@@ -278,6 +291,7 @@ carries SPDX copyright and license metadata, as described in
 [#22]: https://github.com/OpenTLV/opentlv-probe/issues/22
 [#30]: https://github.com/OpenTLV/opentlv-probe/issues/30
 [#31]: https://github.com/OpenTLV/opentlv-probe/issues/31
+[#32]: https://github.com/OpenTLV/opentlv-probe/issues/32
 [adapter protocol]: docs/adapter-protocol.md
 [known-defect declaration contract]: docs/known-defects.md
 [OpenTLV Corpus]: https://github.com/OpenTLV/opentlv-corpus

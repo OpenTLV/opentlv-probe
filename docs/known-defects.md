@@ -55,11 +55,13 @@ declarations offline, and nothing in a declaration is sent to an adapter.
 ## Status
 
 The schema, the examples, the reading and validation of a document,
-matching, and the CI policy are implemented in the experimental Python
-API:
+matching, the CI policy, the command-line option, and the report version
+that records the declarations are implemented. The experimental Python
+API provides:
 
 - `read_known_defects` reads a document and returns the declarations, or
-  raises `InvalidKnownDefects` with a stable `code`.
+  raises `InvalidKnownDefects` with a stable `code`. `load_known_defects`
+  also keeps the schema identity and the SHA-256 of the raw bytes.
 - `match_known_defects` evaluates each check of one adapter session against
   its case in the snapshot and decides the
   [outcome](#outcome-of-a-declaration) of each declaration, as a
@@ -69,10 +71,12 @@ API:
   finding its disposition, and decides the CI result with the reasons of
   [Findings and the CI result](#findings-and-the-ci-result) ([#31]).
 
-The command-line option and the report version that record the
-declarations and their outcomes ([#32]) are not implemented yet. Until
-then, `opentlv-probe run` reads no declarations, and every finding in its
-report is `unresolved`.
+`opentlv-probe run --known-defects FILE` reads a document, refuses an
+invalid one before it starts the adapter, applies the declarations, and
+writes [report version 2][report declarations], which records the
+document, the outcome of each declaration, and the disposition of each
+finding ([#32]). Without the option, `run` reads no declarations, writes
+report version 1, and every finding in its report is `unresolved`.
 
 ## Published files
 
@@ -351,8 +355,9 @@ In the order of the reasons, both follow `no-judged-checks` and precede
 
 The report records the declarations that were read, the outcome of each
 declaration, and the disposition of each finding. Because the objects of
-report version 1 are closed, recording them needs a new report version,
-which [#32] specifies.
+report version 1 are closed, they are recorded in
+[report version 2][report declarations], which Probe writes whenever a
+document is given.
 
 ## Matching examples
 
@@ -451,6 +456,7 @@ Each invalid example breaks one rule:
 [RFC 2119]: https://www.rfc-editor.org/rfc/rfc2119
 [adapter protocol]: adapter-protocol.md
 [report]: report.md
+[report declarations]: report.md#known-defect-declarations
 [representation]: https://github.com/OpenTLV/opentlv-corpus/blob/main/docs/test-case-contract.md#representation
 [schema]: ../src/opentlv_probe/declarations/schemas/known-defects-1.schema.json
 [valid examples]: ../src/opentlv_probe/declarations/examples/1/valid/
