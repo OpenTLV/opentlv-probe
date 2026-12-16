@@ -61,8 +61,8 @@ class CiReason(StrEnum):
     """A condition that decides the CI result.
 
     `stale-declaration` and `missing-evidence` concern required known-defect
-    declarations; report version 1 has no declarations, so it never records
-    them.
+    declarations. Only report version 2, which records declarations, can
+    contain them.
     """
 
     CORPUS_UNUSABLE = "corpus-unusable"

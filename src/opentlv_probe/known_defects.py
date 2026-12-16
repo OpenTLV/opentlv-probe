@@ -13,7 +13,9 @@ the package.
 This module reads a document strictly and validates it as a whole: against
 its schema, and against the rule that the schema cannot express, that no two
 declarations share an implementation and a check ID. A document that breaks
-any rule raises `InvalidKnownDefects`, and none of its declarations is used.
+any rule raises `InvalidKnownDefects`, and none of its declarations is
+used. `load_known_defects` also keeps the schema identity and the SHA-256
+of the raw bytes, which report version 2 records.
 
 `match_known_defects` decides the outcome of each declaration in one adapter
 session: `out-of-scope`, `stale` with its cause, `missing-evidence`, or
@@ -23,6 +25,7 @@ a difference; the CI policy in `policy` decides what the outcomes mean.
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
@@ -168,6 +171,31 @@ def _declaration(value: JsonValue) -> KnownDefect:
 def _describe(implementation: Identity) -> str:
     text = f"{implementation.name} {implementation.version}"
     return text if implementation.revision is None else f"{text} ({implementation.revision})"
+
+
+@dataclass(frozen=True, slots=True)
+class KnownDefects:
+    """A valid known-defect document, as a report records it.
+
+    `schema` is the schema identity of the document, `sha256` the SHA-256
+    of its raw bytes in lowercase hexadecimal, and `declarations` its
+    declarations in document order.
+    """
+
+    schema: str
+    sha256: str
+    declarations: tuple[KnownDefect, ...]
+
+
+def load_known_defects(data: bytes) -> KnownDefects:
+    """Read and validate a known-defect document, keeping its identity and hash.
+
+    Raises `InvalidKnownDefects` as `read_known_defects` does.
+    """
+    declarations = read_known_defects(data)
+    document = parse(data)
+    assert isinstance(document, dict)
+    return KnownDefects(str(document["schema"]), hashlib.sha256(data).hexdigest(), declarations)
 
 
 def read_known_defects(data: bytes) -> tuple[KnownDefect, ...]:

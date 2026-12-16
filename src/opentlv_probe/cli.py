@@ -5,15 +5,21 @@
 
 `opentlv-probe run` loads one collection of a Corpus snapshot offline,
 selects its checks, runs them in one session of an adapter, evaluates
-every observation, and writes the JSON report. Its exit code is the CI
-result of the report:
+every observation, and writes the JSON report. With `--known-defects`, it
+also reads a known-defect document, refuses an invalid one before it
+starts the adapter, matches its declarations, and writes report version 2;
+without it, it writes report version 1. Its exit code is the CI result of
+the report:
 
 - 0: successful, judged execution.
 - 1: failed execution or insufficient evidence, including zero judged
-  checks. An execution failure takes precedence over a mismatch.
+  checks, a stale required declaration, and missing evidence for a
+  required declaration. An execution failure takes precedence over a
+  mismatch.
 - 2: command-line misuse, including a case ID that the collection does not
-  contain, a snapshot path that is not a directory, and a report path
-  whose directory does not exist. No report is written.
+  contain, a snapshot path that is not a directory, a report path whose
+  directory does not exist, and a known-defect document that cannot be
+  read or is invalid. No report is written.
 - 3: unresolved conformance mismatch.
 
 `opentlv-probe select` loads and verifies the same way and lists the checks
@@ -41,6 +47,7 @@ from pathlib import Path
 from typing import Any, TextIO, cast
 
 from .execution import AdapterCommand, ExecutionControls, SessionResult, execute
+from .known_defects import InvalidKnownDefects, KnownDefects, load_known_defects
 from .model import Collection
 from .reporting import build_report, report_error
 from .selection import Selection, SelectionPolicy, select
@@ -112,14 +119,23 @@ def _parser() -> argparse.ArgumentParser:
         help="run the selected checks with an adapter and write the report",
         description=(
             "Load and verify one collection of a Corpus snapshot offline, run the selected checks in one "
-            "session of the adapter, evaluate the observations, and write the JSON report. The exit code "
-            "is the CI result: 0 success, 1 failed execution or insufficient evidence, 2 misuse, "
+            "session of the adapter, evaluate the observations, apply the known-defect declarations, if "
+            "given, and write the JSON report. The exit code is the CI result: 0 success, 1 failed "
+            "execution, insufficient evidence, or outdated required declarations, 2 misuse, "
             "3 unresolved conformance mismatch."
         ),
     )
     _add_selection(run_parser)
     run_parser.add_argument(
         "--report", required=True, metavar="FILE", help="file to write the JSON report to; - for standard output"
+    )
+    run_parser.add_argument(
+        "--known-defects",
+        metavar="FILE",
+        help=(
+            "known-defect declarations to apply; an invalid document is misuse. "
+            "The report then has version 2 and records each declaration and its outcome"
+        ),
     )
     for name, default, what in (
         ("handshake", defaults.handshake_timeout, "the handshake"),
@@ -228,9 +244,52 @@ def _report_path(text: str) -> Path | None:
     return path
 
 
+def _known_defects(text: str) -> KnownDefects:
+    """Read and validate the known-defect document. Raise `ValueError` for misuse."""
+    path = Path(text)
+    if path.is_dir():
+        raise ValueError(f"the known-defect document {text} is a directory")
+    try:
+        data = path.read_bytes()
+    except OSError as error:
+        raise ValueError(f"cannot read the known-defect document {text}: {error.strerror or error}") from None
+    try:
+        return load_known_defects(data)
+    except InvalidKnownDefects as error:
+        raise ValueError(f"the known-defect document {text} is invalid: {error.code}: {error.message}") from None
+
+
+_OUTCOMES = (
+    ("matched", "matched"),
+    ("stale", "stale"),
+    ("missing-evidence", "missing evidence"),
+    ("out-of-scope", "out of scope"),
+)
+
+
+def _print_declarations(document: dict[str, Any], implementation: dict[str, Any], err: TextIO) -> None:
+    declarations = cast(list[dict[str, Any]], document["known_defects"]["declarations"])
+    outcomes = cast(list[dict[str, Any]], implementation["declarations"])
+    for item in outcomes:
+        if item["outcome"] in ("out-of-scope", "matched"):
+            continue
+        declaration = declarations[item["index"]]
+        cause = f" ({item['cause']})" if item["cause"] is not None else ""
+        required = "required" if declaration["required"] else "not required"
+        print(
+            f"declaration: {item['index']}: {declaration['finding']}: {declaration['check_id']}: "
+            f"{item['outcome']}{cause}, {required}",
+            file=err,
+        )
+    found = [item["outcome"] for item in outcomes]
+    summary = ", ".join(f"{found.count(name)} {label}" for name, label in _OUTCOMES)
+    print(f"declarations: {summary}", file=err)
+
+
 def _run(arguments: argparse.Namespace, argv: Sequence[str], out: TextIO, err: TextIO) -> int:
     try:
         report_path = _report_path(arguments.report)
+        known_defects = None if arguments.known_defects is None else _known_defects(arguments.known_defects)
     except ValueError as error:
         print(f"{PROGRAM}: error: {error}", file=err)
         return EXIT_USAGE
@@ -257,7 +316,14 @@ def _run(arguments: argparse.Namespace, argv: Sequence[str], out: TextIO, err: T
             print(f"session: {session.status}", file=err)
 
     report = build_report(
-        snapshot, policy, selection, sessions, corpus_path=arguments.corpus, command=[PROGRAM, *argv]
+        snapshot,
+        policy,
+        selection,
+        sessions,
+        corpus_path=arguments.corpus,
+        command=[PROGRAM, *argv],
+        known_defects=known_defects,
+        known_defects_path=arguments.known_defects,
     )
     # Validate exactly the text that would be written, so that an invalid
     # report is never published.
@@ -286,7 +352,11 @@ def _run(arguments: argparse.Namespace, argv: Sequence[str], out: TextIO, err: T
     for implementation in implementations:
         counts = cast(dict[str, int], implementation["counts"])
         summary = ", ".join(f"{counts[name]} {label}" for name, label in _COUNTS)
+        if known_defects is not None:
+            summary += f", {counts['known']} known, {counts['unresolved']} unresolved"
         print(f"summary: {summary}", file=err)
+        if known_defects is not None:
+            _print_declarations(cast(dict[str, Any], report.document), implementation, err)
     if snapshot.collection is Collection.EXAMPLE:
         print("note: example cases are never conformance evidence", file=err)
     reasons = ", ".join(reason.value for reason in report.reasons) or "none"

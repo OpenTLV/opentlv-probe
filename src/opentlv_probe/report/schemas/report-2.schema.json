@@ -1,0 +1,1358 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:opentlv:probe:schema:report:2",
+  "title": "OpenTLV Probe report, version 2",
+  "description": "The report of one test execution of Probe with known-defect declarations: the Corpus snapshot and selection, the declarations, each adapter session, the evaluation of each check, the outcome of each declaration, and the CI result. It keeps the execution status, the conformance verdict, the reason match, the finding disposition, and the CI result apart. See docs/report.md.",
+  "type": "object",
+  "required": [
+    "schema",
+    "probe",
+    "reproduction",
+    "corpus",
+    "selection",
+    "known_defects",
+    "implementations",
+    "ci"
+  ],
+  "properties": {
+    "schema": {
+      "const": "urn:opentlv:probe:schema:report:2"
+    },
+    "probe": {
+      "type": "object",
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "const": "opentlv-probe"
+        },
+        "version": {
+          "$ref": "#/$defs/nonempty"
+        }
+      },
+      "additionalProperties": false
+    },
+    "reproduction": {
+      "type": "object",
+      "required": [
+        "command",
+        "python",
+        "platform",
+        "dependencies"
+      ],
+      "properties": {
+        "command": {
+          "description": "The command line that ran Probe, or null when the Python API built the report.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "python": {
+          "$ref": "#/$defs/nonempty"
+        },
+        "platform": {
+          "description": "The value of sys.platform, such as linux, darwin, or win32.",
+          "$ref": "#/$defs/nonempty"
+        },
+        "dependencies": {
+          "description": "The versions of Probe's runtime dependencies.",
+          "type": "object",
+          "required": [
+            "jsonschema"
+          ],
+          "additionalProperties": {
+            "$ref": "#/$defs/nonempty"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "corpus": {
+      "type": "object",
+      "required": [
+        "path",
+        "root",
+        "collection",
+        "conformance_evidence",
+        "usable",
+        "files",
+        "defects"
+      ],
+      "properties": {
+        "path": {
+          "description": "The snapshot directory as given.",
+          "type": "string"
+        },
+        "root": {
+          "description": "The resolved snapshot directory.",
+          "type": "string"
+        },
+        "collection": {
+          "enum": [
+            "conformance",
+            "example"
+          ]
+        },
+        "conformance_evidence": {
+          "description": "Whether results of this collection can be conformance evidence. Examples never are.",
+          "type": "boolean"
+        },
+        "usable": {
+          "description": "False when the registry or the lifecycle log is invalid, so that no case was executed.",
+          "type": "boolean"
+        },
+        "files": {
+          "description": "The SHA-256 of the raw bytes of the registry and of the collection's lifecycle log, null when a file cannot be read.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "path",
+              "sha256"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "sha256": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "defects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/defect"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "collection": {
+                "const": "example"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "conformance_evidence": {
+                "const": false
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "conformance_evidence": {
+                "const": true
+              }
+            }
+          }
+        }
+      ]
+    },
+    "selection": {
+      "type": "object",
+      "required": [
+        "cases",
+        "include_deprecated",
+        "checks",
+        "excluded"
+      ],
+      "properties": {
+        "cases": {
+          "description": "The case IDs named on the command line; empty for the whole collection.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/case_id"
+          },
+          "uniqueItems": true
+        },
+        "include_deprecated": {
+          "type": "boolean"
+        },
+        "checks": {
+          "description": "The number of selected checks.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "excluded": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "case_id",
+              "reason",
+              "detail"
+            ],
+            "properties": {
+              "case_id": {
+                "$ref": "#/$defs/case_id"
+              },
+              "reason": {
+                "enum": [
+                  "deprecated",
+                  "invalid",
+                  "corpus-defect",
+                  "unsupported"
+                ]
+              },
+              "detail": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "known_defects": {
+      "description": "The known-defect document that Probe applied, as it read it.",
+      "type": "object",
+      "required": [
+        "path",
+        "schema",
+        "sha256",
+        "declarations"
+      ],
+      "properties": {
+        "path": {
+          "description": "The document file as given, or null when the Python API built the report.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "schema": {
+          "description": "The schema identity of the document.",
+          "enum": [
+            "urn:opentlv:probe:schema:known-defects:1"
+          ]
+        },
+        "sha256": {
+          "description": "The SHA-256 of the raw bytes of the document.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "declarations": {
+          "description": "The declarations in document order. Their positions are the indexes that implementations and checks refer to.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/declaration"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "implementations": {
+      "description": "One element for each adapter session, empty when the collection is unusable.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/implementation"
+      }
+    },
+    "ci": {
+      "type": "object",
+      "required": [
+        "result",
+        "exit_code",
+        "reasons"
+      ],
+      "properties": {
+        "result": {
+          "enum": [
+            "success",
+            "failure",
+            "mismatch"
+          ]
+        },
+        "exit_code": {
+          "enum": [
+            0,
+            1,
+            3
+          ]
+        },
+        "reasons": {
+          "description": "Every condition found, in this order, including those that the precedence of the result hides.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "corpus-unusable",
+              "corpus-defect",
+              "session-failed",
+              "execution-error",
+              "support-conflict",
+              "no-judged-checks",
+              "stale-declaration",
+              "missing-evidence",
+              "unresolved-mismatch"
+            ]
+          }
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "result": {
+                "const": "success"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "exit_code": {
+                "const": 0
+              },
+              "reasons": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "result": {
+                "const": "failure"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "exit_code": {
+                "const": 1
+              },
+              "reasons": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "result": {
+                "const": "mismatch"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "exit_code": {
+                "const": 3
+              },
+              "reasons": {
+                "items": {
+                  "const": "unresolved-mismatch"
+                },
+                "minItems": 1
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "nonempty": {
+      "type": "string",
+      "minLength": 1
+    },
+    "case_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]{0,15}\\.[a-z][a-z0-9]{0,15}\\.[0-9]{6}$"
+    },
+    "key": {
+      "type": "string",
+      "maxLength": 32,
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "json_object": {
+      "description": "A JSON object as the Corpus or the adapter wrote it.",
+      "type": "object"
+    },
+    "defect": {
+      "type": "object",
+      "required": [
+        "path",
+        "code",
+        "message"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "code": {
+          "$ref": "#/$defs/nonempty"
+        },
+        "message": {
+          "type": "string"
+        },
+        "case_id": {
+          "$ref": "#/$defs/case_id"
+        }
+      },
+      "additionalProperties": false
+    },
+    "identity": {
+      "type": "object",
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/nonempty"
+        },
+        "version": {
+          "$ref": "#/$defs/nonempty"
+        },
+        "revision": {
+          "$ref": "#/$defs/nonempty"
+        }
+      },
+      "additionalProperties": false
+    },
+    "implementation": {
+      "type": "object",
+      "required": [
+        "adapter",
+        "implementation",
+        "command",
+        "session",
+        "handshake",
+        "counts",
+        "declarations",
+        "checks"
+      ],
+      "properties": {
+        "adapter": {
+          "description": "From the handshake; null without a valid handshake.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/identity"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "implementation": {
+          "description": "From the handshake; null without a valid handshake.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/identity"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "command": {
+          "type": "object",
+          "required": [
+            "program",
+            "arguments",
+            "environment",
+            "working_directory"
+          ],
+          "properties": {
+            "program": {
+              "$ref": "#/$defs/nonempty"
+            },
+            "arguments": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "environment": {
+              "description": "inherited: the adapter received Probe's environment. replaced: it received the environment of the test execution configuration, whose values are not recorded.",
+              "enum": [
+                "inherited",
+                "replaced"
+              ]
+            },
+            "working_directory": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "session": {
+          "$ref": "#/$defs/session"
+        },
+        "handshake": {
+          "description": "The handshake record as the adapter wrote it, null without a valid handshake.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/json_object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "counts": {
+          "type": "object",
+          "required": [
+            "selected",
+            "attempted",
+            "judged",
+            "pass",
+            "fail",
+            "unsupported",
+            "not_applicable",
+            "error",
+            "undeclared_limit",
+            "support_conflict",
+            "known",
+            "unresolved"
+          ],
+          "properties": {
+            "selected": {
+              "description": "Selected checks.",
+              "type": "integer",
+              "minimum": 0
+            },
+            "attempted": {
+              "description": "Checks whose request Probe sent.",
+              "type": "integer",
+              "minimum": 0
+            },
+            "judged": {
+              "description": "Checks with the verdict pass or fail.",
+              "type": "integer",
+              "minimum": 0
+            },
+            "pass": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "fail": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unsupported": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "not_applicable": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "error": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "undeclared_limit": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "support_conflict": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "known": {
+              "description": "Failed checks whose finding a reviewed declaration matches.",
+              "type": "integer",
+              "minimum": 0
+            },
+            "unresolved": {
+              "description": "Failed checks whose finding is unresolved.",
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "declarations": {
+          "description": "The outcome of each declaration in this session: one element for each element of known_defects.declarations, in the same order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/declaration_outcome"
+          }
+        },
+        "checks": {
+          "description": "One element for each selected check, ordered by check ID.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/check"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "session": {
+      "type": "object",
+      "required": [
+        "status",
+        "detail",
+        "protocol",
+        "containment",
+        "controls",
+        "exit_status",
+        "terminated",
+        "stderr"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "completed",
+            "start-failed",
+            "handshake-failed",
+            "terminated",
+            "exit-failed",
+            "harness-error"
+          ]
+        },
+        "detail": {
+          "type": "string"
+        },
+        "protocol": {
+          "type": "object",
+          "required": [
+            "offered",
+            "selected"
+          ],
+          "properties": {
+            "offered": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 1
+            },
+            "selected": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "containment": {
+          "enum": [
+            "job-object",
+            "process-group"
+          ]
+        },
+        "controls": {
+          "type": "object",
+          "required": [
+            "handshake_timeout_ms",
+            "response_timeout_ms",
+            "exit_timeout_ms",
+            "record_limit",
+            "stderr_limit"
+          ],
+          "properties": {
+            "handshake_timeout_ms": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "response_timeout_ms": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "exit_timeout_ms": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "record_limit": {
+              "description": "Bytes.",
+              "type": "integer",
+              "minimum": 1
+            },
+            "stderr_limit": {
+              "description": "Bytes.",
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        "exit_status": {
+          "description": "The status with which the adapter exited by itself; null when it did not start or Probe terminated it.",
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "terminated": {
+          "type": "boolean"
+        },
+        "stderr": {
+          "type": "object",
+          "required": [
+            "text",
+            "size",
+            "truncated"
+          ],
+          "properties": {
+            "text": {
+              "description": "The retained end of standard error, decoded as UTF-8 with replacement characters. Diagnostic only.",
+              "type": "string"
+            },
+            "size": {
+              "description": "Every byte that standard error carried.",
+              "type": "integer",
+              "minimum": 0
+            },
+            "truncated": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "request": {
+      "type": "object",
+      "required": [
+        "operation",
+        "strictness",
+        "view"
+      ],
+      "properties": {
+        "operation": {
+          "$ref": "#/$defs/nonempty"
+        },
+        "strictness": {
+          "$ref": "#/$defs/nonempty"
+        },
+        "view": {
+          "$ref": "#/$defs/nonempty"
+        }
+      },
+      "additionalProperties": false
+    },
+    "change": {
+      "type": "object",
+      "required": [
+        "pointer"
+      ],
+      "properties": {
+        "pointer": {
+          "description": "An RFC 6901 JSON Pointer into the result.",
+          "type": "string"
+        },
+        "expected": {
+          "description": "Absent when the location exists only in the observation."
+        },
+        "observed": {
+          "description": "Absent when the location exists only in the expected result."
+        }
+      },
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "expected"
+          ]
+        },
+        {
+          "required": [
+            "observed"
+          ]
+        }
+      ]
+    },
+    "difference": {
+      "type": "object",
+      "required": [
+        "expected",
+        "changes",
+        "truncated"
+      ],
+      "properties": {
+        "expected": {
+          "description": "The index of the expected result: 0 for result, the index in one_of for alternatives.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/change"
+          },
+          "minItems": 1,
+          "maxItems": 100
+        },
+        "truncated": {
+          "description": "Whether changes beyond 100 were left out.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "check": {
+      "type": "object",
+      "required": [
+        "check_id",
+        "case_id",
+        "key",
+        "digest",
+        "state",
+        "request",
+        "requires",
+        "expect",
+        "support",
+        "request_id",
+        "execution",
+        "response",
+        "undeclared_limit",
+        "support_conflict",
+        "verdict",
+        "reason_match",
+        "differences",
+        "disposition",
+        "declaration"
+      ],
+      "properties": {
+        "check_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]{0,15}\\.[a-z][a-z0-9]{0,15}\\.[0-9]{6}/[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+        },
+        "case_id": {
+          "$ref": "#/$defs/case_id"
+        },
+        "key": {
+          "$ref": "#/$defs/key"
+        },
+        "digest": {
+          "description": "The verified current definition digest of the case.",
+          "$ref": "#/$defs/digest"
+        },
+        "state": {
+          "enum": [
+            "active",
+            "deprecated"
+          ]
+        },
+        "request": {
+          "$ref": "#/$defs/request"
+        },
+        "requires": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonempty"
+          },
+          "uniqueItems": true
+        },
+        "expect": {
+          "description": "The expect member of the assertion, unchanged.",
+          "$ref": "#/$defs/json_object"
+        },
+        "support": {
+          "description": "The support decision from the handshake; null without a valid handshake.",
+          "anyOf": [
+            {
+              "type": "object",
+              "required": [
+                "applicability",
+                "detail"
+              ],
+              "properties": {
+                "applicability": {
+                  "enum": [
+                    "applicable",
+                    "not-applicable",
+                    "unsupported"
+                  ]
+                },
+                "detail": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "request_id": {
+          "description": "The opaque ID of the request, null when none was sent.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/nonempty"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "execution": {
+          "type": "object",
+          "required": [
+            "status",
+            "detail"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "completed",
+                "unsupported",
+                "not-applicable",
+                "bad-request",
+                "protocol-error",
+                "crashed",
+                "timeout",
+                "harness-error",
+                "not-run"
+              ]
+            },
+            "detail": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "response": {
+          "description": "The valid response record as the adapter wrote it, with its observation and diagnostics; null when none was received.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/json_object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "undeclared_limit": {
+          "description": "The adapter reported an implementation limit that its handshake does not declare.",
+          "type": "boolean"
+        },
+        "support_conflict": {
+          "description": "The adapter reported a standard, configuration, or request as unsupported that its handshake declares supported.",
+          "type": "boolean"
+        },
+        "verdict": {
+          "enum": [
+            "pass",
+            "fail",
+            "not-applicable",
+            "unsupported",
+            "error"
+          ]
+        },
+        "reason_match": {
+          "description": "Present for an observed rejection when a rejection is expected; never affects the verdict.",
+          "anyOf": [
+            {
+              "enum": [
+                "exact",
+                "ancestor",
+                "mismatch",
+                "unavailable"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "differences": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/difference"
+          }
+        },
+        "disposition": {
+          "description": "The disposition of a finding: known when a reviewed declaration matches it, otherwise unresolved.",
+          "anyOf": [
+            {
+              "enum": [
+                "known",
+                "unresolved"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "declaration": {
+          "description": "The index of the declaration in scope for this check, whatever its outcome; null when none is.",
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "verdict": {
+                "enum": [
+                  "pass",
+                  "fail"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "execution": {
+                "properties": {
+                  "status": {
+                    "const": "completed"
+                  }
+                }
+              },
+              "response": {
+                "$ref": "#/$defs/json_object"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "verdict": {
+                "const": "fail"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "differences": {
+                "minItems": 1
+              },
+              "disposition": {
+                "enum": [
+                  "known",
+                  "unresolved"
+                ]
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "differences": {
+                "maxItems": 0
+              },
+              "disposition": {
+                "const": null
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "disposition": {
+                "const": "known"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "declaration": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "verdict": {
+                "enum": [
+                  "pass",
+                  "fail"
+                ]
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "reason_match": {
+                "const": null
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "execution": {
+                "properties": {
+                  "status": {
+                    "const": "not-applicable"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "verdict": {
+                "const": "not-applicable"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "execution": {
+                "properties": {
+                  "status": {
+                    "const": "unsupported"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "verdict": {
+                "const": "unsupported"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "execution": {
+                "properties": {
+                  "status": {
+                    "enum": [
+                      "bad-request",
+                      "protocol-error",
+                      "crashed",
+                      "timeout",
+                      "harness-error",
+                      "not-run"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "verdict": {
+                "const": "error"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "declaration": {
+      "description": "One known-defect declaration as Probe read it. See docs/known-defects.md.",
+      "type": "object",
+      "required": [
+        "finding",
+        "implementation",
+        "check_id",
+        "digest",
+        "observation",
+        "review",
+        "required"
+      ],
+      "properties": {
+        "finding": {
+          "description": "The opaque finding reference, copied unchanged.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$"
+        },
+        "implementation": {
+          "$ref": "#/$defs/identity"
+        },
+        "check_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]{0,15}\\.[a-z][a-z0-9]{0,15}\\.[0-9]{6}/[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+        },
+        "digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "observation": {
+          "description": "The declared observation.",
+          "$ref": "#/$defs/json_object"
+        },
+        "review": {
+          "$ref": "#/$defs/review"
+        },
+        "required": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "review": {
+      "type": "object",
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "reviewed",
+            "proposed"
+          ]
+        },
+        "reviewers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonempty"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        }
+      },
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "status": {
+            "const": "reviewed"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "reviewers",
+          "date"
+        ]
+      },
+      "else": {
+        "properties": {
+          "reviewers": false,
+          "date": false
+        }
+      }
+    },
+    "declaration_outcome": {
+      "type": "object",
+      "required": [
+        "index",
+        "outcome",
+        "cause"
+      ],
+      "properties": {
+        "index": {
+          "description": "The position of the declaration in known_defects.declarations.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "outcome": {
+          "enum": [
+            "matched",
+            "stale",
+            "missing-evidence",
+            "out-of-scope"
+          ]
+        },
+        "cause": {
+          "description": "Why a stale declaration no longer describes the implementation; null for every other outcome.",
+          "anyOf": [
+            {
+              "enum": [
+                "digest-changed",
+                "passed",
+                "observation-changed"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "stale"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cause": {
+            "type": "string"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "cause": {
+            "const": null
+          }
+        }
+      }
+    }
+  }
+}

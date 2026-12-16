@@ -4,14 +4,19 @@
 """The versioned JSON report of a test execution and its CI result.
 
 `build_report` assesses every adapter session with the CI policy of
-`policy` and returns the report document, which is valid against the
-published report schema `urn:opentlv:probe:schema:report:1`, together with
-the CI result. The report keeps five results apart: the execution status,
-the conformance verdict, the reason match, the finding disposition, and,
-for the whole report, the CI result. `docs/report.md` specifies the report.
+`policy` and returns the report document, which is valid against one of
+the published report schemas, together with the CI result. The report
+keeps five results apart: the execution status, the conformance verdict,
+the reason match, the finding disposition, and, for the whole report, the
+CI result. `docs/report.md` specifies the report.
 
-Report version 1 records no known-defect declarations, so `build_report`
-assesses without them: every finding is unresolved. Exit code 2,
+Without known-defect declarations, `build_report` writes report version 1,
+`urn:opentlv:probe:schema:report:1`, exactly as before: every finding is
+unresolved. With a known-defect document, even one without declarations,
+it writes report version 2, `urn:opentlv:probe:schema:report:2`, which
+adds the declarations, the outcome of each declaration in each session,
+the declaration in scope for each check, and the `known` disposition. The
+evidence of every check is the same in both versions. Exit code 2,
 command-line misuse, never produces a report.
 """
 
@@ -33,8 +38,9 @@ from jsonschema.exceptions import best_match
 from referencing import Registry
 
 from .adapter import Identity
-from .evaluation import MISSING, Difference, Verdict, expectation
+from .evaluation import MISSING, Difference, Disposition, Verdict, expectation
 from .execution import SessionResult
+from .known_defects import KnownDefect, KnownDefects
 from .model import Collection, Defect
 from .paths import OutsideSnapshot, snapshot_path
 from .policy import CheckResult, CiReason, CiResult, SessionAssessment, assess
@@ -44,9 +50,15 @@ from .snapshot import LOG_PATHS, REGISTRY_PATH, Snapshot
 from .strictjson import JsonValue
 
 REPORT_SCHEMA = "urn:opentlv:probe:schema:report:1"
-"""The schema identity of the reports that Probe writes."""
+"""The schema identity of a report without known-defect declarations."""
 
-_SCHEMA_FILE = files("opentlv_probe") / "report" / "schemas" / "report-1.schema.json"
+KNOWN_DEFECTS_REPORT_SCHEMA = "urn:opentlv:probe:schema:report:2"
+"""The schema identity of a report with a known-defect document."""
+
+REPORT_SCHEMAS = (REPORT_SCHEMA, KNOWN_DEFECTS_REPORT_SCHEMA)
+"""The schema identities of the reports that Probe writes, in version order."""
+
+_SCHEMAS = files("opentlv_probe") / "report" / "schemas"
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,15 +83,23 @@ class Report:
         return json.dumps(self.document, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
 
 
-@lru_cache(maxsize=1)
-def _validator() -> Draft202012Validator:
-    schema = json.loads(_SCHEMA_FILE.read_text(encoding="utf-8"))
+@lru_cache(maxsize=None)
+def _validator(identity: str) -> Draft202012Validator:
+    version = identity.rsplit(":", 1)[1]
+    schema = json.loads((_SCHEMAS / f"report-{version}.schema.json").read_text(encoding="utf-8"))
     return Draft202012Validator(schema, registry=Registry(), format_checker=Draft202012Validator.FORMAT_CHECKER)
 
 
 def report_error(document: JsonValue) -> str | None:
-    """Return the first violation of the report schema, or `None` for a valid report."""
-    error = best_match(_validator().iter_errors(document))
+    """Return the first violation of the report schema, or `None` for a valid report.
+
+    The `schema` member of the document selects the schema; a document
+    whose `schema` is not one of `REPORT_SCHEMAS` is invalid.
+    """
+    identity = document.get("schema") if isinstance(document, dict) else None
+    if not isinstance(identity, str) or identity not in REPORT_SCHEMAS:
+        return f"/schema: unsupported report schema identity {identity!r}"
+    error = best_match(_validator(identity).iter_errors(document))
     if error is None:
         return None
     pointer = "".join(f"/{part}" for part in error.absolute_path) or "/"
@@ -133,12 +153,14 @@ def _difference(difference: Difference) -> dict[str, JsonValue]:
     return {"expected": difference.expected, "changes": changes, "truncated": difference.truncated}
 
 
-def _check(checked: CheckResult, snapshot: Snapshot) -> dict[str, JsonValue]:
+def _check(
+    checked: CheckResult, snapshot: Snapshot, indexes: dict[tuple[Identity, str], int] | None
+) -> dict[str, JsonValue]:
     execution, evaluation = checked.execution, checked.evaluation
     check = execution.check
     decision = execution.decision
     response = execution.response
-    return {
+    document: dict[str, JsonValue] = {
         "check_id": check.check_id,
         "case_id": check.case_id,
         "key": check.key,
@@ -164,9 +186,42 @@ def _check(checked: CheckResult, snapshot: Snapshot) -> dict[str, JsonValue]:
         "differences": [_difference(difference) for difference in evaluation.differences],
         "disposition": None if evaluation.disposition is None else evaluation.disposition.value,
     }
+    if indexes is not None:
+        document["declaration"] = None if checked.declaration is None else indexes[checked.declaration.declaration.key]
+    return document
 
 
-def _implementation(assessed: SessionAssessment, snapshot: Snapshot, selected: int) -> dict[str, JsonValue]:
+def _declaration(declaration: KnownDefect) -> dict[str, JsonValue]:
+    review: dict[str, JsonValue] = {"status": declaration.review.status.value}
+    if declaration.reviewed:
+        review["reviewers"] = list(declaration.review.reviewers)
+        review["date"] = declaration.review.date
+    return {
+        "finding": declaration.finding,
+        "implementation": _identity(declaration.implementation),
+        "check_id": declaration.check_id,
+        "digest": declaration.digest,
+        "observation": declaration.observation,
+        "review": review,
+        "required": declaration.required,
+    }
+
+
+def _known_defects(known_defects: KnownDefects, path: str | None) -> dict[str, JsonValue]:
+    return {
+        "path": path,
+        "schema": known_defects.schema,
+        "sha256": known_defects.sha256,
+        "declarations": [_declaration(declaration) for declaration in known_defects.declarations],
+    }
+
+
+def _implementation(
+    assessed: SessionAssessment,
+    snapshot: Snapshot,
+    selected: int,
+    indexes: dict[tuple[Identity, str], int] | None,
+) -> dict[str, JsonValue]:
     session = assessed.session
     checked = assessed.checks
     verdicts = [item.evaluation.verdict for item in checked]
@@ -218,8 +273,22 @@ def _implementation(assessed: SessionAssessment, snapshot: Snapshot, selected: i
             "undeclared_limit": sum(1 for item in checked if item.undeclared_limit),
             "support_conflict": sum(1 for item in checked if item.support_conflict),
         },
-        "checks": [_check(item, snapshot) for item in checked],
     }
+    if indexes is not None:
+        dispositions = [item.evaluation.disposition for item in checked]
+        counts = document["counts"]
+        assert isinstance(counts, dict)
+        counts["known"] = dispositions.count(Disposition.KNOWN)
+        counts["unresolved"] = dispositions.count(Disposition.UNRESOLVED)
+        document["declarations"] = [
+            {
+                "index": indexes[match.declaration.key],
+                "outcome": match.outcome.value,
+                "cause": None if match.cause is None else match.cause.value,
+            }
+            for match in assessed.declarations
+        ]
+    document["checks"] = [_check(item, snapshot, indexes) for item in checked]
     return document
 
 
@@ -231,6 +300,8 @@ def build_report(
     *,
     corpus_path: str | None = None,
     command: Sequence[str] | None = None,
+    known_defects: KnownDefects | None = None,
+    known_defects_path: str | None = None,
 ) -> Report:
     """Evaluate the sessions of a test execution and build its report.
 
@@ -239,14 +310,25 @@ def build_report(
     selection of `snapshot`. `corpus_path` is the snapshot path as given,
     and `command` the command line that ran Probe, if any; both are
     reproduction information.
+
+    Without `known_defects`, the report has version 1 and every finding is
+    unresolved. With a document from `load_known_defects`, the report has
+    version 2, and each session matches its declarations; then
+    `known_defects_path` is the document path as given, if any.
     """
-    assessment = assess(snapshot, selection, sessions)
+    declarations = known_defects.declarations if known_defects is not None else ()
+    assessment = assess(snapshot, selection, sessions, declarations)
+    indexes = None
+    if known_defects is not None:
+        indexes = {declaration.key: index for index, declaration in enumerate(declarations)}
     selected = len(selection.checks) if selection is not None else 0
-    implementations: list[JsonValue] = [_implementation(item, snapshot, selected) for item in assessment.sessions]
+    implementations: list[JsonValue] = [
+        _implementation(item, snapshot, selected, indexes) for item in assessment.sessions
+    ]
     result, reasons = assessment.result, assessment.reasons
 
     document: dict[str, JsonValue] = {
-        "schema": REPORT_SCHEMA,
+        "schema": REPORT_SCHEMA if known_defects is None else KNOWN_DEFECTS_REPORT_SCHEMA,
         "probe": {"name": "opentlv-probe", "version": _package_version("opentlv-probe")},
         "reproduction": {
             "command": None if command is None else list(command),
@@ -274,6 +356,10 @@ def build_report(
                 for excluded in selection.excluded
             ],
         },
+    }
+    if known_defects is not None:
+        document["known_defects"] = _known_defects(known_defects, known_defects_path)
+    document |= {
         "implementations": implementations,
         "ci": {"result": result.value, "exit_code": result.exit_code, "reasons": [reason.value for reason in reasons]},
     }
