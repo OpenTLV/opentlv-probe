@@ -1,0 +1,215 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:opentlv:probe:schema:known-defects:1",
+  "title": "OpenTLV Probe known-defect declarations, version 1",
+  "description": "Reviewed declarations of known implementation defects. Each declaration names one exact implementation, one check at one definition digest, and the exact observation of the defect, with an opaque finding reference. A matching declaration can tolerate a failed check in the CI result, but it never changes a verdict or an observation. No two declarations may share an implementation and a check ID, which this schema cannot express. See docs/known-defects.md.",
+  "type": "object",
+  "required": [
+    "schema",
+    "declarations"
+  ],
+  "properties": {
+    "schema": {
+      "const": "urn:opentlv:probe:schema:known-defects:1"
+    },
+    "declarations": {
+      "description": "The declarations, possibly none.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/declaration"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "declaration": {
+      "type": "object",
+      "required": [
+        "finding",
+        "implementation",
+        "check_id",
+        "digest",
+        "observation",
+        "review",
+        "required"
+      ],
+      "properties": {
+        "finding": {
+          "description": "An opaque reference to the finding that the declaration records, such as the ID of a registry entry. Probe never interprets or resolves it.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$"
+        },
+        "implementation": {
+          "description": "The exact implementation under test, compared with the implementation identity of the adapter handshake member by member.",
+          "$ref": "#/$defs/identity"
+        },
+        "check_id": {
+          "description": "The check: the case ID and the assertion key.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]{0,15}\\.[a-z][a-z0-9]{0,15}\\.[0-9]{6}/[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+          "not": {
+            "pattern": "/[^/]{33}"
+          }
+        },
+        "digest": {
+          "description": "The definition digest of the case that the defect was observed against.",
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "observation": {
+          "description": "The exact observation of the defect, compared by canonical JSON.",
+          "$ref": "#/$defs/observation"
+        },
+        "review": {
+          "$ref": "#/$defs/review"
+        },
+        "required": {
+          "description": "true when a test execution in scope must reproduce the declared observation: a stale declaration or missing evidence is then a failure. Only a reviewed declaration can be required.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "review": {
+            "properties": {
+              "status": {
+                "const": "proposed"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "required": {
+            "const": false
+          }
+        }
+      }
+    },
+    "review": {
+      "description": "The review of the declaration. Only a reviewed declaration can tolerate a failed check. A proposed declaration is matched and reported, but its finding stays unresolved.",
+      "type": "object",
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "reviewed",
+            "proposed"
+          ]
+        },
+        "reviewers": {
+          "description": "The opaque identities of the reviewers, at least one, each distinct.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/label"
+          }
+        },
+        "date": {
+          "description": "The date of the review.",
+          "type": "string",
+          "format": "date",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        }
+      },
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "status": {
+            "const": "reviewed"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "reviewers",
+          "date"
+        ]
+      },
+      "else": {
+        "properties": {
+          "reviewers": false,
+          "date": false
+        }
+      }
+    },
+    "identity": {
+      "type": "object",
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/label"
+        },
+        "version": {
+          "$ref": "#/$defs/label"
+        },
+        "revision": {
+          "description": "The exact source revision. A declaration without a revision matches only an implementation that declares none.",
+          "$ref": "#/$defs/label"
+        }
+      },
+      "additionalProperties": false
+    },
+    "observation": {
+      "description": "An acceptance with the logical result in the canonical representation of the domain, or a rejection with an optional reason, as the adapter protocol defines a completed observation. A rejection carries no partial result.",
+      "type": "object",
+      "required": [
+        "outcome"
+      ],
+      "properties": {
+        "outcome": {
+          "enum": [
+            "accept",
+            "reject"
+          ]
+        }
+      },
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "reject"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "outcome": true,
+          "reason": {
+            "$ref": "#/$defs/reason"
+          }
+        },
+        "additionalProperties": false
+      },
+      "else": {
+        "not": {
+          "required": [
+            "reason"
+          ]
+        }
+      }
+    },
+    "reason": {
+      "description": "A reason ID: dot-separated segments, each with the grammar of a key.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*(\\.[a-z][a-z0-9]*(-[a-z0-9]+)*)*$",
+      "not": {
+        "pattern": "[^.]{33}"
+      }
+    },
+    "label": {
+      "description": "One line of 1 to 128 characters.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    }
+  }
+}

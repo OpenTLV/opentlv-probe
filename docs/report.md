@@ -160,7 +160,9 @@ were left out. A check that does not fail has no differences.
 
 A failed check is a finding. Phase 2 of Probe has no triage, so the
 disposition of every finding is `unresolved`. A check that does not fail
-has the disposition `null`.
+has the disposition `null`. The [known-defect declaration contract]
+specifies the `known` disposition of a finding that a reviewed declaration
+matches; a later report version records it.
 
 ### Unsupported checks, limits, and conflicts
 
@@ -317,4 +319,5 @@ digests are the same.
 [RFC 2119]: https://www.rfc-editor.org/rfc/rfc2119
 [adapter protocol]: adapter-protocol.md
 [consumer contract]: https://github.com/OpenTLV/opentlv-corpus/blob/main/docs/architecture.md#consumer-contract
+[known-defect declaration contract]: known-defects.md
 [report schema]: ../src/opentlv_probe/report/schemas/report-1.schema.json

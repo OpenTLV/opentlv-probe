@@ -29,7 +29,10 @@ The design below was approved in [#16]. Phase 2 of [#16] delivers the first
 minimal runner, and its child issues track each part. Loading, selection,
 and digest verification are implemented ([#22]), and so are the support
 checks from the adapter handshake, bounded adapter execution ([#18]), and
-evaluation, reports, and exit codes ([#21]). The Corpus
+evaluation, reports, and exit codes ([#21]). The versioned
+[known-defect declaration contract] is specified, and Probe reads and
+validates its documents ([#30]); matching declarations and the CI policy
+that tolerates reviewed known defects are not implemented yet. The Corpus
 [consumer contract] and [universal test case contract] define the data that
 Probe consumes.
 
@@ -37,9 +40,9 @@ Probe consumes.
 
 | Component | Owns | Does not own |
 | --- | --- | --- |
-| Probe | Offline loading and validation of a pinned Corpus snapshot; lifecycle selection; support and applicability checks; independent digest verification; the versioned adapter protocol; bounded adapter execution; generic evaluation; the versioned report schema | Case data, expectations, lifecycle state, domain-specific logic, concrete library adapters |
+| Probe | Offline loading and validation of a pinned Corpus snapshot; lifecycle selection; support and applicability checks; independent digest verification; the versioned adapter protocol; bounded adapter execution; generic evaluation; the versioned report schema; the versioned known-defect declaration contract | Case data, expectations, lifecycle state, domain-specific logic, concrete library adapters |
 | [OpenTLV Corpus] | Reviewed test cases, normative domain contracts, the case contract and schemas, identities, lifecycle, and the definition digest | Execution, protocols, comparison code, reports, adapters |
-| [OpenTLV TestLab] | Concrete library adapters, dependency pins, test execution configurations, hosted integration, and evidence | Expectations, the case contract, Probe's generic logic |
+| [OpenTLV TestLab] | Concrete library adapters, dependency pins, test execution configurations, hosted integration, evidence, and reviewed known-defect declarations | Expectations, the case contract, Probe's generic logic |
 
 ## Design
 
@@ -103,7 +106,10 @@ expresses the CI result:
 | 3 | Unresolved conformance mismatch |
 
 An execution failure takes precedence over a mismatch. Before triage,
-every conformance mismatch is unresolved.
+every conformance mismatch is unresolved. The
+[known-defect declaration contract] specifies how a reviewed declaration of
+one exact implementation, check, definition digest, and observation will
+tolerate a known finding in the CI result without changing its verdict.
 
 ### Not planned for the first runner
 
@@ -222,12 +228,13 @@ imports or runs Corpus contributor tools.
 
 | Path | Contents |
 | --- | --- |
-| `src/opentlv_probe/` | The Probe package: command-line interface, snapshot boundary, loader, digest, lifecycle projection, selection, support decisions, adapter protocol records, bounded adapter execution, evaluation, and reports |
+| `src/opentlv_probe/` | The Probe package: command-line interface, snapshot boundary, loader, digest, lifecycle projection, selection, support decisions, adapter protocol records, bounded adapter execution, evaluation, reports, and known-defect declarations |
 | `src/opentlv_probe/protocol/` | The JSON Schemas and example transcripts of the [adapter protocol] |
 | `src/opentlv_probe/report/` | The JSON Schema of the [report](docs/report.md) |
+| `src/opentlv_probe/declarations/` | The JSON Schema and examples of the [known-defect declaration contract] |
 | `tests/` | Tests and Probe-owned stub responses for the external Corpus snapshot |
 | `pyproject.toml` | Package metadata, the runtime dependency, and the command entry point |
-| `docs/` | The adapter protocol and report specifications, contributor documentation, and the governance record |
+| `docs/` | The adapter protocol, report, and known-defect declaration specifications, contributor documentation, and the governance record |
 | `LICENSES/` | License texts referenced by the SPDX metadata |
 | `.github/` | Workflows and Dependabot configuration |
 
@@ -267,7 +274,9 @@ carries SPDX copyright and license metadata, as described in
 [#19]: https://github.com/OpenTLV/opentlv-probe/issues/19
 [#21]: https://github.com/OpenTLV/opentlv-probe/issues/21
 [#22]: https://github.com/OpenTLV/opentlv-probe/issues/22
+[#30]: https://github.com/OpenTLV/opentlv-probe/issues/30
 [adapter protocol]: docs/adapter-protocol.md
+[known-defect declaration contract]: docs/known-defects.md
 [OpenTLV Corpus]: https://github.com/OpenTLV/opentlv-corpus
 [OpenTLV TestLab]: https://github.com/OpenTLV/opentlv-testlab
 [consumer contract]: https://github.com/OpenTLV/opentlv-corpus/blob/main/docs/architecture.md#consumer-contract

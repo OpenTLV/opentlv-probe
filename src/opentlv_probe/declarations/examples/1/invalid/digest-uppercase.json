@@ -1,0 +1,36 @@
+{
+  "schema": "urn:opentlv:probe:schema:known-defects:1",
+  "declarations": [
+    {
+      "finding": "EX-2026-001",
+      "implementation": {
+        "name": "example-library",
+        "version": "2.4.1",
+        "revision": "0123456789abcdef0123456789abcdef01234567"
+      },
+      "check_id": "example.case.000001/decode",
+      "digest": "sha256:D9B1D4F77AE609C1CEEA8E298C9EBC2818BB70B788BD15B83CFB82269D33FEBE",
+      "observation": {
+        "outcome": "accept",
+        "elements": [
+          {
+            "tag": "1234",
+            "value": "aa"
+          },
+          {
+            "tag": "1234",
+            "value": "bbcc"
+          }
+        ]
+      },
+      "review": {
+        "status": "reviewed",
+        "reviewers": [
+          "example-reviewer"
+        ],
+        "date": "2026-12-15"
+      },
+      "required": true
+    }
+  ]
+}
