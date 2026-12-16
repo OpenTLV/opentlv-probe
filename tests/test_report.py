@@ -686,6 +686,12 @@ class KnownDefectsReportTest(ReportTestCase):
                 check(0, disposition="unresolved"),
                 "/implementations/0/checks/0/disposition",
             ),
+            # Regression: a check without a disposition was not compared
+            # with its declaration.
+            "pass with a matched, reviewed declaration": (
+                outcome(1, outcome="matched", cause=None),
+                "/implementations/0/checks/1/disposition",
+            ),
         }
         for name, (mutate, pointer) in mutations.items():
             with self.subTest(name):

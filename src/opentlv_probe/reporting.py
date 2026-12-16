@@ -146,7 +146,9 @@ def _reference_error(document: dict[str, Any]) -> str | None:
                 and outcomes[expected]["outcome"] == "matched"
                 and declarations[expected]["review"]["status"] == "reviewed"
             )
-            if check["disposition"] is not None and (check["disposition"] == "known") != known:
+            # The schema permits `known` only for a failed check, so a check
+            # that does not fail must not have a matched, reviewed declaration.
+            if (check["disposition"] == "known") != known:
                 return f"{pointer}/disposition: {check['disposition']} contradicts declaration {expected}"
         if in_scope:
             check_id, index = next(iter(in_scope.items()))

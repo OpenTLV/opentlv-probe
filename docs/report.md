@@ -399,8 +399,9 @@ these references hold for each implementation:
    the same check ID.
 3. The `declaration` of each check is the index of the declaration in scope
    for its check ID, or `null` when there is none.
-4. A failed check is `known` exactly when its declaration is `matched` and
-   reviewed.
+4. The `disposition` of a check is `known` exactly when its declaration is
+   `matched` and reviewed. Because only a failed check can be `known`, a
+   matched, reviewed declaration always belongs to a failed check.
 
 `report_error` of the experimental Python API checks the schema and these
 references, and names the JSON Pointer of the first violation. A consumer
