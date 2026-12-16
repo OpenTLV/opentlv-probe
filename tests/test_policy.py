@@ -56,6 +56,7 @@ from opentlv_probe import (
     select,
 )
 from opentlv_probe.adapter import parse_handshake
+from opentlv_probe.known_defects import match_evaluated
 
 EXAMPLES = files("opentlv_probe") / "declarations" / "examples" / "1" / "valid"
 REVISION = "0123456789abcdef0123456789abcdef01234567"
@@ -385,19 +386,43 @@ class MatchingTest(PolicyTestCase):
     def test_conflicting_declarations_are_refused(self) -> None:
         conflict = dataclasses.replace(A, finding="EX-2026-009")
         session = self.session({CASE_1: DROPPED})
-        evaluations = [evaluate(self.snapshot.cases[e.check.case_id], e) for e in session.executions]
         with self.assertRaisesRegex(ValueError, "two declarations for example.case.000001/decode"):
-            match_known_defects((A, conflict), session, evaluations)
+            match_known_defects((A, conflict), self.snapshot, session)
         for sessions in ((session,), ()):
             with self.subTest(sessions=len(sessions)), self.assertRaises(ValueError):
                 assess(self.snapshot, self.selection, sessions, (A, conflict))
         # Declarations of different identities never conflict.
         other = dataclasses.replace(A, implementation=WITHOUT_REVISION)
-        self.assertEqual(len(match_known_defects((A, other), session, evaluations)), 2)
+        self.assertEqual(len(match_known_defects((A, other), self.snapshot, session)), 2)
 
-    def test_evaluations_belong_to_the_session(self) -> None:
-        with self.assertRaises(ValueError):
-            match_known_defects(REVIEWED, self.session(), [])
+    def test_matching_evaluates_each_check_of_the_session(self) -> None:
+        session = self.session({CASE_1: DROPPED})
+        matches = match_known_defects(REVIEWED, self.snapshot, session)
+        self.assertEqual(
+            [(match.outcome, match.cause) for match in matches],
+            [
+                (DeclarationOutcome.MATCHED, None),
+                (DeclarationOutcome.STALE, StaleCause.PASSED),
+                (DeclarationOutcome.OUT_OF_SCOPE, None),
+            ],
+        )
+        self.assertEqual(matches, self.assess(session).sessions[0].declarations)
+
+    def test_check_outside_the_snapshot_is_refused(self) -> None:
+        check = dataclasses.replace(
+            self.checks[CASE_1], check_id="example.case.999999/decode", case_id="example.case.999999"
+        )
+        session = dataclasses.replace(self.session(), executions=(completed(check, DROPPED),))
+        with self.assertRaisesRegex(ValueError, "not a check of the snapshot"):
+            match_known_defects(REVIEWED, self.snapshot, session)
+
+    def test_evaluated_results_must_follow_the_session(self) -> None:
+        session = self.session({CASE_1: DROPPED})
+        results = [(e, evaluate(self.snapshot.cases[e.check.case_id], e)) for e in session.executions]
+        for name, wrong in (("missing", results[:-1]), ("reordered", results[::-1]), ("none", [])):
+            with self.subTest(name), self.assertRaisesRegex(ValueError, "do not follow the executions"):
+                match_evaluated(REVIEWED, session, wrong)
+        self.assertEqual(match_evaluated(REVIEWED, session, results), match_known_defects(REVIEWED, self.snapshot, session))
 
     def test_known_needs_review_and_match(self) -> None:
         self.assertTrue(DeclarationMatch(A, DeclarationOutcome.MATCHED).known)

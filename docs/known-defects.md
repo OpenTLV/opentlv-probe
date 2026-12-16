@@ -60,10 +60,11 @@ API:
 
 - `read_known_defects` reads a document and returns the declarations, or
   raises `InvalidKnownDefects` with a stable `code`.
-- `match_known_defects` decides the [outcome](#outcome-of-a-declaration)
-  of each declaration in one adapter session, as a `DeclarationMatch` with
-  its `DeclarationOutcome` and, for a stale declaration, its `StaleCause`
-  ([#31]).
+- `match_known_defects` evaluates each check of one adapter session against
+  its case in the snapshot and decides the
+  [outcome](#outcome-of-a-declaration) of each declaration, as a
+  `DeclarationMatch` with its `DeclarationOutcome` and, for a stale
+  declaration, its `StaleCause` ([#31]).
 - `assess` evaluates every session, matches the declarations, gives each
   finding its disposition, and decides the CI result with the reasons of
   [Findings and the CI result](#findings-and-the-ci-result) ([#31]).

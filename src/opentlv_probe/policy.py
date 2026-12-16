@@ -36,7 +36,7 @@ from enum import StrEnum
 
 from .evaluation import Disposition, Evaluation, Verdict, evaluate
 from .execution import CheckExecution, SessionResult, SessionStatus
-from .known_defects import DeclarationMatch, DeclarationOutcome, KnownDefect, match_known_defects, require_unique
+from .known_defects import DeclarationMatch, DeclarationOutcome, KnownDefect, match_evaluated, require_unique
 from .selection import Selection
 from .snapshot import Snapshot
 
@@ -137,15 +137,15 @@ class Assessment:
 
 
 def _session(snapshot: Snapshot, session: SessionResult, known_defects: Sequence[KnownDefect]) -> SessionAssessment:
-    evaluations = [
-        evaluate(snapshot.cases[execution.check.case_id], execution) for execution in session.executions
+    results = [
+        (execution, evaluate(snapshot.cases[execution.check.case_id], execution)) for execution in session.executions
     ]
-    matches = match_known_defects(known_defects, session, evaluations)
+    matches = match_evaluated(known_defects, session, results)
     in_scope = {
         match.declaration.check_id: match for match in matches if match.outcome is not DeclarationOutcome.OUT_OF_SCOPE
     }
     checks = []
-    for execution, evaluation in zip(session.executions, evaluations, strict=True):
+    for execution, evaluation in results:
         match = in_scope.get(execution.check.check_id)
         if match is not None and match.known:
             evaluation = replace(evaluation, disposition=Disposition.KNOWN)

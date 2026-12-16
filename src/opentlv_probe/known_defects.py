@@ -35,9 +35,10 @@ from referencing import Registry
 
 from .adapter import Identity
 from .canonical import canonicalize
-from .evaluation import Evaluation, Verdict
+from .evaluation import Evaluation, Verdict, evaluate
 from .execution import CheckExecution, SessionResult
 from .schemas import shorten
+from .snapshot import Snapshot
 from .strictjson import JsonValue, StrictJsonError, parse
 
 KNOWN_DEFECTS_SCHEMAS = frozenset({"urn:opentlv:probe:schema:known-defects:1"})
@@ -289,14 +290,37 @@ def require_unique(declarations: Sequence[KnownDefect]) -> None:
         keys.add(declaration.key)
 
 
-def match_known_defects(
-    declarations: Sequence[KnownDefect], session: SessionResult, evaluations: Sequence[Evaluation]
+def match_evaluated(
+    declarations: Sequence[KnownDefect],
+    session: SessionResult,
+    results: Sequence[tuple[CheckExecution, Evaluation]],
 ) -> tuple[DeclarationMatch, ...]:
-    """Match declarations against the evaluated checks of one adapter session.
+    """Match declarations against checks that the caller has already evaluated.
 
-    `evaluations` holds the evaluation of each execution of the session, in
-    the same order. Returns one outcome for each declaration, in the given
-    order. A declaration is in scope when its implementation equals the
+    Each item of `results` pairs an execution of `session` with the
+    evaluation that `evaluate` returns for it; this function trusts that
+    pairing. It is internal to Probe, for a caller that evaluates the checks
+    itself; `match_known_defects` evaluates them and needs no such
+    precondition. Raises `ValueError` when two declarations share an
+    implementation and a check ID, or when `results` does not follow the
+    executions of the session.
+    """
+    if tuple(execution for execution, _ in results) != session.executions:
+        raise ValueError("the results do not follow the executions of the session")
+    require_unique(declarations)
+    implementation = session.handshake.implementation if session.handshake is not None else None
+    checks = {execution.check.check_id: (execution, evaluation) for execution, evaluation in results}
+    return tuple(_match(declaration, implementation, checks) for declaration in declarations)
+
+
+def match_known_defects(
+    declarations: Sequence[KnownDefect], snapshot: Snapshot, session: SessionResult
+) -> tuple[DeclarationMatch, ...]:
+    """Match declarations against the checks of one adapter session.
+
+    Evaluates each execution of the session against its case in `snapshot`
+    and returns one outcome for each declaration, in the given order. A
+    declaration is in scope when its implementation equals the
     implementation of the session's valid handshake and its check is one of
     the session's checks; every other declaration is `out-of-scope`. A
     declaration in scope is decided from its check, in this order: `stale`
@@ -307,15 +331,13 @@ def match_known_defects(
     `observation-changed` otherwise.
 
     Raises `ValueError` when two declarations share an implementation and a
-    check ID, which a valid document never does, or when the evaluations do
-    not belong to the executions of the session.
+    check ID, which a valid document never does, or when a check of the
+    session is not a check of a case in `snapshot`.
     """
-    if len(evaluations) != len(session.executions):
-        raise ValueError("the session needs one evaluation for each execution")
-    require_unique(declarations)
-    implementation = session.handshake.implementation if session.handshake is not None else None
-    checks = {
-        execution.check.check_id: (execution, evaluation)
-        for execution, evaluation in zip(session.executions, evaluations, strict=True)
-    }
-    return tuple(_match(declaration, implementation, checks) for declaration in declarations)
+    results = []
+    for execution in session.executions:
+        case = snapshot.cases.get(execution.check.case_id)
+        if case is None:
+            raise ValueError(f"check {execution.check.check_id} is not a check of the snapshot")
+        results.append((execution, evaluate(case, execution)))
+    return match_evaluated(declarations, session, results)
