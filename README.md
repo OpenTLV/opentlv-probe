@@ -30,9 +30,11 @@ minimal runner, and its child issues track each part. Loading, selection,
 and digest verification are implemented ([#22]), and so are the support
 checks from the adapter handshake, bounded adapter execution ([#18]), and
 evaluation, reports, and exit codes ([#21]). The versioned
-[known-defect declaration contract] is specified, and Probe reads and
-validates its documents ([#30]); matching declarations and the CI policy
-that tolerates reviewed known defects are not implemented yet. The Corpus
+[known-defect declaration contract] is specified, Probe reads and
+validates its documents ([#30]), and the experimental Python API matches
+declarations and applies the CI policy that tolerates reviewed known
+defects ([#31]); the command-line option and the report version that record
+them are not implemented yet. The Corpus
 [consumer contract] and [universal test case contract] define the data that
 Probe consumes.
 
@@ -105,11 +107,11 @@ expresses the CI result:
 | 2 | Command-line misuse |
 | 3 | Unresolved conformance mismatch |
 
-An execution failure takes precedence over a mismatch. Before triage,
-every conformance mismatch is unresolved. The
+An execution failure takes precedence over a mismatch. Without
+known-defect declarations, every conformance mismatch is unresolved. The
 [known-defect declaration contract] specifies how a reviewed declaration of
-one exact implementation, check, definition digest, and observation will
-tolerate a known finding in the CI result without changing its verdict.
+one exact implementation, check, definition digest, and observation
+tolerates a known finding in the CI result without changing its verdict.
 
 ### Not planned for the first runner
 
@@ -228,7 +230,7 @@ imports or runs Corpus contributor tools.
 
 | Path | Contents |
 | --- | --- |
-| `src/opentlv_probe/` | The Probe package: command-line interface, snapshot boundary, loader, digest, lifecycle projection, selection, support decisions, adapter protocol records, bounded adapter execution, evaluation, reports, and known-defect declarations |
+| `src/opentlv_probe/` | The Probe package: command-line interface, snapshot boundary, loader, digest, lifecycle projection, selection, support decisions, adapter protocol records, bounded adapter execution, evaluation, known-defect declarations and their matching, the CI policy, and reports |
 | `src/opentlv_probe/protocol/` | The JSON Schemas and example transcripts of the [adapter protocol] |
 | `src/opentlv_probe/report/` | The JSON Schema of the [report](docs/report.md) |
 | `src/opentlv_probe/declarations/` | The JSON Schema and examples of the [known-defect declaration contract] |
@@ -275,6 +277,7 @@ carries SPDX copyright and license metadata, as described in
 [#21]: https://github.com/OpenTLV/opentlv-probe/issues/21
 [#22]: https://github.com/OpenTLV/opentlv-probe/issues/22
 [#30]: https://github.com/OpenTLV/opentlv-probe/issues/30
+[#31]: https://github.com/OpenTLV/opentlv-probe/issues/31
 [adapter protocol]: docs/adapter-protocol.md
 [known-defect declaration contract]: docs/known-defects.md
 [OpenTLV Corpus]: https://github.com/OpenTLV/opentlv-corpus

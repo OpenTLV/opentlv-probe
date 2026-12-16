@@ -14,12 +14,16 @@ This module reads a document strictly and validates it as a whole: against
 its schema, and against the rule that the schema cannot express, that no two
 declarations share an implementation and a check ID. A document that breaks
 any rule raises `InvalidKnownDefects`, and none of its declarations is used.
-Matching declarations against the results of a test execution is not done
-here.
+
+`match_known_defects` decides the outcome of each declaration in one adapter
+session: `out-of-scope`, `stale` with its cause, `missing-evidence`, or
+`matched`. Matching is exact and never changes a verdict, an observation, or
+a difference; the CI policy in `policy` decides what the outcomes mean.
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from functools import lru_cache
@@ -31,6 +35,8 @@ from referencing import Registry
 
 from .adapter import Identity
 from .canonical import canonicalize
+from .evaluation import Evaluation, Verdict
+from .execution import CheckExecution, SessionResult
 from .schemas import shorten
 from .strictjson import JsonValue, StrictJsonError, parse
 
@@ -208,3 +214,108 @@ def read_known_defects(data: bytes) -> tuple[KnownDefect, ...]:
         first[declaration.key] = (index, text)
         declarations.append(declaration)
     return tuple(declarations)
+
+
+class DeclarationOutcome(StrEnum):
+    """The outcome of one declaration in one adapter session."""
+
+    MATCHED = "matched"
+    STALE = "stale"
+    MISSING_EVIDENCE = "missing-evidence"
+    OUT_OF_SCOPE = "out-of-scope"
+
+
+class StaleCause(StrEnum):
+    """Why a declaration in scope no longer describes the implementation."""
+
+    DIGEST_CHANGED = "digest-changed"
+    PASSED = "passed"
+    OBSERVATION_CHANGED = "observation-changed"
+
+
+@dataclass(frozen=True, slots=True)
+class DeclarationMatch:
+    """The outcome of one declaration in one adapter session.
+
+    `cause` is present only for a `stale` declaration.
+    """
+
+    declaration: KnownDefect
+    outcome: DeclarationOutcome
+    cause: StaleCause | None = None
+
+    @property
+    def known(self) -> bool:
+        """Whether the declaration tolerates the finding of its check.
+
+        Only a reviewed declaration that matched does.
+        """
+        return self.outcome is DeclarationOutcome.MATCHED and self.declaration.reviewed
+
+
+def _match(
+    declaration: KnownDefect,
+    implementation: Identity | None,
+    checks: dict[str, tuple[CheckExecution, Evaluation]],
+) -> DeclarationMatch:
+    found = checks.get(declaration.check_id)
+    if implementation is None or declaration.implementation != implementation or found is None:
+        return DeclarationMatch(declaration, DeclarationOutcome.OUT_OF_SCOPE)
+    execution, evaluation = found
+    if declaration.digest != execution.check.digest:
+        return DeclarationMatch(declaration, DeclarationOutcome.STALE, StaleCause.DIGEST_CHANGED)
+    if not evaluation.verdict.judged:
+        return DeclarationMatch(declaration, DeclarationOutcome.MISSING_EVIDENCE)
+    if evaluation.verdict is Verdict.PASS:
+        return DeclarationMatch(declaration, DeclarationOutcome.STALE, StaleCause.PASSED)
+    response = execution.response
+    assert response is not None and response.observation is not None
+    if canonicalize(response.observation) == declaration.canonical_observation:
+        return DeclarationMatch(declaration, DeclarationOutcome.MATCHED)
+    return DeclarationMatch(declaration, DeclarationOutcome.STALE, StaleCause.OBSERVATION_CHANGED)
+
+
+def require_unique(declarations: Sequence[KnownDefect]) -> None:
+    """Raise `ValueError` when two declarations share an implementation and a check ID.
+
+    A document that `read_known_defects` returns never does; declarations
+    built in code may.
+    """
+    keys: set[tuple[Identity, str]] = set()
+    for declaration in declarations:
+        if declaration.key in keys:
+            subject = f"{declaration.check_id} of {_describe(declaration.implementation)}"
+            raise ValueError(f"two declarations for {subject}")
+        keys.add(declaration.key)
+
+
+def match_known_defects(
+    declarations: Sequence[KnownDefect], session: SessionResult, evaluations: Sequence[Evaluation]
+) -> tuple[DeclarationMatch, ...]:
+    """Match declarations against the evaluated checks of one adapter session.
+
+    `evaluations` holds the evaluation of each execution of the session, in
+    the same order. Returns one outcome for each declaration, in the given
+    order. A declaration is in scope when its implementation equals the
+    implementation of the session's valid handshake and its check is one of
+    the session's checks; every other declaration is `out-of-scope`. A
+    declaration in scope is decided from its check, in this order: `stale`
+    with `digest-changed` when its digest differs from the current
+    definition digest, `missing-evidence` when the check is not judged,
+    `stale` with `passed` when the check passes, `matched` when the
+    canonical observation equals the declared one, and `stale` with
+    `observation-changed` otherwise.
+
+    Raises `ValueError` when two declarations share an implementation and a
+    check ID, which a valid document never does, or when the evaluations do
+    not belong to the executions of the session.
+    """
+    if len(evaluations) != len(session.executions):
+        raise ValueError("the session needs one evaluation for each execution")
+    require_unique(declarations)
+    implementation = session.handshake.implementation if session.handshake is not None else None
+    checks = {
+        execution.check.check_id: (execution, evaluation)
+        for execution, evaluation in zip(session.executions, evaluations, strict=True)
+    }
+    return tuple(_match(declaration, implementation, checks) for declaration in declarations)

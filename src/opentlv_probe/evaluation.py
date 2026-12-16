@@ -26,7 +26,9 @@ knowledge:
 - `native_code`, `detail`, standard error, and every diagnostic never
   affect a verdict or a reason match.
 
-A failed check is a finding. Before triage, every finding is `unresolved`.
+A failed check is a finding. `evaluate` gives every finding the disposition
+`unresolved`; the CI policy in `policy` makes a finding `known` when a
+reviewed known-defect declaration matches it, and never changes its verdict.
 """
 
 from __future__ import annotations
@@ -74,9 +76,11 @@ class ReasonMatch(StrEnum):
 class Disposition(StrEnum):
     """What is known about a finding.
 
-    Phase 2 has no triage, so every finding is unresolved.
+    A finding is `known` when a reviewed known-defect declaration matches
+    it, and `unresolved` otherwise.
     """
 
+    KNOWN = "known"
     UNRESOLVED = "unresolved"
 
 

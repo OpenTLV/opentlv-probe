@@ -402,8 +402,12 @@ class SchemaTest(unittest.TestCase):
         self.assertEqual(
             schema["$defs"]["session"]["properties"]["status"]["enum"], [status.value for status in SessionStatus]
         )
+        # Report version 1 records no known-defect declarations, so it has
+        # every reason of the CI policy except those of declarations.
+        declarations = {CiReason.STALE_DECLARATION, CiReason.MISSING_EVIDENCE}
         self.assertEqual(
-            schema["properties"]["ci"]["properties"]["reasons"]["items"]["enum"], [reason.value for reason in CiReason]
+            schema["properties"]["ci"]["properties"]["reasons"]["items"]["enum"],
+            [reason.value for reason in CiReason if reason not in declarations],
         )
 
 

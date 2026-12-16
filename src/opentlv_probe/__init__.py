@@ -41,10 +41,14 @@ from .execution import (
 )
 from .known_defects import (
     KNOWN_DEFECTS_SCHEMAS,
+    DeclarationMatch,
+    DeclarationOutcome,
     InvalidKnownDefects,
     KnownDefect,
     Review,
     ReviewStatus,
+    StaleCause,
+    match_known_defects,
     read_known_defects,
 )
 from .model import (
@@ -59,7 +63,8 @@ from .model import (
     Unusable,
     UnusableCase,
 )
-from .reporting import REPORT_SCHEMA, CiReason, CiResult, Report, build_report, report_error
+from .policy import Assessment, CheckResult, CiReason, CiResult, SessionAssessment, assess
+from .reporting import REPORT_SCHEMA, Report, build_report, report_error
 from .selection import Excluded, Exclusion, Selection, SelectionPolicy, select
 from .snapshot import (
     CASE_SCHEMAS,
@@ -89,13 +94,17 @@ __all__ = [
     "REPORT_SCHEMA",
     "AdapterCommand",
     "Applicability",
+    "Assessment",
     "Case",
     "Change",
     "Check",
     "CheckExecution",
+    "CheckResult",
     "CiReason",
     "CiResult",
     "Collection",
+    "DeclarationMatch",
+    "DeclarationOutcome",
     "Defect",
     "Difference",
     "Disposition",
@@ -123,10 +132,12 @@ __all__ = [
     "Revision",
     "Selection",
     "SelectionPolicy",
+    "SessionAssessment",
     "SessionResult",
     "SessionStatus",
     "Snapshot",
     "SnapshotNotFound",
+    "StaleCause",
     "StandardSupport",
     "State",
     "StreamCapture",
@@ -136,6 +147,7 @@ __all__ = [
     "Unusable",
     "UnusableCase",
     "Verdict",
+    "assess",
     "build_report",
     "canonicalize",
     "decide",
@@ -144,6 +156,7 @@ __all__ = [
     "execute",
     "file_digest",
     "load_snapshot",
+    "match_known_defects",
     "read_known_defects",
     "report_error",
     "select",

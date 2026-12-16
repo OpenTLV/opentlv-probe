@@ -3,25 +3,16 @@
 
 """The versioned JSON report of a test execution and its CI result.
 
-`build_report` evaluates every check of every adapter session and returns
-the report document, which is valid against the published report schema
-`urn:opentlv:probe:schema:report:1`, together with the CI result. The
-report keeps five results apart: the execution status, the conformance
-verdict, the reason match, the finding disposition, and, for the whole
-report, the CI result. `docs/report.md` specifies the report.
+`build_report` assesses every adapter session with the CI policy of
+`policy` and returns the report document, which is valid against the
+published report schema `urn:opentlv:probe:schema:report:1`, together with
+the CI result. The report keeps five results apart: the execution status,
+the conformance verdict, the reason match, the finding disposition, and,
+for the whole report, the CI result. `docs/report.md` specifies the report.
 
-The CI result is decided in this order:
-
-1. `failure`, exit code 1, when the execution failed or the evidence is
-   insufficient: the collection is unusable or has a Corpus defect, a
-   session did not complete, a check ended in an execution error, an
-   adapter contradicted its own support declaration, or an implementation
-   has no judged check.
-2. Otherwise `mismatch`, exit code 3, when a finding is unresolved.
-3. Otherwise `success`, exit code 0.
-
-An execution failure therefore takes precedence over a mismatch. Exit code
-2, command-line misuse, never produces a report.
+Report version 1 records no known-defect declarations, so `build_report`
+assesses without them: every finding is unresolved. Exit code 2,
+command-line misuse, never produces a report.
 """
 
 from __future__ import annotations
@@ -33,7 +24,6 @@ import platform
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
-from enum import StrEnum
 from functools import lru_cache
 from importlib.metadata import PackageNotFoundError, version
 from importlib.resources import files
@@ -43,10 +33,11 @@ from jsonschema.exceptions import best_match
 from referencing import Registry
 
 from .adapter import Identity
-from .evaluation import MISSING, Difference, Evaluation, Verdict, evaluate, expectation
-from .execution import CheckExecution, SessionResult, SessionStatus
+from .evaluation import MISSING, Difference, Verdict, expectation
+from .execution import SessionResult
 from .model import Collection, Defect
 from .paths import OutsideSnapshot, snapshot_path
+from .policy import CheckResult, CiReason, CiResult, SessionAssessment, assess
 from .schemas import shorten
 from .selection import Selection, SelectionPolicy
 from .snapshot import LOG_PATHS, REGISTRY_PATH, Snapshot
@@ -56,37 +47,6 @@ REPORT_SCHEMA = "urn:opentlv:probe:schema:report:1"
 """The schema identity of the reports that Probe writes."""
 
 _SCHEMA_FILE = files("opentlv_probe") / "report" / "schemas" / "report-1.schema.json"
-
-
-class CiResult(StrEnum):
-    """The result of a test execution for CI, with its exit code."""
-
-    SUCCESS = "success"
-    FAILURE = "failure"
-    MISMATCH = "mismatch"
-
-    @property
-    def exit_code(self) -> int:
-        """The exit code of the command-line interface for this result."""
-        return _EXIT_CODES[self]
-
-
-_EXIT_CODES = {CiResult.SUCCESS: 0, CiResult.FAILURE: 1, CiResult.MISMATCH: 3}
-
-
-class CiReason(StrEnum):
-    """A condition that decides the CI result."""
-
-    CORPUS_UNUSABLE = "corpus-unusable"
-    CORPUS_DEFECT = "corpus-defect"
-    SESSION_FAILED = "session-failed"
-    EXECUTION_ERROR = "execution-error"
-    SUPPORT_CONFLICT = "support-conflict"
-    NO_JUDGED_CHECKS = "no-judged-checks"
-    UNRESOLVED_MISMATCH = "unresolved-mismatch"
-
-
-_FAILURES = frozenset(CiReason) - {CiReason.UNRESOLVED_MISMATCH}
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,15 +133,7 @@ def _difference(difference: Difference) -> dict[str, JsonValue]:
     return {"expected": difference.expected, "changes": changes, "truncated": difference.truncated}
 
 
-@dataclass(frozen=True, slots=True)
-class _Checked:
-    execution: CheckExecution
-    evaluation: Evaluation
-    undeclared_limit: bool
-    support_conflict: bool
-
-
-def _check(checked: _Checked, snapshot: Snapshot) -> dict[str, JsonValue]:
+def _check(checked: CheckResult, snapshot: Snapshot) -> dict[str, JsonValue]:
     execution, evaluation = checked.execution, checked.evaluation
     check = execution.check
     decision = execution.decision
@@ -214,17 +166,9 @@ def _check(checked: _Checked, snapshot: Snapshot) -> dict[str, JsonValue]:
     }
 
 
-def _implementation(
-    session: SessionResult, snapshot: Snapshot, selected: int
-) -> tuple[dict[str, JsonValue], list[_Checked]]:
-    checked = []
-    for execution in session.executions:
-        response = execution.response
-        undeclared = response is not None and response.undeclared_limit
-        conflict = response is not None and response.conflict
-        checked.append(
-            _Checked(execution, evaluate(snapshot.cases[execution.check.case_id], execution), undeclared, conflict)
-        )
+def _implementation(assessed: SessionAssessment, snapshot: Snapshot, selected: int) -> dict[str, JsonValue]:
+    session = assessed.session
+    checked = assessed.checks
     verdicts = [item.evaluation.verdict for item in checked]
     handshake = session.handshake
     command = session.command
@@ -276,28 +220,7 @@ def _implementation(
         },
         "checks": [_check(item, snapshot) for item in checked],
     }
-    return document, checked
-
-
-def _reasons(snapshot: Snapshot, sessions: Sequence[SessionResult], checked: Sequence[list[_Checked]]) -> list[CiReason]:
-    found: set[CiReason] = set()
-    if not snapshot.usable:
-        found.add(CiReason.CORPUS_UNUSABLE)
-    if snapshot.defects:
-        found.add(CiReason.CORPUS_DEFECT)
-    if any(session.status is not SessionStatus.COMPLETED for session in sessions):
-        found.add(CiReason.SESSION_FAILED)
-    if not checked or any(not any(item.evaluation.verdict.judged for item in items) for items in checked):
-        found.add(CiReason.NO_JUDGED_CHECKS)
-    for items in checked:
-        for item in items:
-            if item.evaluation.verdict is Verdict.ERROR:
-                found.add(CiReason.EXECUTION_ERROR)
-            if item.support_conflict:
-                found.add(CiReason.SUPPORT_CONFLICT)
-            if item.evaluation.verdict is Verdict.FAIL:
-                found.add(CiReason.UNRESOLVED_MISMATCH)
-    return [reason for reason in CiReason if reason in found]
+    return document
 
 
 def build_report(
@@ -317,26 +240,10 @@ def build_report(
     and `command` the command line that ran Probe, if any; both are
     reproduction information.
     """
-    if selection is None and snapshot.usable:
-        raise ValueError("a usable collection needs its selection")
+    assessment = assess(snapshot, selection, sessions)
     selected = len(selection.checks) if selection is not None else 0
-    for session in sessions:
-        if tuple(execution.check for execution in session.executions) != (selection.checks if selection else ()):
-            raise ValueError("a session did not run the checks of the selection")
-
-    implementations: list[JsonValue] = []
-    checked: list[list[_Checked]] = []
-    for session in sessions:
-        document, items = _implementation(session, snapshot, selected)
-        implementations.append(document)
-        checked.append(items)
-    reasons = _reasons(snapshot, sessions, checked)
-    if any(reason in _FAILURES for reason in reasons):
-        result = CiResult.FAILURE
-    elif CiReason.UNRESOLVED_MISMATCH in reasons:
-        result = CiResult.MISMATCH
-    else:
-        result = CiResult.SUCCESS
+    implementations: list[JsonValue] = [_implementation(item, snapshot, selected) for item in assessment.sessions]
+    result, reasons = assessment.result, assessment.reasons
 
     document: dict[str, JsonValue] = {
         "schema": REPORT_SCHEMA,
@@ -370,4 +277,4 @@ def build_report(
         "implementations": implementations,
         "ci": {"result": result.value, "exit_code": result.exit_code, "reasons": [reason.value for reason in reasons]},
     }
-    return Report(document, result, tuple(reasons))
+    return Report(document, result, reasons)
