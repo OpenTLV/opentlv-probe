@@ -9,6 +9,7 @@ import copy
 import json
 import os
 import shutil
+import sysconfig
 import tempfile
 import unittest
 from pathlib import Path
@@ -19,6 +20,8 @@ from opentlv_probe import file_digest
 CORPUS_REVISION = "07e8541618ca216a83d4c7d995eadf5e58291cbb"
 SNAPSHOT = Path(os.environ.get("OPENTLV_CORPUS", Path(__file__).resolve().parents[2] / "opentlv-corpus")).resolve()
 """The external Corpus checkout used by the tests, see data/README.md."""
+INSTALLED_CLI = Path(sysconfig.get_path("scripts")) / ("opentlv-probe.exe" if os.name == "nt" else "opentlv-probe")
+"""The console script that the installation of Probe provides."""
 
 # Definition digests published in the digest vectors of the universal test
 # case contract. They are expected values, never computed by Probe.

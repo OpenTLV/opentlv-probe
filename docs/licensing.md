@@ -68,8 +68,10 @@ checked.
 
 The tests read case data, schemas and lifecycle logs from an external
 Corpus checkout, where the files retain their licensing metadata.
-Probe's scripted observations in `tests/data/phase-1-responses.json`
-carry the MIT license recorded in `REUSE.toml`. See the [test data
+Probe's scripted observations in `tests/data/phase-1-responses.json` and
+`tests/data/known-defect-responses.json`, and the synthetic declarations in
+`tests/data/known-defects.json`, carry the MIT license recorded in
+`REUSE.toml`. See the [test data
 inventory](../tests/data/README.md) for the source revision and setup.
 
 ## Third-party material

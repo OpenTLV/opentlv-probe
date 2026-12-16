@@ -4,10 +4,8 @@
 """Run the installed console script against the reviewed phase 1 snapshot."""
 
 import json
-import os
 import subprocess
 import sys
-import sysconfig
 import tempfile
 import unittest
 from importlib.resources import files
@@ -15,7 +13,7 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
-from helpers import CORPUS_REVISION, SNAPSHOT
+from helpers import CORPUS_REVISION, INSTALLED_CLI, SNAPSHOT
 
 
 class PhaseOneTest(unittest.TestCase):
@@ -32,8 +30,6 @@ class PhaseOneTest(unittest.TestCase):
         self.assertEqual(extra, "")
 
     def test_pinned_conformance_run(self) -> None:
-        scripts = Path(sysconfig.get_path("scripts"))
-        cli = scripts / ("opentlv-probe.exe" if os.name == "nt" else "opentlv-probe")
         tests = Path(__file__).resolve().parent
         responses = tests / "data" / "phase-1-responses.json"
         with tempfile.TemporaryDirectory() as directory:
@@ -44,7 +40,7 @@ class PhaseOneTest(unittest.TestCase):
                 getattr(sys, "_base_executable", sys.executable), "-I", str(tests / "stub_adapter.py"),
                 "scripted", f"responses={responses}", f"record={record}",
             ]
-            run = subprocess.run([cli, *args], cwd=directory, capture_output=True, text=True, timeout=90)
+            run = subprocess.run([INSTALLED_CLI, *args], cwd=directory, capture_output=True, text=True, timeout=90)
             self.assertEqual(run.returncode, 0, run.stderr)
             document = json.loads(report.read_bytes())
             wire = [json.loads(line) for line in record.read_bytes().splitlines()]

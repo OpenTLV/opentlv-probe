@@ -38,6 +38,16 @@ with a response. The scripted stub looks up the received subject and
 returns `bad-request` for an unknown one. It receives the response file
 as its only data argument and requires no access to the Corpus.
 
+`known-defect-responses.json` is a copy of `phase-1-responses.json` with
+synthetic mismatches for `fixed.flat.000003`, `fixed.flat.000005` and
+`fixed.flat.000016`. `known-defects.json` declares exactly those
+observations as reviewed, required known defects of the stub's
+`stub-implementation`, with the definition digests at the pinned Corpus
+revision. The observations are invented for the tests and describe no
+real library. See the [handoff](../../docs/phase-2.md#known-defect-policy-with-synthetic-mismatches).
+When changing the pin, update the digests in `known-defects.json` if the
+definitions of these cases change.
+
 Tests of invalid documents, lifecycle transitions, empty selections and
 additional domains use temporary snapshots with the pinned schemas,
 registry, lifecycle logs and examples. Synthetic conformance cases are

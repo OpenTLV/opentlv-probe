@@ -51,8 +51,12 @@ backend, so `opentlv-probe --version` shows that a clean installation
 provides the command. The tests run offline against the pinned Corpus
 snapshot. The job checks out the reviewed Corpus commit in `build/corpus`
 and passes that directory to the suite through `OPENTLV_CORPUS`. They run in the required `quality` job, so no
-ruleset change is needed for them. The final quality step runs the [pinned
-stub execution](phase-2.md) and writes the full JSON report to the job log.
+ruleset change is needed for them. The last two quality steps run the [pinned
+stub execution](phase-2.md) and the [known-defect execution with synthetic
+mismatches](phase-2.md#known-defect-policy-with-synthetic-mismatches), and
+write both full JSON reports to the job log. The second step expects exit 0,
+so it fails if the declarations no longer tolerate exactly the synthetic
+findings.
 
 Every hook is a `language: system` hook that runs a tool from the lock, so
 the job downloads only the locked wheels from PyPI. A hook that modifies a

@@ -1,0 +1,82 @@
+{
+  "schema": "urn:opentlv:probe:schema:known-defects:1",
+  "declarations": [
+    {
+      "finding": "SYN-001",
+      "implementation": {
+        "name": "stub-implementation",
+        "version": "0"
+      },
+      "check_id": "fixed.flat.000003/decode",
+      "digest": "sha256:10410d5c04fa2b44ea053fc7ce5c8d6774f5aa4598caa82e4d46151ff13e8fcb",
+      "observation": {
+        "outcome": "accept",
+        "elements": [
+          {
+            "tag": "0102",
+            "value": "aabb"
+          },
+          {
+            "tag": "0304",
+            "value": "cc"
+          }
+        ]
+      },
+      "review": {
+        "status": "reviewed",
+        "reviewers": [
+          "synthetic-reviewer"
+        ],
+        "date": "2026-12-16"
+      },
+      "required": true
+    },
+    {
+      "finding": "SYN-002",
+      "implementation": {
+        "name": "stub-implementation",
+        "version": "0"
+      },
+      "check_id": "fixed.flat.000005/decode",
+      "digest": "sha256:a2fbcfdb85b63a9a3949f424ac829dbfe1bba4f5f73552ce696c065c4b174b01",
+      "observation": {
+        "outcome": "reject",
+        "reason": "truncated.value"
+      },
+      "review": {
+        "status": "reviewed",
+        "reviewers": [
+          "synthetic-reviewer"
+        ],
+        "date": "2026-12-16"
+      },
+      "required": true
+    },
+    {
+      "finding": "SYN-003",
+      "implementation": {
+        "name": "stub-implementation",
+        "version": "0"
+      },
+      "check_id": "fixed.flat.000016/decode",
+      "digest": "sha256:e1ca5b3d8229f3216d10ff5d80cab31874ccb69dfd0bd7780124b7c3e460afdd",
+      "observation": {
+        "outcome": "accept",
+        "elements": [
+          {
+            "tag": "10",
+            "value": "ab"
+          }
+        ]
+      },
+      "review": {
+        "status": "reviewed",
+        "reviewers": [
+          "synthetic-reviewer"
+        ],
+        "date": "2026-12-16"
+      },
+      "required": true
+    }
+  ]
+}

@@ -77,3 +77,8 @@ jobs:
           . .venv-test/bin/activate
           opentlv-probe run --corpus build/corpus --report - -- \
             python -I tests/stub_adapter.py scripted responses=tests/data/phase-1-responses.json
+      - name: Record the known-defect report with synthetic mismatches
+        run: |
+          . .venv-test/bin/activate
+          opentlv-probe run --corpus build/corpus --known-defects tests/data/known-defects.json --report - -- \
+            python -I tests/stub_adapter.py scripted responses=tests/data/known-defect-responses.json
