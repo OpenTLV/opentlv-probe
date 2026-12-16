@@ -625,6 +625,76 @@ class KnownDefectsReportTest(ReportTestCase):
         texts = {self.build_2(data, session(executions)).to_json() for _ in range(2)}
         self.assertEqual(len(texts), 1)
 
+    def test_declaration_references_are_checked(self) -> None:
+        # Regression: the schema alone accepted any index, such as 999, and
+        # a declaration of another check or implementation.
+        executions = [
+            completed(self.checks[0], 1, OTHER),
+            completed(self.checks[1], 2, ACCEPT),
+            completed(self.checks[2], 3, OTHER),
+        ]
+        declared = [
+            declaration(self.checks[0], OTHER, finding="EX-A"),
+            declaration(self.checks[1], OTHER, finding="EX-B"),
+            declaration(self.checks[2], OTHER, finding="EX-C", review={"status": "proposed"}, required=False),
+            declaration(self.checks[0], OTHER, finding="EX-D", implementation={"name": "other", "version": "2"}),
+        ]
+        document = self.build_2(document_bytes(*declared), session(executions)).document
+
+        def check(position: int, **members: Any) -> Any:
+            return lambda d: d["implementations"][0]["checks"][position].update(**members)
+
+        def outcome(position: int, **members: Any) -> Any:
+            return lambda d: d["implementations"][0]["declarations"][position].update(**members)
+
+        def swap_outcomes(d: Any) -> None:
+            outcomes = d["implementations"][0]["declarations"]
+            outcomes[0], outcomes[2] = outcomes[2], outcomes[0]
+
+        def reassign(d: Any) -> None:
+            d["known_defects"]["declarations"][0]["check_id"] = self.checks[1].check_id
+
+        mutations = {
+            "index beyond the declarations": (check(2, declaration=999), "/implementations/0/checks/2/declaration"),
+            "declaration of another check": (check(2, declaration=0), "/implementations/0/checks/2/declaration"),
+            "no declaration while one is in scope": (check(1, declaration=None), "/implementations/0/checks/1/declaration"),
+            "out-of-scope declaration of a check": (check(0, declaration=3), "/implementations/0/checks/0/declaration"),
+            "missing outcome": (
+                lambda d: d["implementations"][0]["declarations"].pop(),
+                "/implementations/0/declarations",
+            ),
+            "outcomes out of order": (swap_outcomes, "/implementations/0/declarations/0/index"),
+            "outcome index beyond the declarations": (outcome(3, index=999), "/implementations/0/declarations/3/index"),
+            "in scope for another implementation": (
+                outcome(3, outcome="matched"),
+                "/implementations/0/declarations/3",
+            ),
+            "declaration names another check": (reassign, "/implementations/0/declarations/1"),
+            "in scope without a selected check": (
+                lambda d: d["known_defects"]["declarations"][1].update(check_id="demo.flat.000009/decode"),
+                "/implementations/0/checks/1/declaration",
+            ),
+            "known with a proposed declaration": (
+                check(2, disposition="known"),
+                "/implementations/0/checks/2/disposition",
+            ),
+            "known with a stale declaration": (
+                lambda d: (check(0, disposition="known")(d), outcome(0, outcome="stale", cause="observation-changed")(d)),
+                "/implementations/0/checks/0/disposition",
+            ),
+            "unresolved although a reviewed declaration matches": (
+                check(0, disposition="unresolved"),
+                "/implementations/0/checks/0/disposition",
+            ),
+        }
+        for name, (mutate, pointer) in mutations.items():
+            with self.subTest(name):
+                changed = copy.deepcopy(document)
+                mutate(changed)
+                error = report_error(changed)
+                self.assertIsNotNone(error)
+                self.assertTrue(error.startswith(f"{pointer}:"), error)
+
     def test_schema_rejects_inconsistent_reports(self) -> None:
         executions = self.passing()
         executions[0] = completed(self.checks[0], 1, OTHER)

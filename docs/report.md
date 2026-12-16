@@ -70,8 +70,10 @@ and are part of the Probe package. Every object that they define is
 closed, except the objects that Probe copies unchanged from the Corpus,
 the adapter, or a declaration: `expect`, `handshake`, `response`, and the
 declared `observation`. Probe validates the exact text of each report
-against the schema of its version before it writes it. A report that
-fails this check, which only a defect in Probe can cause, is not written:
+against the schema of its version, and a version 2 report also against the
+[declaration references](#validating-declaration-references), before it
+writes it. A report that fails these checks, which only a defect in Probe
+can cause, is not written:
 the command reports the first violation on standard error and exits with
 status 1. The tests validate success and failure reports of both versions
 in CI.
@@ -381,6 +383,32 @@ consumer can tell a known finding from a proposed match, a stale
 declaration, or missing evidence. A check whose `disposition` is `known`
 always has a `declaration`. Consumers must not infer the disposition from
 the declaration; the report records both.
+
+### Validating declaration references
+
+A schema can check the form of each index, but not what it refers to. A
+version 2 report is valid only when it is valid against its schema and
+these references hold for each implementation:
+
+1. `declarations` has one element for each declaration of
+   `known_defects.declarations`, and the `index` of each element is its
+   position.
+2. A declaration whose outcome is not `out-of-scope` names the
+   `implementation` of the session, member by member, and its `check_id`
+   is the ID of one of the session's checks. No two such declarations name
+   the same check ID.
+3. The `declaration` of each check is the index of the declaration in scope
+   for its check ID, or `null` when there is none.
+4. A failed check is `known` exactly when its declaration is `matched` and
+   reviewed.
+
+`report_error` of the experimental Python API checks the schema and these
+references, and names the JSON Pointer of the first violation. A consumer
+that validates a report with the schema alone must check the references
+itself. Neither check evaluates the evidence again: whether an outcome
+follows from the digest, the verdict, and the observation of its check is
+decided by the [matching rules][known-defect declaration contract], which
+only a new test execution applies.
 
 ## Reproducibility
 

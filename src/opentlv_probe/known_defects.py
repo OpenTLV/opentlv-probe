@@ -192,10 +192,8 @@ def load_known_defects(data: bytes) -> KnownDefects:
 
     Raises `InvalidKnownDefects` as `read_known_defects` does.
     """
-    declarations = read_known_defects(data)
-    document = parse(data)
-    assert isinstance(document, dict)
-    return KnownDefects(str(document["schema"]), hashlib.sha256(data).hexdigest(), declarations)
+    identity, declarations = _read(data)
+    return KnownDefects(identity, hashlib.sha256(data).hexdigest(), declarations)
 
 
 def read_known_defects(data: bytes) -> tuple[KnownDefect, ...]:
@@ -206,6 +204,11 @@ def read_known_defects(data: bytes) -> tuple[KnownDefect, ...]:
     identity, is invalid against its schema, or repeats an implementation
     and check ID.
     """
+    return _read(data)[1]
+
+
+def _read(data: bytes) -> tuple[str, tuple[KnownDefect, ...]]:
+    """Read and validate a document once; return its schema identity and declarations."""
     try:
         document = parse(data)
     except StrictJsonError as error:
@@ -242,7 +245,7 @@ def read_known_defects(data: bytes) -> tuple[KnownDefect, ...]:
             )
         first[declaration.key] = (index, text)
         declarations.append(declaration)
-    return tuple(declarations)
+    return identity, tuple(declarations)
 
 
 class DeclarationOutcome(StrEnum):
