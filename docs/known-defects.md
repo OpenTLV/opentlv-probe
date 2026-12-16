@@ -211,6 +211,12 @@ declared observation:
 - `false`: a stale declaration or missing evidence is reported, but it does
   not affect the CI result.
 
+A failure caused by a required declaration is not a conformance
+regression. The verdicts stay as Probe evaluated them: when a declared
+defect is fixed, its check passes. The failure means that the declarations
+no longer describe the implementation, and their producer must update or
+remove them, or record why the evidence is missing.
+
 Only a reviewed declaration can be required. `required` has no default:
 every declaration states it.
 
@@ -317,9 +323,11 @@ The CI result keeps its rules, its precedence, and its exit codes, as the
 - A new finding, and a changed observation of a declared one, is an
   unresolved mismatch: exit code 3, unless a failure takes precedence.
 - A stale required declaration and missing evidence for a required
-  declaration are failures: exit code 1. A changed observation of a
-  required declaration is therefore both a failure and an unresolved
-  mismatch, and the failure takes precedence.
+  declaration are failures: exit code 1. They report outdated
+  declarations, not a conformance regression; the report keeps every
+  verdict, including the `pass` of a fixed defect. A changed observation of
+  a required declaration is both a failure and an unresolved mismatch, and
+  the failure takes precedence.
 - A declaration that is not required, a proposed declaration, and an
   out-of-scope declaration never cause a failure on their own.
 - Corpus defects, failed sessions, execution errors, support conflicts, and

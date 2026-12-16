@@ -9,9 +9,9 @@ also show that a clean installation ships them.
 
 from __future__ import annotations
 
-import copy
 import json
 import unittest
+from dataclasses import FrozenInstanceError
 from importlib.resources import files
 from typing import Any
 
@@ -290,11 +290,37 @@ class ReadTest(unittest.TestCase):
         self.assertRefused(encode(dict(document(), note="x")), "known-defects.invalid")
         self.assertRefused(encode({"schema": IDENTITY, "declarations": {}}), "known-defects.invalid")
 
-    def test_reading_does_not_change_the_document(self) -> None:
+    def test_observations_are_those_of_the_document(self) -> None:
         data = example("valid", "reviewed")
-        original = copy.deepcopy(parse(data))
         declarations = read_known_defects(data)
-        self.assertEqual([item.observation for item in declarations], [item["observation"] for item in original["declarations"]])
+        expected = [item["observation"] for item in parse(data)["declarations"]]
+        self.assertEqual([item.observation for item in declarations], expected)
+
+    def test_declarations_are_immutable(self) -> None:
+        # Regression: the observation that matching compares and the one
+        # that a consumer reads must never diverge after reading.
+        (read,) = read_known_defects(example("valid", "proposed"))
+        canonical = read.canonical_observation
+        original = read.observation
+        observation = read.observation
+        observation["outcome"] = "reject"
+        observation["elements"].append({"tag": "00", "value": ""})
+        self.assertEqual(read.observation, original)
+        self.assertEqual(read.canonical_observation, canonical)
+        self.assertEqual(canonicalize(read.observation), canonical)
+        self.assertIsNot(read.observation, read.observation)
+        for name, value in (("canonical_observation", "{}"), ("required", True), ("finding", "EX-2026-999")):
+            with self.subTest(name), self.assertRaises(FrozenInstanceError):
+                setattr(read, name, value)
+        # The property has no setter. A frozen dataclass with slots refuses
+        # the assignment with TypeError on CPython 3.11 and AttributeError
+        # on later versions.
+        with self.assertRaises((AttributeError, TypeError)):
+            read.observation = {}  # type: ignore[misc]
+        with self.assertRaises(FrozenInstanceError):
+            read.review.date = "2026-12-16"  # type: ignore[misc]
+        self.assertIsInstance(read.review.reviewers, tuple)
+        self.assertEqual(hash(read), hash(read_known_defects(example("valid", "proposed"))[0]))
 
 
 if __name__ == "__main__":

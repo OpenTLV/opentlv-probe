@@ -20,7 +20,7 @@ here.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import StrEnum
 from functools import lru_cache
 from importlib.resources import files
@@ -84,19 +84,28 @@ class Review:
 class KnownDefect:
     """One valid declaration of a known defect.
 
-    `observation` is the declared observation as the document holds it.
-    Treat it as read-only; it is compared by its canonical JSON text,
-    `canonical_observation`.
+    The declaration is immutable. `canonical_observation`, the canonical
+    JSON text of the declared observation, is the only stored form of the
+    observation and the one that matching compares.
     """
 
     finding: str
     implementation: Identity
     check_id: str
     digest: str
-    observation: dict[str, JsonValue] = field(compare=False, repr=False)
     canonical_observation: str
     review: Review
     required: bool
+
+    @property
+    def observation(self) -> dict[str, JsonValue]:
+        """A new copy of the declared observation, parsed from its canonical text.
+
+        Changing the copy never changes the declaration.
+        """
+        value = parse(self.canonical_observation.encode("utf-8"))
+        assert isinstance(value, dict)
+        return value
 
     @property
     def reviewed(self) -> bool:
@@ -143,7 +152,6 @@ def _declaration(value: JsonValue) -> KnownDefect:
         implementation=_identity(value["implementation"]),
         check_id=str(value["check_id"]),
         digest=str(value["digest"]),
-        observation=observation,
         canonical_observation=canonicalize(observation),
         review=_review(value["review"]),
         required=value["required"] is True,
