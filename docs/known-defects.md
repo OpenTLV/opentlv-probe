@@ -54,14 +54,25 @@ declarations offline, and nothing in a declaration is sent to an adapter.
 
 ## Status
 
-The schema, the examples, and the reading and validation of a document are
-implemented. The experimental Python API reads a document with
-`read_known_defects`, which returns the declarations or raises
-`InvalidKnownDefects` with a stable `code`. Matching and the CI policy
-([#31]), and the command-line option and the report version that record
-them ([#32]), are not implemented yet; [Matching](#matching) and
-[Findings and the CI result](#findings-and-the-ci-result) specify their
-behavior.
+The schema, the examples, the reading and validation of a document,
+matching, and the CI policy are implemented in the experimental Python
+API:
+
+- `read_known_defects` reads a document and returns the declarations, or
+  raises `InvalidKnownDefects` with a stable `code`.
+- `match_known_defects` evaluates each check of one adapter session against
+  its case in the snapshot and decides the
+  [outcome](#outcome-of-a-declaration) of each declaration, as a
+  `DeclarationMatch` with its `DeclarationOutcome` and, for a stale
+  declaration, its `StaleCause` ([#31]).
+- `assess` evaluates every session, matches the declarations, gives each
+  finding its disposition, and decides the CI result with the reasons of
+  [Findings and the CI result](#findings-and-the-ci-result) ([#31]).
+
+The command-line option and the report version that record the
+declarations and their outcomes ([#32]) are not implemented yet. Until
+then, `opentlv-probe run` reads no declarations, and every finding in its
+report is `unresolved`.
 
 ## Published files
 
@@ -316,6 +327,9 @@ The CI result keeps its rules, its precedence, and its exit codes, as the
 | --- | --- |
 | `stale-declaration` | A required declaration is `stale` |
 | `missing-evidence` | A required declaration has the outcome `missing-evidence` |
+
+In the order of the reasons, both follow `no-judged-checks` and precede
+`unresolved-mismatch`.
 
 - A known finding is not an unresolved mismatch. A test execution whose
   failed checks are all known, without any other condition, succeeds with
