@@ -78,6 +78,10 @@ document, the outcome of each declaration, and the disposition of each
 finding ([#32]). Without the option, `run` reads no declarations, writes
 report version 1, and every finding in its report is `unresolved`.
 
+The installed command line is verified in CI with synthetic mismatches and
+their declarations, for each outcome of the CI policy; see the
+[handoff](phase-2.md#known-defect-policy-with-synthetic-mismatches) ([#33]).
+
 ## Published files
 
 | File | Content |
@@ -453,6 +457,7 @@ Each invalid example breaks one rule:
 
 [#31]: https://github.com/OpenTLV/opentlv-probe/issues/31
 [#32]: https://github.com/OpenTLV/opentlv-probe/issues/32
+[#33]: https://github.com/OpenTLV/opentlv-probe/issues/33
 [RFC 2119]: https://www.rfc-editor.org/rfc/rfc2119
 [adapter protocol]: adapter-protocol.md
 [report]: report.md
