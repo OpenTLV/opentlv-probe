@@ -441,10 +441,8 @@ the same, and, for version 2, a known-defect document with the same
   executions do not use `--known-defects`; to read declarations, it must
   accept version 2. Probe writes both versions, and the command line
   decides which one.
-- **Before the first release.** Probe has no release yet. Until a release
-  writes a version, a correction to that version is still possible. Each
-  one is listed in the changelog, and a consumer that pins a Probe revision
-  keeps the exact schemas of that revision.
+- **Published schemas.** Probe first shipped report versions 1 and 2 in
+  `v0.1.0-rc.1`. A consumer can pin both schemas to that tag.
 
 [RFC 2119]: https://www.rfc-editor.org/rfc/rfc2119
 [adapter protocol]: adapter-protocol.md

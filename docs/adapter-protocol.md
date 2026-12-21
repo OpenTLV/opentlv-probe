@@ -439,10 +439,8 @@ affects the exit code.
   members or meaning of a record, including a new optional member, needs a
   new protocol version. A published version is not changed once a Probe
   release supports it.
-- **Before the first release.** Probe has no release yet. Until a release
-  supports version 1, a correction to version 1 is still possible. Each
-  one is listed in the changelog, and an adapter that pins a Probe revision
-  keeps the exact files of that revision.
+- **Published protocol.** Probe first shipped version 1 in `v0.1.0-rc.1`.
+  An adapter can pin the schemas and example transcripts to that tag.
 - **Domains.** The members of `configuration`, `input`, and an accepted
   observation belong to the Corpus edition that `standard.ref` names. A new
   domain or edition needs no new protocol version, and a new protocol
