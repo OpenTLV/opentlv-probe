@@ -13,12 +13,14 @@ them locally.
 
 | Workflow | File | Triggers | Job (check name) | Checks |
 | --- | --- | --- | --- | --- |
-| Quality | `.github/workflows/quality.yml` | Pull requests targeting `main`, pushes to `main`, manual dispatch | `quality` | Installs the hash-locked contributor tools, runs `pip check`, and runs every pre-commit hook on all files; then installs Probe with its hash-locked runtime dependencies in a separate environment and runs the tests |
-| Workflow analyzers | `.github/workflows/workflow-analyzers.yml` | Pull requests targeting `main`, pushes to `main`, manual dispatch | `workflow-analyzers` | Checks every workflow with actionlint, and every workflow and the Dependabot configuration with zizmor |
+| Quality | `.github/workflows/quality.yml` | Pull requests targeting `main`, pushes to `main`, manual dispatch, calls from Full CI | `quality` | Installs the hash-locked contributor tools, runs `pip check`, and runs every pre-commit hook on all files; then builds and verifies the release assets, installs the wheel with the hash-locked runtime dependencies in a separate environment, and runs the tests |
+| Workflow analyzers | `.github/workflows/workflow-analyzers.yml` | Pull requests targeting `main`, pushes to `main`, manual dispatch, calls from Full CI | `workflow-analyzers` | Checks every workflow with actionlint, and every workflow and the Dependabot configuration with zizmor |
+| Full CI | `.github/workflows/full-ci.yml` | Manual dispatch, calls from the Release workflow | `full-ci`, after `quality` and `workflow-analyzers` | Runs both workflows above for one exact revision and records the evidence; see [Full CI](#full-ci) |
+| Release | `.github/workflows/release.yml` | Manual dispatch on `main` | `candidate`, `release-gate`, `attest`, `publish` | Validates a release candidate with Full CI and publishes it; see [releasing](releasing.md#release-workflow) |
 
-Both jobs run on GitHub-hosted Ubuntu 24.04 x86-64 runners with CPython
-3.11, the oldest release that Probe and the contributor tools support. The push runs check
-the merged commit on `main`.
+Every job runs on GitHub-hosted Ubuntu 24.04 x86-64 runners, with CPython
+3.11, the oldest release that Probe and the contributor tools support, where
+it needs Python. The push runs check the merged commit on `main`.
 
 ### Quality
 
@@ -33,22 +35,34 @@ python -m pip check
 pre-commit run --all-files --show-diff-on-failure
 ```
 
-It then [runs the tests](development.md#run-the-tests) in a second
-environment that contains only Probe and its locked dependencies:
+It then builds the [release assets](releasing.md#asset-contract) in a
+second environment with the locked build backend and runtime dependencies,
+checks them against the commit, installs the verified wheel, and
+[runs the tests](development.md#run-the-tests) against that installation:
 
 ```sh
 python -m venv .venv-test
 . .venv-test/bin/activate
 python -m pip install --require-hashes --only-binary=:all: -r requirements-test.txt
-python -m pip install --no-deps --no-build-isolation .
+python -m pip check
+python -B scripts/release_assets.py build --output build/release-assets
+python -B scripts/release_assets.py verify --dir build/release-assets --sha "$(git rev-parse HEAD)"
+python -m pip install --no-deps --no-index build/release-assets/*.whl
 python -m pip check
 opentlv-probe --version
 python -m unittest discover --start-directory tests --verbose
 ```
 
-The install builds Probe from the checked-out commit with the locked build
-backend, so `opentlv-probe --version` shows that a clean installation
-provides the command. The tests run offline against the pinned Corpus
+The build fails on a dirty checkout, on two builds of the commit that
+differ, and on a wheel built from the source distribution that differs from
+the wheel. `verify` fails unless the assets contain exactly the files of the
+commit. The wheel installs without a package index, so `pip check` and
+`opentlv-probe --version` show that the published artifact, not the source
+tree, provides a complete installation and the command. When Full CI calls
+the workflow with a release version, the build also requires
+`pyproject.toml` to declare its package version, and a last step uploads
+the tested assets as the `release-assets` artifact for the Release
+workflow. The tests run offline against the pinned Corpus
 snapshot. The job checks out the reviewed Corpus commit in `build/corpus`
 and passes that directory to the suite through `OPENTLV_CORPUS`. They run in the required `quality` job, so no
 ruleset change is needed for them. The last two quality steps run the [pinned
@@ -88,19 +102,25 @@ zizmor --offline --strict-collection --collect=workflows,dependabot .
 - **zizmor offline.** Pull requests and manual runs use offline mode, so a
   pull request run makes no GitHub API calls and needs no token.
   `--strict-collection` fails the run when a workflow cannot be parsed.
-- **zizmor online.** Pushes to `main` run zizmor without `--offline`, with
-  the job's read-only `GITHUB_TOKEN`. This adds the audits that query
+- **zizmor online.** Pushes to `main` and Full CI run zizmor without
+  `--offline`, with the job's read-only `GITHUB_TOKEN`. This adds the audits that query
   GitHub, such as `impostor-commit` and `ref-version-mismatch`, which reject
   a pinned commit outside the action's repository or a version comment that
   does not match the pinned commit.
 - **Thresholds.** Both tools fail on any finding at their default settings.
-  No option, configuration file, or `continue-on-error` weakens them, and
-  there are no suppressions.
+  No option, configuration file, or `continue-on-error` weakens them. The
+  only suppressions are the ones listed in [suppressions](#suppressions).
+
+#### Suppressions
 
 Fix a finding instead of suppressing it. If an exception is unavoidable,
 use an inline `# zizmor: ignore[<rule>]` comment on the affected line, never
 a configuration file or a whole-rule ignore. Record the rationale next to
-the comment and in this document.
+the comment and in this table.
+
+| Location | Rule | Rationale |
+| --- | --- | --- |
+| The two `uses:` lines of `.github/workflows/full-ci.yml`, and the `uses:` line of the `full-ci` job in `.github/workflows/release.yml` | `self-repository` | zizmor asks for the `$/` syntax for a reusable workflow of the same repository, and actionlint 1.7.12 rejects that syntax. Both syntaxes load the called workflow from the caller's commit, so `./` runs the same code. Revisit the exception when updating actionlint |
 
 #### Running the analyzers locally
 
@@ -132,10 +152,95 @@ ignored by Git.
   updates; review them as described in
   [Dependabot updates](development.md#dependabot-updates).
 
+## Full CI
+
+Full CI validates one exact revision with every check of the repository
+and records evidence that a release can use. It adds no check of its own:
+it calls the `Quality` and `Workflow analyzers` workflows as reusable
+workflows, so pull requests and release candidates run the same checks.
+
+### Trigger and candidate
+
+- **Manual dispatch.** In **Actions → Full CI → Run workflow**, select the
+  branch. The candidate is the branch tip when the run starts. A later push
+  to the branch does not change it.
+- **Call.** The Release workflow calls `./.github/workflows/full-ci.yml`
+  with its `release-version`. The candidate is the commit of the calling
+  run, and the `candidate-sha` output of the call returns it.
+
+The candidate is `github.sha` of the run. Every job checks out that commit
+and fails if the checkout differs, so no job validates another revision.
+Full CI does not run on pull requests or pushes, which run the same jobs as
+the required checks.
+
+### Jobs
+
+| Order | Job | Runs | Validates |
+| --- | --- | --- | --- |
+| 1 | `quality / quality` | `quality.yml` with `release-version` | Every pre-commit hook on all files; the reproducible build and the contract of the release assets; the tests and both stub executions against the installed wheel. With a release version, the package version and the upload of the tested assets |
+| 2 | `workflow-analyzers / workflow-analyzers` | `workflow-analyzers.yml` with `online: true`, only after `quality` passes | actionlint, and zizmor with the online audits |
+| 3 | `full-ci` | After both, whatever their result | Fails unless both succeeded, then records the evidence |
+
+The required quality gate runs first. A failure there skips the analyzers,
+and a failed or skipped job makes `full-ci` fail. A cancelled run has no
+successful `full-ci` job. Full CI only reads the candidate: its token is
+read-only, the checkout keeps no credentials, and a hook that would change
+a file fails the job instead.
+
+### Evidence
+
+After both jobs succeed, the `full-ci` job writes this table to the run
+summary:
+
+| Field | Value |
+| --- | --- |
+| Repository | `OpenTLV/opentlv-probe` |
+| Candidate SHA | The full commit SHA that every job validated |
+| Ref | The ref of the run, such as `refs/heads/main` |
+| Main candidate | `yes` when the ref is `refs/heads/main`, otherwise `no` |
+| Event | The event of the run; a call reports the caller's event |
+| Workflow | The workflow of the run and its ref: Full CI when dispatched, the caller when called |
+| Run | The run URL and attempt |
+| Release version | The release version of the call, or `none` |
+| `quality`, `workflow-analyzers` | `success` |
+
+A run qualifies a candidate for release only when every condition holds.
+Check them in the run record, not only in the summary:
+
+1. The run belongs to this repository, and its workflow is Full CI or a
+   workflow of this repository that calls Full CI.
+2. Its head SHA is the candidate SHA, and its `full-ci` job concluded
+   `success` in the attempt that you record.
+3. Its ref is `refs/heads/main`.
+
+A pull request run, a run of `Quality` or `Workflow analyzers` alone, a run
+for another commit or branch, and a run without a successful `full-ci` job
+do not qualify the candidate. A run on another branch is a preview only.
+With the GitHub CLI, read the record with:
+
+```sh
+gh run view <run-id> --repo OpenTLV/opentlv-probe \
+  --json url,attempt,event,headBranch,headSha,workflowName,conclusion,jobs
+```
+
+The [Release workflow](releasing.md#release-workflow) calls Full CI in its
+own run for the commit it was dispatched on, and publishes only when the
+call succeeded and its `candidate-sha` output equals that commit.
+
+### Running Full CI locally
+
+Run the [local checks](development.md#run-the-local-checks), the
+[tests](development.md#run-the-tests), the asset build and verification of
+the [quality job](#quality), and the analyzers as described in
+[running the analyzers locally](#running-the-analyzers-locally). A local run
+is not release evidence. Only a hosted run of the candidate qualifies it.
+
 ## Check names
 
 The job names `quality` and `workflow-analyzers` are the check names that
-GitHub reports. Keep them stable: renaming a job changes the check name and
+GitHub reports for pull requests and pushes. When Full CI calls them, GitHub
+prefixes the caller's job, as in `quality / quality`; those runs are not
+required checks. Keep them stable: renaming a job changes the check name and
 breaks any ruleset that requires it. Before renaming a required job, change
 the ruleset in the same pull request, or the pull request cannot merge.
 
@@ -169,14 +274,17 @@ it is not a required check; see the [governance record](governance.md#actions-an
 
 | Control | Setting |
 | --- | --- |
-| Token permissions | `contents: read` at the workflow level; no job requests more |
+| Token permissions | `contents: read` at the workflow level. Only the Release `attest` job requests more: `id-token: write` and `attestations: write` for the provenance attestation. The Release `publish` job writes with a release App token, not the workflow token |
 | Checkout credentials | `persist-credentials: false`, so later steps cannot use the token |
-| Checked-out commit | `ref: ${{ github.sha }}`, the exact commit of the run |
+| Checked-out commit | `ref: ${{ github.sha }}`, the exact commit of the run, verified after the checkout |
 | Action pins | Every action pinned to a full commit SHA, with the release tag in a comment; see [action pins](#action-pins) |
 | Triggers | `pull_request` runs contributor code without secrets or write access, including from forks; `pull_request_target` and `workflow_run` are not used |
-| Secrets | No workflow uses a secret. The online zizmor step uses only the read-only `GITHUB_TOKEN`, on pushes to `main` |
-| Timeouts | Ten minutes per job |
-| Concurrency | A new push to a pull request cancels its older runs. Pushes to `main` and manual runs keep their own runs |
+| Secrets | Only the `publish` job of the Release workflow uses secrets, from the `release` environment, which must be limited to `main`; see [publisher settings](releasing.md#publisher-settings). No other job and no pull request run can read them. The online zizmor step uses only the read-only `GITHUB_TOKEN`, on pushes to `main` and in Full CI |
+| Reusable workflows | Full CI and the Release workflow call only workflows of this repository, which run from the same commit; they pass no secrets |
+| External code | The Release workflow runs the release tools of OpenTLV/.github from a checkout pinned to a full commit SHA; see [update the release tools](releasing.md#update-the-release-tools) |
+| Artifacts | Only a quality job called with a release version uploads an artifact, the tested `release-assets`. Every Release job that uses them checks the download digest and verifies them against the candidate first |
+| Timeouts | Ten minutes per job; two minutes for `full-ci`, five for `candidate`, `release-gate`, and `attest` |
+| Concurrency | Each workflow names its own concurrency group, because a called workflow sees the caller's workflow name and run ID. A new push to a pull request cancels its older runs. Pushes to `main`, manual runs, Full CI, and Release runs keep their own runs. Release publication runs in the single `release-publication` group and is never cancelled |
 | Runners and caches | GitHub-hosted ephemeral runners with no dependency cache |
 
 Keep these controls when changing a workflow. Never expose secrets or a
@@ -188,9 +296,15 @@ token with write access to a job that runs pull request code.
 | --- | --- | --- |
 | `actions/checkout` | v7.0.1 | `3d3c42e5aac5ba805825da76410c181273ba90b1` |
 | `actions/setup-python` | v7.1.0 | `6d4fd22b20465ccc0f7354476588e8df7c9ca0e0` |
+| `actions/upload-artifact` | v7.0.2 | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` |
+| `actions/download-artifact` | v8.0.2 | `9000827ccba6bdab643e8b6fd33ac0654aef8333` |
+| `actions/attest` | v4.2.2 | `1e69f48acb82d1966a394da916b4c1698aa569d6` |
+| `actions/create-github-app-token` | v3.4.0 | `f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc` |
 
-On 2026-12-14, `git ls-remote` showed that each release tag points to the
-listed commit. To update an action, by hand or in a Dependabot pull request,
+On 2026-12-14 for the first two actions, and on 2026-12-21 for the other
+four, `git ls-remote` showed that each release tag points to the listed
+commit. OpenTLV/opentlv-workspace pins the same artifact and attestation
+actions, and OpenTLV/opentlv-corpus the same token action. To update an action, by hand or in a Dependabot pull request,
 review its release notes, verify that the new tag resolves to the commit
 you pin, then update the SHA and the version comment in every workflow and
 this table together:
@@ -209,8 +323,12 @@ git ls-remote https://github.com/actions/checkout refs/tags/v7.0.1
 - A pull request runs the workflows from its own branch, so a change to a
   workflow can weaken the check that the same pull request reports. Review
   workflow changes in the pull request diff.
-- No full CI, release workflow, or publication credentials exist yet; see
-  [deferred release work](governance.md#deferred-release-work).
+- The Full CI evidence is the run record and its summary. GitHub deletes
+  run logs after the repository's retention period, so record the evidence
+  of a release with the release.
+- The Release workflow is not exercised by pull requests. Its guard is
+  tested by dispatches with `publish` off, and its publication path by the
+  first prerelease; see [rehearse without publishing](releasing.md#rehearse-without-publishing).
 - The tests run only with CPython 3.11 on Ubuntu 24.04 x86-64. No job tests
   later Python versions or other platforms. In particular, adapter process
   tree cleanup with Windows job objects is tested only locally, and no

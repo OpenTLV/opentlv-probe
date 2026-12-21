@@ -2,10 +2,12 @@
 # SPDX-License-Identifier: MIT
 
 # Quality gate for pull requests and for each push to main. Runs every
-# pre-commit hook with the hash-locked contributor tools, then installs Probe
-# with its hash-locked runtime dependencies into a separate environment and
-# runs the tests. The job name `quality` is the stable required check name.
-# See docs/ci.md.
+# pre-commit hook with the hash-locked contributor tools, then builds and
+# verifies the release assets, installs the wheel with Probe's hash-locked
+# runtime dependencies into a separate environment, and runs the tests. The
+# job name `quality` is the stable required check name. Full CI calls this
+# workflow as its first job; with a release version it also uploads the
+# tested assets. See docs/ci.md.
 name: Quality
 
 on:
@@ -14,14 +16,25 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      release-version:
+        description: >-
+          Release version (without v) whose package version pyproject.toml
+          must declare. When set, the tested assets are uploaded as the
+          `release-assets` artifact
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
 # A new push to a pull request cancels its older run. Runs for pushes to main
-# and manual runs are never cancelled, so each merge to main is checked.
+# and manual runs are never cancelled, so each merge to main is checked. A
+# called workflow sees the caller's github.workflow, so the group names this
+# workflow literally.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  group: quality-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
@@ -38,6 +51,12 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Require the commit of the run
+        run: |
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]] || {
+            echo "::error::The checked-out commit is not $GITHUB_SHA"
+            exit 1
+          }
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: '3.11'
@@ -51,12 +70,27 @@ jobs:
         run: |
           . .venv/bin/activate
           pre-commit run --all-files --show-diff-on-failure
-      - name: Install Probe with the locked runtime dependencies
+      - name: Build and verify the release assets
+        env:
+          RELEASE_VERSION: ${{ inputs.release-version }}
         run: |
           python -m venv .venv-test
           . .venv-test/bin/activate
           python -m pip install --require-hashes --only-binary=:all: -r requirements-test.txt
-          python -m pip install --no-deps --no-build-isolation .
+          python -m pip check
+          version=()
+          [[ -z "$RELEASE_VERSION" ]] || version=(--version "$RELEASE_VERSION")
+          python -B scripts/release_assets.py build --output build/release-assets "${version[@]}"
+          python -B scripts/release_assets.py verify --dir build/release-assets --sha "$GITHUB_SHA" "${version[@]}"
+      - name: Install the verified wheel
+        run: |
+          . .venv-test/bin/activate
+          wheels=(build/release-assets/*.whl)
+          [[ ${#wheels[@]} == 1 && -f "${wheels[0]}" ]] || {
+            echo "::error::Expected exactly one wheel in build/release-assets"
+            exit 1
+          }
+          python -m pip install --no-deps --no-index "${wheels[0]}"
           python -m pip check
       - name: Check out the reviewed Corpus snapshot
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -82,3 +116,12 @@ jobs:
           . .venv-test/bin/activate
           opentlv-probe run --corpus build/corpus --known-defects tests/data/known-defects.json --report - -- \
             python -I tests/stub_adapter.py scripted responses=tests/data/known-defect-responses.json
+      # Only tested assets leave the job. The release workflow verifies them
+      # again against the candidate before it attests or publishes them.
+      - name: Upload the tested release assets
+        if: inputs.release-version != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: release-assets
+          path: build/release-assets/
+          if-no-files-found: error
