@@ -344,13 +344,13 @@ Limits of recovery:
 | Public key | [Download the ASCII-armored Ed25519 key](release-signing-key.asc) |
 | Fingerprint | `3D741091C6065686674312C42748F8C5C590E33C` |
 | Owner | Marek Cingel |
+| Approved for signing Probe releases | 2026-12-21 by Marek Cingel |
 | Created | 2026-12-21 |
 | Expires | 2027-12-21 |
 
 Use the fingerprint on protected `main` to verify a release tag. The
 [publisher configuration](governance.md#publisher-configuration) records
-the test signature and approval status. Before the first release, the
-maintainer must record approval of this fingerprint. On rotation, keep
+the test signature and the maintainer's fingerprint check. On rotation, keep
 each earlier fingerprint and validity period here for verifying older tags.
 
 ## Verify a release

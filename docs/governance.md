@@ -268,7 +268,7 @@ jobs that pull requests report keep the names `quality` and
 | Release App `opentlv-release` installed on this repository, with a private key for this repository | Pending maintainer approval |
 | `release` environment | On 2026-12-21 the deployment branch policy listed one branch, `main`, and no tags. |
 | Environment variables and secrets | On 2026-12-21 the Client ID matched the `opentlv-release` App and the signing fingerprint matched the public key below. The environment listed both `RELEASE_APP_PRIVATE_KEY` and `RELEASE_SIGNING_KEY`. |
-| Dedicated Probe signing key | Marek Cingel owns the [public key](release-signing-key.asc). Local signature verified on 2026-12-21. Maintainer approval of the fingerprint is pending. |
+| Dedicated Probe signing key | On 2026-12-21 Marek Cingel compared the fingerprint of his local signing key with the fingerprint on protected `main` and approved `3D741091C6065686674312C42748F8C5C590E33C` for signing Probe releases. See the [public key](release-signing-key.asc) and its [validity dates](releasing.md#signing-key). |
 | Tag rulesets | Verified active on 2026-12-21. [immutable-tags](https://github.com/OpenTLV/opentlv-probe/rules/30104905) blocks updates and deletions for all tags with an empty bypass list. [create-release-tags](https://github.com/OpenTLV/opentlv-probe/rules/30104913) restricts creation of `refs/tags/v*` to the release App (ID `5832221`). The five effective rules for `main` matched the configuration before activation. |
 | Allowed actions: `actions/create-github-app-token`, `actions/upload-artifact`, `actions/download-artifact`, and `actions/attest` at their pinned commits | Pending maintainer approval |
 | Immutable releases | To be kept disabled; not yet verified |
