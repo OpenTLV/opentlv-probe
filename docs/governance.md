@@ -227,6 +227,66 @@ that a feature is disabled. Follow the [secret protection procedure], the
 Change a setting only with maintainer approval, and record the date and the
 result here.
 
+## Releases
+
+The [release process](releasing.md) publishes signed, immutable `v*` tags
+of commits on `main`, GitHub Releases with the wheel, the source
+distribution, and `SHA256SUMS`, and provenance attestations, through the
+Release workflow only. Publication needs the
+[publisher settings](releasing.md#publisher-settings). Each is a settings
+or credentials change that a maintainer approves separately before it is
+made, and records here with its date and evidence.
+
+On 2026-12-21 at 08:06Z, before any release setting was configured,
+unauthenticated requests to the [ruleset inventory including organization
+rules], the [environments], the [tags], and the [releases] returned HTTP
+200. The only ruleset was `main-protection` ([ruleset 29479025]), and the
+repository had no environment, tag, or release. The [effective rules for
+main] still came only from ruleset 29479025 and matched the
+[ruleset](#ruleset) record: deletion and non-fast-forward protection,
+pull requests, strict required checks `quality` and `workflow-analyzers`
+from integration ID `15368`, and signed commits.
+
+### Release implementation
+
+Issue #35 added the following. None of it changes the `main` ruleset: the
+jobs that pull requests report keep the names `quality` and
+`workflow-analyzers`, and no bypass actor was added.
+
+| Item | Implementation |
+| --- | --- |
+| Full CI | `.github/workflows/full-ci.yml`, which calls `quality` and `workflow-analyzers` with the online audits for one revision; see [Full CI](ci.md#full-ci) |
+| Release workflow | `.github/workflows/release.yml`, the only workflow that creates release tags; see [release workflow](releasing.md#release-workflow) |
+| Release content | The wheel, the source distribution, and `SHA256SUMS`, built reproducibly and verified against the candidate by `scripts/release_assets.py`; see [release contents](releasing.md#release-contents) |
+| Provenance | A build provenance attestation of the wheel and the source distribution by the `attest` job |
+| Changelog CLI and publisher | OpenTLV/.github at `63a5c506f72173c8e7aca02c5bd5596c59ad76d7`; see [update the release tools](releasing.md#update-the-release-tools) |
+
+### Publisher configuration
+
+| Setting | Status |
+| --- | --- |
+| Release App `opentlv-release` installed on this repository, with a private key for this repository | Pending maintainer approval |
+| `release` environment limited to the **Branch** rule `main` | Pending maintainer approval |
+| Environment variables `RELEASE_APP_CLIENT_ID` and `RELEASE_SIGNING_FINGERPRINT`; secrets `RELEASE_APP_PRIVATE_KEY` and `RELEASE_SIGNING_KEY` | Pending maintainer approval |
+| Dedicated Probe signing key, its approved fingerprint, owner, and public key | Pending maintainer approval; see [create the signing key](releasing.md#create-the-signing-key) |
+| `immutable-tags` and `create-release-tags` tag rulesets | Pending maintainer approval; see [configure the tag rulesets](releasing.md#configure-the-tag-rulesets) |
+| Allowed actions: `actions/create-github-app-token`, `actions/upload-artifact`, `actions/download-artifact`, and `actions/attest` at their pinned commits | Pending maintainer approval |
+| Immutable releases | To be kept disabled; not yet verified |
+| Default `GITHUB_TOKEN` permissions | Read-only; see [actions and dependency security](#actions-and-dependency-security) |
+
+Record each setting with its date, the person who approved it, and its
+evidence when it is configured, and verify that the effective rules for
+`main` are unchanged afterwards.
+
+### Limits
+
+- No setting above is configured yet, so a dispatch with `publish` on fails
+  before it creates a tag or Release.
+- The release guard, the attestation, the signature, the tag rulesets, the
+  Release, and the asset upload have not run on GitHub yet. A rehearsal
+  with `publish` off and the first prerelease belong to #35; the first final
+  release belongs to #34.
+
 ## Licensing
 
 The repository is distributed under the [MIT License](../LICENSE) with the
@@ -302,6 +362,11 @@ The tag ruleset, the environment, the publication identity, the signing
 identity, and the changelog CLI do not depend on Probe's design. Full CI,
 the release workflow, and the release content do.
 
+This table is the state of 2026-12-14. Issue #35 added Full CI, the Release
+workflow, the release assets, and the changelog CLI integration; the
+[releases](#releases) section records their current state and the settings
+that publication still needs.
+
 ### Workspace integration
 
 OpenTLV Workspace already manages Probe as a checkout-only component without
@@ -352,8 +417,8 @@ pull request; see [check names](ci.md#check-names).
 - The `dependencies` label does not exist yet.
 - The clean checkout was verified locally on Windows only; Linux is
   covered by CI, and macOS was not checked.
-- None of the release prerequisites exists yet; see
-  [deferred release work](#deferred-release-work).
+- The release workflow exists, but its publisher settings are not
+  configured and it has not run yet; see [releases](#releases).
 
 [adoption guide]: https://github.com/OpenTLV/.github/blob/main/docs/adoption.md
 [governance baseline]: https://github.com/OpenTLV/.github/blob/main/docs/governance.md
@@ -385,5 +450,8 @@ pull request; see [check names](ci.md#check-names).
 [Run 49300569542]: https://github.com/OpenTLV/opentlv-probe/actions/runs/49300569542
 [Run 49300569516]: https://github.com/OpenTLV/opentlv-probe/actions/runs/49300569516
 [release policy]: https://github.com/OpenTLV/.github/blob/main/docs/releases.md
+[environments]: https://api.github.com/repos/OpenTLV/opentlv-probe/environments
+[tags]: https://api.github.com/repos/OpenTLV/opentlv-probe/tags
+[releases]: https://api.github.com/repos/OpenTLV/opentlv-probe/releases
 [Workspace #108]: https://github.com/OpenTLV/opentlv-workspace/issues/108
 [Workspace #111]: https://github.com/OpenTLV/opentlv-workspace/issues/111

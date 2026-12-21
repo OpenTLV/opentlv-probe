@@ -23,7 +23,9 @@ cleanup ([#18]), evaluate each observation, and write a JSON report that
 validates against the published [report schema](docs/report.md), with the
 exit code as the CI result ([#21]), as described in [usage](#usage). The
 [development readiness](docs/governance.md#development-readiness) record
-lists the bootstrap evidence and the deferred release work.
+lists the bootstrap evidence. [Releasing](docs/releasing.md) describes the
+release workflow and the wheel, source distribution, and checksums that a
+release will carry; the publisher settings are not configured yet.
 
 The design below was approved in [#16]. Phase 2 of [#16] delivers the first
 minimal runner, and its child issues track each part. Loading, selection,
@@ -248,10 +250,11 @@ imports or runs Corpus contributor tools.
 | `src/opentlv_probe/report/` | The JSON Schemas of the [report](docs/report.md) versions |
 | `src/opentlv_probe/declarations/` | The JSON Schema and examples of the [known-defect declaration contract] |
 | `tests/` | Tests and Probe-owned stub responses for the external Corpus snapshot |
+| `scripts/` | The release asset tool, which builds, verifies, and attaches the release assets; see [releasing](docs/releasing.md) |
 | `pyproject.toml` | Package metadata, the runtime dependency, and the command entry point |
-| `docs/` | The adapter protocol, report, and known-defect declaration specifications, contributor documentation, and the governance record |
+| `docs/` | The adapter protocol, report, and known-defect declaration specifications, contributor and release documentation, and the governance record |
 | `LICENSES/` | License texts referenced by the SPDX metadata |
-| `.github/` | Workflows and Dependabot configuration |
+| `.github/` | Workflows, including Full CI and the Release workflow, and Dependabot configuration |
 
 ## Development
 

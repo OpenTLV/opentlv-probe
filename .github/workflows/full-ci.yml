@@ -1,0 +1,112 @@
+# SPDX-FileCopyrightText: 2026 Marek Cingel
+# SPDX-License-Identifier: MIT
+
+# Full CI for one exact candidate revision: the commit of the run. Runs the
+# required quality gate first, then the workflow analyzers with the online
+# audits, and ends with the `full-ci` job, which passes only when both
+# passed and records the validated revision. A release workflow calls this
+# workflow for its candidate with the release version, so the quality gate
+# also uploads the tested release assets. See docs/ci.md#full-ci.
+name: Full CI
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      release-version:
+        description: >-
+          Release version (without v) whose package version pyproject.toml
+          must declare; the tested assets are then uploaded
+        type: string
+        default: ''
+    outputs:
+      candidate-sha:
+        description: The full commit SHA that Full CI validated
+        value: ${{ jobs.full-ci.outputs.candidate-sha }}
+
+permissions:
+  contents: read
+
+# Every run validates its own candidate and is never cancelled. A called
+# workflow sees the caller's run ID, so the group names this workflow
+# literally.
+concurrency:
+  group: full-ci-${{ github.run_id }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+# Both reusable workflows load from the commit of the run, with `./` as with
+# `$/`. actionlint 1.7.12 rejects `$/`, so each call uses `./` with a
+# zizmor exception for self-repository. See docs/ci.md#suppressions.
+jobs:
+  quality:
+    uses: ./.github/workflows/quality.yml  # zizmor: ignore[self-repository]
+    with:
+      release-version: ${{ inputs.release-version }}
+
+  workflow-analyzers:
+    needs: quality
+    uses: ./.github/workflows/workflow-analyzers.yml  # zizmor: ignore[self-repository]
+    with:
+      online: true
+
+  # A skipped job does not fail a workflow, so this job runs after any
+  # result of the others, unless the run is cancelled, and fails unless both
+  # succeeded.
+  full-ci:
+    name: full-ci
+    if: ${{ !cancelled() }}
+    needs: [quality, workflow-analyzers]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      candidate-sha: ${{ steps.evidence.outputs.candidate-sha }}
+    steps:
+      - name: Require both jobs to have passed
+        env:
+          QUALITY: ${{ needs.quality.result }}
+          ANALYZERS: ${{ needs.workflow-analyzers.result }}
+        run: |
+          echo "quality: $QUALITY"
+          echo "workflow-analyzers: $ANALYZERS"
+          [[ "$QUALITY" == success && "$ANALYZERS" == success ]] || {
+            echo "::error::Full CI requires quality and workflow-analyzers to succeed"
+            exit 1
+          }
+      - name: Record the validated revision
+        id: evidence
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+          RELEASE_VERSION: ${{ inputs.release-version }}
+        run: |
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]] || {
+            echo "::error::The candidate SHA $GITHUB_SHA is not a full commit SHA"
+            exit 1
+          }
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            main_candidate=yes
+          else
+            main_candidate=no
+          fi
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          echo "candidate-sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          {
+            echo '## Full CI evidence'
+            echo
+            echo '| Field | Value |'
+            echo '| --- | --- |'
+            echo "| Repository | \`$GITHUB_REPOSITORY\` |"
+            echo "| Candidate SHA | \`$GITHUB_SHA\` |"
+            echo "| Ref | \`$GITHUB_REF\` |"
+            echo "| Main candidate | $main_candidate |"
+            echo "| Event | \`$EVENT_NAME\` |"
+            echo "| Workflow | \`$WORKFLOW_REF\` |"
+            echo "| Run | $run_url, attempt $GITHUB_RUN_ATTEMPT |"
+            echo "| Release version | ${RELEASE_VERSION:-none} |"
+            echo '| quality | success, with the release assets built, verified, installed, and tested |'
+            echo '| workflow-analyzers | success, with the online audits |'
+          } >> "$GITHUB_STEP_SUMMARY"

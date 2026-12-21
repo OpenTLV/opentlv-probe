@@ -168,8 +168,20 @@ place of `.venv`.
 - Run a single module from the repository root with, for example,
   `python -m unittest discover --start-directory tests --pattern test_canonical.py`.
 
-The `quality` job runs the same commands; see
-[continuous integration](ci.md#quality).
+The `quality` job runs the tests against the wheel of the verified
+[release assets](releasing.md#asset-contract) instead of `pip install .`;
+see [continuous integration](ci.md#quality). To do the same locally, from a
+clean checkout with `.venv-test` active:
+
+```sh
+python -B scripts/release_assets.py build --output build/release-assets
+python -B scripts/release_assets.py verify --dir build/release-assets --sha "$(git rev-parse HEAD)"
+python -m pip install --force-reinstall --no-deps --no-index build/release-assets/*.whl
+```
+
+`build` refuses a checkout with uncommitted or untracked files and an output
+directory that is not empty. `test_release_assets.py` needs Git, and the
+locked `flit-core` of `requirements-test.txt` in the running environment.
 
 ### What the tests cover
 
@@ -193,6 +205,7 @@ The `quality` job runs the same commands; see
 | `test_phase1.py` | Installed console script, all 18 default conformance checks, scripted observations, request contents, report schema and reproduction command |
 | `test_known_defect_cli.py` | The known-defect policy through the installed console script on the 18 default conformance checks, with synthetic mismatches and their declarations: exact reviewed and proposed declarations, fixed defects, changed observations, a changed definition digest, missing evidence, `bad-request` responses, crashes, and timeouts, each without and with the declarations, with the same requests and evidence, exit codes and reasons, and reports valid against the installed schemas |
 | `test_cli.py` | The `select` command, its output and exit codes, the module entry point, and that no Corpus contributor tool runs |
+| `test_release_assets.py` | The [release asset tool](releasing.md#asset-contract) on a minimal committed copy of the package: release and package versions, reproducible builds, refusal of dirty checkouts, the exact asset and checksum contract against the candidate, and attaching assets to a Release through a simulated GitHub CLI |
 
 The symbolic link tests are skipped where the account cannot create
 symbolic links, such as Windows without the privilege or Developer Mode, and
