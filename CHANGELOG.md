@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-rc.1] - 2026-12-21
+
 ### Changed
 
 - Described Probe in the README as the planned generic Corpus test runner, with its responsibilities, Python 3.11+ baseline, command-line interface, experimental and unstable Python API, test execution steps, and exit codes, and stated that none of it is implemented yet. (#17)
@@ -38,4 +40,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added editor, line ending, and ignore rules for every platform. (#5)
 - Documented the repository scope and status, development, licensing, and continuous integration. (#4)
 
-[Unreleased]: https://github.com/OpenTLV/opentlv-probe/commits/main
+[Unreleased]: https://github.com/OpenTLV/opentlv-probe/compare/v0.1.0-rc.1...HEAD
+[0.1.0-rc.1]: https://github.com/OpenTLV/opentlv-probe/releases/tag/v0.1.0-rc.1
