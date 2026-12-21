@@ -419,10 +419,8 @@ publication its security policy does not yet permit.
   the members, their values, or the matching rules of a version, including
   a new optional member, needs a new contract version. A consumer must
   check `schema` and refuse an identity that it does not read.
-- **Before the first release.** Probe has no release yet. Until a release
-  reads version 1, a correction to version 1 is still possible. Each one is
-  listed in the changelog, and a producer that pins a Probe revision keeps
-  the exact schema of that revision.
+- **Published schema.** Probe first shipped declaration version 1 in
+  `v0.1.0-rc.1`. A producer can pin the declaration schema to that tag.
 
 ## Examples
 

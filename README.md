@@ -13,7 +13,7 @@ contains no format-specific logic and no adapter for a concrete library.
 
 ## Status
 
-Probe is under development and has no release. The installable package
+The installable Probe package
 provides the `opentlv-probe` command-line interface and an experimental
 Python API. They load one collection of a Corpus snapshot offline, validate
 it, verify its definition digests, project its lifecycle, and select its
@@ -23,9 +23,10 @@ cleanup ([#18]), evaluate each observation, and write a JSON report that
 validates against the published [report schema](docs/report.md), with the
 exit code as the CI result ([#21]), as described in [usage](#usage). The
 [development readiness](docs/governance.md#development-readiness) record
-lists the bootstrap evidence. [Releasing](docs/releasing.md) describes the
-release workflow and the wheel, source distribution, and checksums that a
-release will carry; the publisher settings are not configured yet.
+lists the bootstrap evidence. The [release guide](docs/releasing.md)
+explains how to verify the signed tag, wheel and source distribution and
+install the verified wheel. Packages are available from the
+[GitHub Releases page](https://github.com/OpenTLV/opentlv-probe/releases).
 
 The design below was approved in [#16]. Phase 2 of [#16] delivers the first
 minimal runner, and its child issues track each part. Loading, selection,

@@ -12,8 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-21
+
 ### Changed
 
+- Promote the CLI, adapter protocol v1, report schemas v1 and v2, and known-defect declaration contract v1 from `0.1.0-rc.1` to the first stable release. (#34)
 - Documented the verified signing identity, published asset checksums, provenance and release workflow checks for the first Probe prerelease. (#35)
 
 ## [0.1.0-rc.1] - 2026-12-21
@@ -44,5 +47,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added editor, line ending, and ignore rules for every platform. (#5)
 - Documented the repository scope and status, development, licensing, and continuous integration. (#4)
 
-[Unreleased]: https://github.com/OpenTLV/opentlv-probe/compare/v0.1.0-rc.1...HEAD
+[Unreleased]: https://github.com/OpenTLV/opentlv-probe/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/OpenTLV/opentlv-probe/compare/v0.1.0-rc.1...v0.1.0
 [0.1.0-rc.1]: https://github.com/OpenTLV/opentlv-probe/releases/tag/v0.1.0-rc.1

@@ -10,7 +10,7 @@ build-backend = "flit_core.buildapi"
 
 [project]
 name = "opentlv-probe"
-version = "0.1.0rc1"
+version = "0.1.0"
 description = "Generic test runner for the OpenTLV Corpus"
 readme = "README.md"
 requires-python = ">=3.11"
