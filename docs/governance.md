@@ -266,10 +266,10 @@ jobs that pull requests report keep the names `quality` and
 | Setting | Status |
 | --- | --- |
 | Release App `opentlv-release` installed on this repository, with a private key for this repository | Pending maintainer approval |
-| `release` environment limited to the **Branch** rule `main` | Pending maintainer approval |
-| Environment variables `RELEASE_APP_CLIENT_ID` and `RELEASE_SIGNING_FINGERPRINT`; secrets `RELEASE_APP_PRIVATE_KEY` and `RELEASE_SIGNING_KEY` | Pending maintainer approval |
-| Dedicated Probe signing key, its approved fingerprint, owner, and public key | Pending maintainer approval; see [create the signing key](releasing.md#create-the-signing-key) |
-| `immutable-tags` and `create-release-tags` tag rulesets | Pending maintainer approval; see [configure the tag rulesets](releasing.md#configure-the-tag-rulesets) |
+| `release` environment | On 2026-12-21 the deployment branch policy listed one branch, `main`, and no tags. |
+| Environment variables and secrets | On 2026-12-21 the Client ID matched the `opentlv-release` App and the signing fingerprint matched the public key below. The environment listed both `RELEASE_APP_PRIVATE_KEY` and `RELEASE_SIGNING_KEY`. |
+| Dedicated Probe signing key | Marek Cingel owns the [public key](release-signing-key.asc). Local signature verified on 2026-12-21. Maintainer approval of the fingerprint is pending. |
+| Tag rulesets | Verified active on 2026-12-21. [immutable-tags](https://github.com/OpenTLV/opentlv-probe/rules/30104905) blocks updates and deletions for all tags with an empty bypass list. [create-release-tags](https://github.com/OpenTLV/opentlv-probe/rules/30104913) restricts creation of `refs/tags/v*` to the release App (ID `5832221`). The five effective rules for `main` matched the configuration before activation. |
 | Allowed actions: `actions/create-github-app-token`, `actions/upload-artifact`, `actions/download-artifact`, and `actions/attest` at their pinned commits | Pending maintainer approval |
 | Immutable releases | To be kept disabled; not yet verified |
 | Default `GITHUB_TOKEN` permissions | Read-only; see [actions and dependency security](#actions-and-dependency-security) |
@@ -278,10 +278,16 @@ Record each setting with its date, the person who approved it, and its
 evidence when it is configured, and verify that the effective rules for
 `main` are unchanged afterwards.
 
+On 2026-12-21, a fresh GnuPG keyring imported only the repository's
+public key. With automatic key retrieval disabled, GnuPG verified the
+detached signature of the local test file `signing-test.txt` and reported
+`VALIDSIG` for `3D741091C6065686674312C42748F8C5C590E33C`. This is also
+the value of `RELEASE_SIGNING_FINGERPRINT` in the `release` environment.
+
 ### Limits
 
-- No setting above is configured yet, so a dispatch with `publish` on fails
-  before it creates a tag or Release.
+- Publisher App authentication and use of the signing key on a hosted
+  runner still require verification.
 - The release guard, the attestation, the signature, the tag rulesets, the
   Release, and the asset upload have not run on GitHub yet. A rehearsal
   with `publish` off and the first prerelease belong to #35; the first final
