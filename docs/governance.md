@@ -265,14 +265,14 @@ jobs that pull requests report keep the names `quality` and
 
 | Setting | Status |
 | --- | --- |
-| Release App `opentlv-release` installed on this repository, with a private key for this repository | Pending maintainer approval |
+| Release App `opentlv-release` | On 2026-12-21 the maintainer confirmed Probe was selected in installation `183661720`. GitHub reported write access to Contents and Workflows and read access to Metadata. The publish job authenticated with the App and created the release tag. |
 | `release` environment | On 2026-12-21 the deployment branch policy listed one branch, `main`, and no tags. |
 | Environment variables and secrets | On 2026-12-21 the Client ID matched the `opentlv-release` App and the signing fingerprint matched the public key below. The environment listed both `RELEASE_APP_PRIVATE_KEY` and `RELEASE_SIGNING_KEY`. |
 | Dedicated Probe signing key | On 2026-12-21 Marek Cingel compared the fingerprint of his local signing key with the fingerprint on protected `main` and approved `3D741091C6065686674312C42748F8C5C590E33C` for signing Probe releases. See the [public key](release-signing-key.asc) and its [validity dates](releasing.md#signing-key). |
 | Tag rulesets | Verified active on 2026-12-21. [immutable-tags](https://github.com/OpenTLV/opentlv-probe/rules/30104905) blocks updates and deletions for all tags with an empty bypass list. [create-release-tags](https://github.com/OpenTLV/opentlv-probe/rules/30104913) restricts creation of `refs/tags/v*` to the release App (ID `5832221`). The five effective rules for `main` matched the configuration before activation. |
-| Allowed actions: `actions/create-github-app-token`, `actions/upload-artifact`, `actions/download-artifact`, and `actions/attest` at their pinned commits | Pending maintainer approval |
-| Immutable releases | To be kept disabled; not yet verified |
-| Default `GITHUB_TOKEN` permissions | Read-only; see [actions and dependency security](#actions-and-dependency-security) |
+| Allowed actions | On 2026-12-21 the Actions settings required SHA pinning and allowed the commits used by the release workflow for App authentication, artifact upload and download, and attestation. |
+| Immutable releases | The repository settings API reported this feature disabled on 2026-12-21. The publish job attached the assets after it created the Release. The tag rulesets protect the Git tag. |
+| Default `GITHUB_TOKEN` permissions | On 2026-12-21 the workflow permissions API reported read access and pull request approval disabled. |
 
 Record each setting with its date, the person who approved it, and its
 evidence when it is configured, and verify that the effective rules for
@@ -284,14 +284,45 @@ detached signature of the local test file `signing-test.txt` and reported
 `VALIDSIG` for `3D741091C6065686674312C42748F8C5C590E33C`. This is also
 the value of `RELEASE_SIGNING_FINGERPRINT` in the `release` environment.
 
-### Limits
+### Verification of v0.1.0-rc.1
 
-- Publisher App authentication and use of the signing key on a hosted
-  runner still require verification.
-- The release guard, the attestation, the signature, the tag rulesets, the
-  Release, and the asset upload have not run on GitHub yet. A rehearsal
-  with `publish` off and the first prerelease belong to #35; the first final
-  release belongs to #34.
+On 2026-12-21 the release workflow published the first [Probe prerelease](https://github.com/OpenTLV/opentlv-probe/releases/tag/v0.1.0-rc.1)
+from protected `main`. All jobs passed on the first attempt, including Full CI,
+the release gate, attestation and publication. [Publishing run](https://github.com/OpenTLV/opentlv-probe/actions/runs/50773780270).
+
+| Git object | ID |
+| --- | --- |
+| Annotated tag `v0.1.0-rc.1` | `a095c2e751cc2c1c397e95c4d638a3e4586b40a0` |
+| Commit named directly by the tag | `71239e676b4d580ef1ca60443ecb14025a9b3be1` |
+| Candidate tree | `358cc8ea242ab6d6b686b08232d8f3e654765d44` |
+
+A fresh keyring containing only the public key from protected `main`
+verified the tag signature with the approved fingerprint
+`3D741091C6065686674312C42748F8C5C590E33C`. The published release notes
+matched the notes generated from the candidate by the pinned changelog tool.
+
+| Downloaded asset | SHA-256 |
+| --- | --- |
+| `opentlv_probe-0.1.0rc1-py3-none-any.whl` | `63d4c029d8ab9cb4e865191a2b0ad8388a4c2fb4fc16c42a6429818173a8222c` |
+| `opentlv_probe-0.1.0rc1.tar.gz` | `57b95235990d3301c5f08f68d882e0f728da13fa11719ef930447e924095ed62` |
+| `SHA256SUMS` | `216c01995ff44b2a787e43a2209a82cd05fcc1c30eea3c78f888c9b2ec8e6e5d` |
+
+Both packages matched the downloaded checksum file and passed the asset
+verifier against the tagged commit. Independent attestation verification
+bound both digests to `.github/workflows/release.yml` at that commit on
+`refs/heads/main` and required GitHub-hosted runners.
+
+The following dispatches used `publish=false`. GitHub skipped attestation
+and publication in all four runs.
+
+| Workflow run | Observed result |
+| --- | --- |
+| [Release preview](https://github.com/OpenTLV/opentlv-probe/actions/runs/50771664377) | The reviewed candidate, Full CI and the release gate passed for `0.1.0-rc.1`. |
+| [Stale candidate](https://github.com/OpenTLV/opentlv-probe/actions/runs/50772594342) | The candidate check rejected `3ad7a48` because the dispatch commit was `71239e6`. |
+| [Version mismatch](https://github.com/OpenTLV/opentlv-probe/actions/runs/50773003618) | The SHA check passed. The package check rejected `0.1.0` because the candidate declared `0.1.0rc1`. |
+| [Dispatch from a test branch](https://github.com/OpenTLV/opentlv-probe/actions/runs/50773307516) | The candidate check rejected the branch even though its commit and requested version matched the successful preview. |
+
+Issue #34 tracks the first stable release.
 
 ## Licensing
 
@@ -345,7 +376,7 @@ listed under [ruleset](#ruleset) and
 
 ### Deferred release work
 
-No Probe release exists. On 2026-12-14, the API reported no tags, no GitHub
+On 2026-12-14, the API reported no tags, no GitHub
 Releases, and no deployment environments, and the ruleset inventory,
 including organization rules, contained only the `main` ruleset. The
 bootstrap provisioned no publication credentials or signing material.
@@ -370,8 +401,8 @@ the release workflow, and the release content do.
 
 This table is the state of 2026-12-14. Issue #35 added Full CI, the Release
 workflow, the release assets, and the changelog CLI integration; the
-[releases](#releases) section records their current state and the settings
-that publication still needs.
+[releases](#releases) section records the publisher settings and the
+verified first prerelease.
 
 ### Workspace integration
 
@@ -409,8 +440,8 @@ pull request; see [check names](ci.md#check-names).
   repository.
 - The issue chooser of this repository was not inspected separately, and
   the security reporting and support link targets were not opened.
-- The persistence of the fork pull request approval setting and the entries
-  of the external action allowlist were not checked.
+- The persistence of the fork pull request approval setting still needs
+  verification.
 - The empty bypass list of the `main` ruleset rests on the maintainer's
   authenticated reading, because an unauthenticated response omits it.
 - No negative enforcement test has been performed on `main`; see
@@ -423,8 +454,6 @@ pull request; see [check names](ci.md#check-names).
 - The `dependencies` label does not exist yet.
 - The clean checkout was verified locally on Windows only; Linux is
   covered by CI, and macOS was not checked.
-- The release workflow exists, but its publisher settings are not
-  configured and it has not run yet; see [releases](#releases).
 
 [adoption guide]: https://github.com/OpenTLV/.github/blob/main/docs/adoption.md
 [governance baseline]: https://github.com/OpenTLV/.github/blob/main/docs/governance.md
