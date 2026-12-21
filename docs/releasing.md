@@ -339,14 +339,19 @@ Limits of recovery:
 
 ## Signing key
 
-No Probe signing key is approved yet. Until a maintainer records the
-fingerprint of the approved key and commits its public key as
-`docs/release-signing-key.asc`, as [create the signing key](#create-the-signing-key)
-describes, no release can be published or verified. When the key is
-rotated, this section keeps the earlier fingerprints and their validity
-periods, so that earlier tags can still be verified. Compare the fingerprint
-with this page on protected `main`, not with files inside the release being
-checked.
+| Probe release signing key | Value |
+| --- | --- |
+| Public key | [Download the ASCII-armored Ed25519 key](release-signing-key.asc) |
+| Fingerprint | `3D741091C6065686674312C42748F8C5C590E33C` |
+| Owner | Marek Cingel |
+| Created | 2026-12-21 |
+| Expires | 2027-12-21 |
+
+Use the fingerprint on protected `main` to verify a release tag. The
+[publisher configuration](governance.md#publisher-configuration) records
+the test signature and approval status. Before the first release, the
+maintainer must record approval of this fingerprint. On rotation, keep
+each earlier fingerprint and validity period here for verifying older tags.
 
 ## Verify a release
 
