@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Documented the verified signing identity, published asset checksums, provenance and release workflow checks for the first Probe prerelease. (#35)
+
 ## [0.1.0-rc.1] - 2026-12-21
 
 ### Changed
