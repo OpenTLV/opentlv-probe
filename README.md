@@ -254,7 +254,9 @@ It writes an ordinary report of the new run and a separate
 [replay record](docs/replay.md#replay-record), and never changes the source
 report. When an input is missing or changed, no adapter starts. The exit code
 describes the reproduction and not conformance: a reproduced mismatch exits
-with 0 and still has the verdict `fail`. Use `run` to decide conformance.
+with 0 and still has the verdict `fail`. Use `run` to decide conformance. The
+[replay guide](docs/replay-guide.md) has examples for every report version that
+run with the stub adapter.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -329,7 +331,7 @@ imports or runs Corpus contributor tools.
 | `tests/` | Tests and Probe-owned stub responses for the external Corpus snapshot |
 | `scripts/` | The release asset tool, which builds, verifies, and attaches the release assets; see [releasing](docs/releasing.md) |
 | `pyproject.toml` | Package metadata, the runtime dependency, and the command entry point |
-| `docs/` | The adapter protocol, report, offline report reader, replay, and known-defect declaration specifications, the execution boundary, contributor and release documentation, and the governance record |
+| `docs/` | The adapter protocol, report, offline report reader, replay, and known-defect declaration specifications, the replay guide, the execution boundary, contributor and release documentation, and the governance record |
 | `LICENSES/` | License texts referenced by the SPDX metadata |
 | `.github/` | Workflows, including Full CI and the Release workflow, and Dependabot configuration |
 

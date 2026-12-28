@@ -11,7 +11,8 @@ or 3 provides, when each part can be verified, how a full or a focused replay
 runs, and what its result means ([#68], part of [#48]).
 
 Probe implements the commands `preflight` ([#69]) and `replay` with its
-record ([#70]). [#71] verifies and documents the workflows.
+record ([#70]). The [replay guide](replay-guide.md) shows full and focused
+replays with examples that you can run ([#71]).
 
 The key words "must", "must not", "should", and "may" are to be
 interpreted as described in [RFC 2119].
