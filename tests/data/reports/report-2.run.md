@@ -126,6 +126,8 @@ Derived from a saved report, which remains the evidence for every value.
 - declarations:
   - declaration 0: `outcome stale, cause observation-changed`
   - declaration 1: `outcome matched, cause null (the declaration is not stale)`
+- groups: `not recorded`
+- not_judged: `not recorded`
 
 ### Checks
 

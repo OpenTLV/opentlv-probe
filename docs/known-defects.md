@@ -75,7 +75,9 @@ API provides:
 invalid one before it starts the adapter, applies the declarations, and
 writes [report version 2][report declarations], which records the
 document, the outcome of each declaration, and the disposition of each
-finding ([#32]). Without the option, `run` reads no declarations, writes
+finding ([#32]). With `--report-version 3`, it writes
+[report version 3](report.md#editions-and-requests) instead, which records the
+same. Without either option, `run` reads no declarations, writes
 report version 1, and every finding in its report is `unresolved`.
 
 The installed command line is verified in CI with synthetic mismatches and
@@ -361,7 +363,7 @@ The report records the declarations that were read, the outcome of each
 declaration, and the disposition of each finding. Because the objects of
 report version 1 are closed, they are recorded in
 [report version 2][report declarations], which Probe writes whenever a
-document is given.
+document is given, unless version 3 is requested, which records them too.
 
 ## Matching examples
 

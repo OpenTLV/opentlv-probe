@@ -1,13 +1,14 @@
 # SPDX-FileCopyrightText: 2026 Marek Cingel
 # SPDX-License-Identifier: MIT
 
-"""The report schema, the report document, and the CI result.
+"""The report schemas, the report document, and the CI result.
 
 The sessions here are built directly from execution results, without an
 adapter process, so that each condition of the CI result can be combined
 with the others. `test_run` runs the same paths with the stub adapter.
 Report version 2 is compared with version 1 of the same sessions, so that
-the tests show that declarations never change the evidence.
+the tests show that declarations never change the evidence. Every report
+that `build` returns is also built as version 3 and compared with it.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from helpers import REGISTRY, SNAPSHOT, SnapshotCopy, demo_assertion
 from jsonschema import Draft202012Validator
 
 from opentlv_probe import (
+    GROUPED_REPORT_SCHEMA,
     KNOWN_DEFECTS_REPORT_SCHEMA,
     PROTOCOL_VERSIONS,
     REPORT_SCHEMA,
@@ -58,6 +60,7 @@ from opentlv_probe.adapter import parse_handshake
 SCHEMAS = files("opentlv_probe") / "report" / "schemas"
 SCHEMA_FILE = SCHEMAS / "report-1.schema.json"
 SCHEMA_FILE_2 = SCHEMAS / "report-2.schema.json"
+SCHEMA_FILE_3 = SCHEMAS / "report-3.schema.json"
 DECLARATIONS_SCHEMA = files("opentlv_probe") / "declarations" / "schemas" / "known-defects-1.schema.json"
 KNOWN_DEFECTS_1 = "urn:opentlv:probe:schema:known-defects:1"
 DEMO = "urn:opentlv:corpus:standard:demo:1"
@@ -90,6 +93,8 @@ ADDED = {
     "counts": ("known", "unresolved"),
     "check": ("declaration",),
 }
+# The members that report version 3 adds to version 2.
+ADDED_3 = {"document": (), "implementation": ("groups", "not_judged"), "counts": (), "check": ("standard",)}
 
 
 def declaration(
@@ -116,21 +121,31 @@ def document_bytes(*declarations: dict[str, Any]) -> bytes:
     return json.dumps({"schema": KNOWN_DEFECTS_1, "declarations": list(declarations)}).encode("utf-8")
 
 
-def version_1(document: dict[str, Any]) -> dict[str, Any]:
-    """Return a report version 2 without the members that version 2 adds."""
+def without(document: dict[str, Any], schema: str, added: dict[str, tuple[str, ...]]) -> dict[str, Any]:
+    """Return a report with another schema identity and without the members that a version adds."""
     result = copy.deepcopy(document)
-    result["schema"] = REPORT_SCHEMA
-    for name in ADDED["document"]:
+    result["schema"] = schema
+    for name in added["document"]:
         del result[name]
     for implementation in result["implementations"]:
-        for name in ADDED["implementation"]:
+        for name in added["implementation"]:
             del implementation[name]
-        for name in ADDED["counts"]:
+        for name in added["counts"]:
             del implementation["counts"][name]
         for check in implementation["checks"]:
-            for name in ADDED["check"]:
+            for name in added["check"]:
                 del check[name]
     return result
+
+
+def version_1(document: dict[str, Any]) -> dict[str, Any]:
+    """Return a report version 2 without the members that version 2 adds."""
+    return without(document, REPORT_SCHEMA, ADDED)
+
+
+def version_2(document: dict[str, Any]) -> dict[str, Any]:
+    """Return a report version 3 without the members that version 3 adds."""
+    return without(document, KNOWN_DEFECTS_REPORT_SCHEMA, ADDED_3)
 
 
 def completed(check: Check, number: int, observation: dict[str, Any], **diagnostics: str) -> CheckExecution:
@@ -189,7 +204,25 @@ class ReportTestCase(unittest.TestCase):
         self.assertEqual(report.document["ci"]["result"], report.result.value)
         self.assertEqual(report.document["ci"]["exit_code"], report.exit_code)
         self.assertEqual(report.document["ci"]["reasons"], [reason.value for reason in report.reasons])
+        self.assert_version_3(report, build_report(
+            snapshot, SelectionPolicy(), selection, sessions, report_version=3, **options
+        ))
         return report
+
+    def assert_version_3(self, report: Any, third: Any) -> None:
+        """Version 3 has the same evidence and result, with or without declarations."""
+        self.assertIsNone(report_error(third.document), third.to_json())
+        self.assertEqual(third.document["schema"], GROUPED_REPORT_SCHEMA)
+        self.assertEqual((third.result, third.reasons, third.groups), (report.result, report.reasons, report.groups))
+        second = version_2(third.document)
+        if report.document["schema"] == REPORT_SCHEMA:
+            self.assertIsNone(second["known_defects"])
+            for implementation in second["implementations"]:
+                self.assertEqual(implementation["declarations"], [])
+                self.assertEqual({check["declaration"] for check in implementation["checks"]} - {None}, set())
+            second = version_1(second)
+        self.assertEqual(second, report.document)
+        self.assertEqual([item["groups"] for item in third.document["implementations"]], list(third.groups))
 
     def passing(self) -> list[CheckExecution]:
         return [completed(check, number, ACCEPT) for number, check in enumerate(self.checks, start=1)]
@@ -458,7 +491,7 @@ class DocumentTest(ReportTestCase):
 
     def test_unsupported_schema_identity(self) -> None:
         document = self.build(session(self.passing())).document
-        for identity in ("urn:opentlv:probe:schema:report:3", None, 1):
+        for identity in ("urn:opentlv:probe:schema:report:4", None, 1):
             with self.subTest(identity=identity):
                 changed = dict(document, schema=identity)
                 self.assertIn("unsupported report schema identity", report_error(changed) or "")
@@ -754,9 +787,10 @@ def read_schema(file: Any) -> Any:
 
 class SchemaTest(unittest.TestCase):
     def test_schemas_are_published_with_their_identities(self) -> None:
-        self.assertEqual(REPORT_SCHEMAS, (REPORT_SCHEMA, KNOWN_DEFECTS_REPORT_SCHEMA))
-        self.assertEqual(sorted(entry.name for entry in SCHEMAS.iterdir()), ["report-1.schema.json", "report-2.schema.json"])
-        for identity, file in zip(REPORT_SCHEMAS, (SCHEMA_FILE, SCHEMA_FILE_2), strict=True):
+        self.assertEqual(REPORT_SCHEMAS, (REPORT_SCHEMA, KNOWN_DEFECTS_REPORT_SCHEMA, GROUPED_REPORT_SCHEMA))
+        published = (SCHEMA_FILE, SCHEMA_FILE_2, SCHEMA_FILE_3)
+        self.assertEqual(sorted(entry.name for entry in SCHEMAS.iterdir()), [file.name for file in published])
+        for identity, file in zip(REPORT_SCHEMAS, published, strict=True):
             with self.subTest(identity):
                 schema = read_schema(file)
                 Draft202012Validator.check_schema(schema)
@@ -765,7 +799,7 @@ class SchemaTest(unittest.TestCase):
                 self.assertEqual(schema["properties"]["schema"], {"const": identity})
 
     def test_schemas_are_self_contained_and_closed(self) -> None:
-        for file in (SCHEMA_FILE, SCHEMA_FILE_2):
+        for file in (SCHEMA_FILE, SCHEMA_FILE_2, SCHEMA_FILE_3):
             with self.subTest(file.name):
                 self.assert_self_contained_and_closed(read_schema(file))
 
@@ -842,6 +876,28 @@ class SchemaTest(unittest.TestCase):
                 old, new = find(first), find(second)
                 self.assertEqual([item for item in new["required"] if item not in ADDED[name]], old["required"])
                 self.assertEqual([item for item in new["properties"] if item not in ADDED[name]], list(old["properties"]))
+
+    def test_version_3_only_adds_members_to_version_2(self) -> None:
+        second, third = read_schema(SCHEMA_FILE_2), read_schema(SCHEMA_FILE_3)
+        definitions = third["$defs"]
+        for name in ("standard", "combination", "group"):
+            del definitions[name]
+        # Version 3 defines the counts once, for sessions and groups, and permits no known-defect document.
+        definitions["implementation"]["properties"]["counts"] = definitions.pop("counts")
+        nullable = third["properties"]["known_defects"]
+        self.assertEqual(nullable["anyOf"][1], {"type": "null"})
+        third["properties"]["known_defects"] = nullable["anyOf"][0]
+        for name in ("implementation", "check"):
+            for member in ADDED_3[name]:
+                definitions[name]["required"].remove(member)
+                del definitions[name]["properties"][member]
+        for schema in (second, third):
+            for member in ("$id", "title", "description"):
+                del schema[member]
+            del schema["properties"]["schema"]
+            schema["properties"]["known_defects"].pop("description", None)
+            del schema["$defs"]["implementation"]["properties"]["declarations"]["description"]
+        self.assertEqual(third, second)
 
 
 if __name__ == "__main__":

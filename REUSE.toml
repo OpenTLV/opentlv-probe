@@ -27,6 +27,11 @@ path = [
   "tests/data/reports/report-2.json",
   "tests/data/reports/report-2.run.md",
   "tests/data/reports/report-2.run.txt",
+  "tests/data/reports/report-3.check.md",
+  "tests/data/reports/report-3.check.txt",
+  "tests/data/reports/report-3.json",
+  "tests/data/reports/report-3.run.md",
+  "tests/data/reports/report-3.run.txt",
   "tests/data/reports/report-special.check.md",
   "tests/data/reports/report-special.json",
   "tests/data/reports/report-special.run.md",
@@ -70,6 +75,7 @@ path = [
   # Report schemas (JSON), which have no comment syntax. See docs/report.md.
   "src/opentlv_probe/report/schemas/report-1.schema.json",
   "src/opentlv_probe/report/schemas/report-2.schema.json",
+  "src/opentlv_probe/report/schemas/report-3.schema.json",
 ]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Marek Cingel"

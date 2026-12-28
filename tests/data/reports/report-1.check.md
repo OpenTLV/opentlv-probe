@@ -9,6 +9,7 @@ Derived from a saved report, which remains the evidence for every value.
 - key: `"first"`
 - digest: `"sha256:cc2c70cc299189305ecb7573002baaf2a2e089a493c8900822bce5aeba66e701"`
 - state: `active`
+- standard: `not recorded`
 - request:
   - operation: `"decode"`
   - strictness: `"strict"`

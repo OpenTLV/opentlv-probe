@@ -157,10 +157,21 @@ name their document with `--known-defects`. Probe refuses an invalid
 document before it starts the adapter, with exit code 2 and no report.
 With the option, the report has version 2 and records each declaration,
 its outcome, and the disposition of each finding; without it, the report
-has version 1, as before:
+has version 1:
 
 ```sh
 opentlv-probe run --corpus path/to/opentlv-corpus --known-defects known-defects.json --report report.json -- path/to/adapter
+```
+
+With `--report-version 3`, with or without `--known-defects`, the report has
+version 3. It also records the edition of each check and the counts of each
+[edition and request](docs/report.md#editions-and-requests), and lists those
+without a judged check. An exit code of 0 does not mean that every edition and
+request was judged, so for every report version, standard error lists
+those that were not:
+
+```sh
+opentlv-probe run --corpus path/to/opentlv-corpus --report-version 3 --report report.json -- path/to/adapter
 ```
 
 `select` loads and verifies the collection the same way and lists the

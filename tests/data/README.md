@@ -55,10 +55,12 @@ When changing the pin, follow the
 [update procedure](../../docs/execution-boundary.md#update-the-baseline).
 
 `reports/` holds one saved report of each version and the output of
-`inspect` for the run and for one check. The reports are two
+`inspect` for the run and for one check. Versions 1 and 2 are two
 [reference runs](../../docs/execution-boundary.md#reference-runs) with
 invented paths and versions; version 1 also has invented diagnostics that
-imitate a result and contain a control character. They need no Corpus
+imitate a result and contain a control character. Version 3 is a run of the
+stub on the two synthetic editions of `test_report_groups.py`, also with
+invented paths. They need no Corpus
 checkout. `report-special.json` is a third one, a run of version 1 without
 judged checks, with invented text that contains Markdown, HTML, and control
 characters. The `.run.md` and `.check.md` files are the output with

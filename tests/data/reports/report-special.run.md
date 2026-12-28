@@ -91,6 +91,8 @@ Derived from a saved report, which remains the evidence for every value.
   - known: `not recorded`
   - unresolved: `not recorded`
 - declarations: `not recorded`
+- groups: `not recorded`
+- not_judged: `not recorded`
 
 ### Checks
 

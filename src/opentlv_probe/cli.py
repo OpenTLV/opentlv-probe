@@ -8,8 +8,11 @@ selects its checks, runs them in one session of an adapter, evaluates
 every observation, and writes the JSON report. With `--known-defects`, it
 also reads a known-defect document, refuses an invalid one before it
 starts the adapter, matches its declarations, and writes report version 2;
-without it, it writes report version 1. Its exit code is the CI result of
-the report:
+without it, it writes report version 1. With `--report-version 3`, it
+writes report version 3 in both cases, which records the results of each
+edition and request. Standard error always lists each selected combination
+of edition, rule set, and request without a judged check. The exit code is
+the CI result of the report, which this list never changes:
 
 - 0: successful, judged execution.
 - 1: failed execution or insufficient evidence, including zero judged
@@ -164,6 +167,15 @@ def _parser() -> argparse.ArgumentParser:
             "The report then has version 2 and records each declaration and its outcome"
         ),
     )
+    run_parser.add_argument(
+        "--report-version",
+        type=int,
+        choices=(3,),
+        help=(
+            "write report version 3, with or without --known-defects. It also records the results of each "
+            "edition and request (default: version 2 with --known-defects, otherwise version 1)"
+        ),
+    )
     for name, default, what in (
         ("handshake", defaults.handshake_timeout, "the handshake"),
         ("response", defaults.response_timeout, "each response"),
@@ -197,12 +209,12 @@ def _parser() -> argparse.ArgumentParser:
         (
             "validate",
             "check that a saved report is valid and consistent",
-            "Read a saved report of version 1 or 2 offline and check its schema and its consistency.",
+            "Read a saved report of version 1, 2, or 3 offline and check its schema and its consistency.",
         ),
         (
             "inspect",
             "show a saved report, or one of its checks",
-            "Read and validate a saved report of version 1 or 2 offline, and show the run or one check.",
+            "Read and validate a saved report of version 1, 2, or 3 offline, and show the run or one check.",
         ),
     ):
         reader_parser = commands.add_parser(
@@ -345,6 +357,17 @@ def _print_declarations(document: dict[str, Any], implementation: dict[str, Any]
     print(f"declarations: {summary}", file=err)
 
 
+def _print_not_judged(groups: list[dict[str, Any]], err: TextIO) -> None:
+    """List each combination of edition, rule set, and request without a judged check."""
+    for group in groups:
+        counts = group["counts"]
+        if counts["judged"]:
+            continue
+        found = ", ".join(f"{counts[name]} {label}" for name, label in _COUNTS[5:] if counts[name])
+        names = " ".join((*group["standard"].values(), *group["request"].values()))
+        print(f"not judged: {names}: {counts['selected']} selected, {found}", file=err)
+
+
 def _run(arguments: argparse.Namespace, argv: Sequence[str], out: TextIO, err: TextIO) -> int:
     try:
         report_path = _report_path(arguments.report)
@@ -383,6 +406,7 @@ def _run(arguments: argparse.Namespace, argv: Sequence[str], out: TextIO, err: T
         command=[PROGRAM, *argv],
         known_defects=known_defects,
         known_defects_path=arguments.known_defects,
+        report_version=arguments.report_version,
     )
     # Validate exactly the text that would be written, so that an invalid
     # report is never published.
@@ -408,12 +432,13 @@ def _run(arguments: argparse.Namespace, argv: Sequence[str], out: TextIO, err: T
         return EXIT_FAILURE
 
     implementations = cast(list[dict[str, Any]], report.document["implementations"])
-    for implementation in implementations:
+    for implementation, groups in zip(implementations, report.groups, strict=True):
         counts = cast(dict[str, int], implementation["counts"])
         summary = ", ".join(f"{counts[name]} {label}" for name, label in _COUNTS)
         if known_defects is not None:
             summary += f", {counts['known']} known, {counts['unresolved']} unresolved"
         print(f"summary: {summary}", file=err)
+        _print_not_judged(groups, err)
         if known_defects is not None:
             _print_declarations(cast(dict[str, Any], report.document), implementation, err)
     if snapshot.collection is Collection.EXAMPLE:

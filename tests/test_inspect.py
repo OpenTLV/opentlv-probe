@@ -29,7 +29,7 @@ from opentlv_probe.reader import read_report
 from opentlv_probe.views import check_view, run_view
 
 SAVED = DATA / "reports"
-CHECKS = {1: "demo.flat.000001/first", 2: "demo.flat.000002/decode"}
+CHECKS = {1: "demo.flat.000001/first", 2: "demo.flat.000002/decode", 3: "demo.flat.000003/find-last"}
 SPECIAL = "demo.flat.000009/decode"
 """A check of `report-special.json`, whose text contains Markdown, HTML, and control characters."""
 
@@ -99,7 +99,7 @@ class SavedReportTest(InspectTestCase):
                     self.assertEqual(result.stdout.decode("utf-8"), expected.decode("utf-8"))
             self.assertEqual(path.read_bytes(), source.read_bytes())
             self.assertEqual(path.stat().st_mtime_ns, before.st_mtime_ns)
-        names = ["report-1.json", "report-2.json", "report-special.json"]
+        names = ["report-1.json", "report-2.json", "report-3.json", "report-special.json"]
         self.assertEqual(sorted(item.name for item in self.directory.iterdir()), names)
 
     def test_the_exit_code_is_not_the_recorded_result(self) -> None:
@@ -145,6 +145,23 @@ class ViewTest(InspectTestCase):
         self.assertIn("\n  exit_status: null (the adapter did not start)\n", self.view(REPORTS["start-failed"]))
         timeout = self.view(REPORTS["timeout"])
         self.assertIn("\n  exit_status: null (Probe terminated the adapter)\n", timeout)
+
+    def test_groups_are_shown_only_where_they_are_recorded(self) -> None:
+        for name in ("success-v1", "success-v2"):
+            out = self.view(REPORTS[name])
+            self.assertIn("\n  groups: not recorded\n  not_judged: not recorded\n", out)
+            check_id = session(REPORTS[name])["checks"][0]["check_id"]
+            self.assertIn("\n  standard: not recorded\n", self.view(REPORTS[name], "--check", check_id))
+        document = json.loads(json.dumps(REPORTS["editions-v3"]))
+        session(document).update(checks=[], groups=[], not_judged=[])
+        session(document)["counts"] = dict.fromkeys(session(document)["counts"], 0)
+        session(document)["declarations"] = []
+        document["known_defects"] = None
+        document["selection"]["checks"] = 0
+        document["ci"] = {"result": "failure", "exit_code": 1, "reasons": ["no-judged-checks"]}
+        out = self.view(document)
+        self.assertIn("\nDeclarations: null (no known-defect document was given)\n", out)
+        self.assertIn("\n  groups: []\n  not_judged: []\n  checks: []\n", out)
 
     def test_a_report_without_a_session(self) -> None:
         out = self.view(REPORTS["unusable-collection"])
@@ -240,7 +257,7 @@ class ExitCodeTest(InspectTestCase):
             )
 
     def test_unsupported_report(self) -> None:
-        path = self.write({"schema": "urn:opentlv:probe:schema:report:3"})
+        path = self.write({"schema": "urn:opentlv:probe:schema:report:4"})
         code, out, err = run("validate", path)
         self.assertEqual((code, out), (1, ""))
         self.assertIn("report.unsupported: /schema: ", err)

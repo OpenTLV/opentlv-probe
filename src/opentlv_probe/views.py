@@ -53,6 +53,9 @@ _API = "the Python API built the report"
 _NO_REASON_MATCH = "no observed rejection was compared with an expected rejection"
 _NO_DISPOSITION = "the check is not a finding"
 _NO_DECLARATION = "no declaration is in scope"
+_NO_DOCUMENT = "no known-defect document was given"
+_COMBINATION = (("standard", ("ref", "rules")), ("request", ("operation", "strictness", "view")))
+"""The members that identify a combination of edition, rule set, and request."""
 
 
 class _Lines:
@@ -276,6 +279,9 @@ def _known_defects(lines: _Lines, document: dict[str, Any]) -> None:
         lines.section(f"Declarations: {NOT_RECORDED}")
         return
     known_defects = document["known_defects"]
+    if known_defects is None:
+        lines.section(f"Declarations: {_null(_NO_DOCUMENT)}")
+        return
     lines.section("Declarations")
     lines.row(1, "path", _text(known_defects["path"], _API))
     lines.row(1, "schema", known_defects["schema"])
@@ -321,6 +327,7 @@ def _session(lines: _Lines, number: int, implementation: dict[str, Any]) -> None
         for item in outcomes:
             lines.row(2, f"declaration {item['index']}", _outcome(item))
 
+    _groups(lines, implementation)
     checks = implementation["checks"]
     if not checks:
         lines.row(1, "checks", "[]")
@@ -343,6 +350,24 @@ def _session(lines: _Lines, number: int, implementation: dict[str, Any]) -> None
             lines.row(2, f"{column} null", meaning)
     if isinstance(lines, _Markdown):
         _not_judged(lines, checks)
+
+
+def _groups(lines: _Lines, implementation: dict[str, Any]) -> None:
+    """Show the counts of each combination of edition, rule set, and request, and those without a judged check."""
+    header = [name for _, names in _COMBINATION for name in names]
+    for member, counts in (("groups", _COUNTS), ("not_judged", ())):
+        items = implementation.get(member)
+        if not items:
+            lines.row(1, member, NOT_RECORDED if items is None else "[]")
+            continue
+        rows = [
+            (
+                *(json_text(item[part][name]) for part, names in _COMBINATION for name in names),
+                *(_word(item["counts"][name]) for name in counts),
+            )
+            for item in items
+        ]
+        lines.table(2, member, (*header, *counts), rows)
 
 
 def _not_judged(lines: _Lines, checks: list[dict[str, Any]]) -> None:
@@ -402,9 +427,9 @@ def check_view(report: SavedReport, check_id: str, markdown: bool = False) -> st
         check = next(item for item in implementation["checks"] if item["check_id"] == check_id)
         lines.section(f"Session {number}")
         _check(lines, check)
-        if known_defects is None:
+        if known_defects is None and "declaration" not in check:
             lines.row(1, "declaration", NOT_RECORDED)
-        elif check["declaration"] is None:
+        elif known_defects is None or check["declaration"] is None:
             lines.row(1, "declaration", _null(_NO_DECLARATION))
         else:
             index = check["declaration"]
@@ -423,6 +448,12 @@ def _check(lines: _Lines, check: dict[str, Any]) -> None:
     for member in ("check_id", "case_id", "key", "digest"):
         lines.row(1, member, _text(check[member]))
     lines.row(1, "state", check["state"])
+    if "standard" in check:
+        lines.row(1, "standard")
+        for member in ("ref", "rules"):
+            lines.row(2, member, _text(check["standard"][member]))
+    else:
+        lines.row(1, "standard", NOT_RECORDED)
     lines.row(1, "request")
     for member in ("operation", "strictness", "view"):
         lines.row(2, member, _text(check["request"][member]))
