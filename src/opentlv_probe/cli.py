@@ -79,6 +79,19 @@ only the CI result of the new report states:
   adapter command, and an output that is an input or the other output.
   Nothing is written.
 - 3: with verified inputs and identities, the outcome differs.
+
+`opentlv-probe compare` compares saved reports offline: two or more peers
+without a direction, or a named baseline with a candidate. It writes the
+comparison artifact as JSON, its Markdown view, or both, and a summary to
+standard error. Its exit code describes the command and never what the
+comparison found:
+
+- 0: the comparison was written, whatever its result.
+- 1: a report is invalid or unsupported, the reports cannot be compared, or
+  an output cannot be written.
+- 2: command-line misuse, including a single peer, a baseline without a
+  candidate, no output, a file that cannot be read, and an output that is
+  an input or the other output. Nothing is written.
 """
 
 from __future__ import annotations
@@ -94,6 +107,7 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import Any, TextIO, cast
 
+from .compare import ComparisonInput, NotComparable, compare_baseline, compare_peers, comparison_text
 from .execution import SessionResult, execute
 from .known_defects import InvalidKnownDefects, KnownDefects, load_known_defects
 from .model import Collection
@@ -104,7 +118,7 @@ from .reporting import Report, build_report, report_error
 from .selection import Selection, SelectionPolicy, select
 from .session import AdapterCommand, ExecutionControls
 from .snapshot import Snapshot, SnapshotNotFound, is_case_id, load_snapshot
-from .views import check_view, has_check, preflight_view, run_view
+from .views import check_view, comparison_view, has_check, preflight_view, run_view
 
 EXIT_SUCCESS = 0
 EXIT_FAILURE = 1
@@ -319,6 +333,34 @@ def _parser() -> argparse.ArgumentParser:
         "--record", required=True, metavar="FILE", help="file to write the replay record to; - for standard output"
     )
     _add_timeouts(replay_parser)
+
+    compare_parser = commands.add_parser(
+        "compare",
+        help="compare saved reports, as peers or a candidate with a baseline",
+        usage=(
+            "%(prog)s (--peers REPORT REPORT [REPORT ...] | --baseline REPORT --candidate REPORT) "
+            "[--json FILE] [--markdown FILE]"
+        ),
+        description=(
+            "Compare saved reports of version 1, 2, or 3 offline, and write the comparison as JSON, as Markdown, "
+            "or both. The reports are only read. The exit code never says what the comparison found: 0 the "
+            "comparison was written, 1 reports that cannot be compared or output that cannot be written, 2 misuse."
+        ),
+    )
+    compare_parser.add_argument(
+        "--peers", nargs="+", action="extend", metavar="REPORT",
+        help="two or more reports to compare without a direction; their order has no effect",
+    )
+    compare_parser.add_argument("--baseline", metavar="REPORT", help="the report to compare the candidate with")
+    compare_parser.add_argument(
+        "--candidate", metavar="REPORT", help="the report whose changes from the baseline are shown"
+    )
+    compare_parser.add_argument(
+        "--json", metavar="FILE", help="file to write the comparison artifact to; - for standard output"
+    )
+    compare_parser.add_argument(
+        "--markdown", metavar="FILE", help="file to write the Markdown summary to; - for standard output"
+    )
     return parser
 
 
@@ -675,18 +717,25 @@ def _same_file(first: str | Path, second: str | Path) -> bool:
         return os.path.normcase(os.path.realpath(first)) == os.path.normcase(os.path.realpath(second))
 
 
-def _replay_outputs(arguments: argparse.Namespace) -> tuple[Path | None, Path | None]:
-    """Return the files of both outputs. Raise `ValueError` when one is unusable or not a file of its own."""
-    fresh, record_path = _output_path(arguments.fresh), _output_path(arguments.record, "record")
-    if fresh is None and record_path is None:
-        raise ValueError("the report and the record cannot both use standard output")
-    if fresh is not None and record_path is not None and _same_file(fresh, record_path):
-        raise ValueError(f"the report and the record are the same file {arguments.record}")
-    for path in (fresh, record_path):
-        for given, what in ((arguments.report, "source report"), (arguments.known_defects, "known-defect document")):
+def _output_paths(
+    outputs: Sequence[tuple[str, str]], inputs: Sequence[tuple[str | None, str]]
+) -> list[Path | None]:
+    """Return the file of each output, given as its path and name, or `None` for standard output.
+
+    Raises `ValueError` when an output is unusable, the same as another one, or an input.
+    """
+    paths = [_output_path(text, name) for text, name in outputs]
+    for index, (path, (text, name)) in enumerate(zip(paths, outputs, strict=True)):
+        for other, (_, other_name) in zip(paths[:index], outputs[:index], strict=True):
+            if path is None and other is None:
+                raise ValueError(f"the {other_name} and the {name} cannot both use standard output")
+            if path is not None and other is not None and _same_file(other, path):
+                raise ValueError(f"the {other_name} and the {name} are the same file {text}")
+    for path in paths:
+        for given, what in inputs:
             if path is not None and given is not None and _same_file(path, given):
                 raise ValueError(f"the output {path} is the {what}")
-    return fresh, record_path
+    return paths
 
 
 def _print_replay(outcome: Replay, err: TextIO) -> None:
@@ -728,7 +777,10 @@ def _replay(arguments: argparse.Namespace, argv: Sequence[str], out: TextIO | No
     try:
         if not arguments.adapter:
             raise ValueError("replay needs the adapter command after --; the recorded one is never used")
-        fresh_path, record_path = _replay_outputs(arguments)
+        fresh_path, record_path = _output_paths(
+            ((arguments.fresh, "report"), (arguments.record, "record")),
+            ((arguments.report, "source report"), (arguments.known_defects, "known-defect document")),
+        )
     except ValueError as error:
         print(f"{PROGRAM}: error: {error}", file=err)
         return EXIT_USAGE
@@ -794,6 +846,76 @@ def _replay(arguments: argparse.Namespace, argv: Sequence[str], out: TextIO | No
     return result.exit_code
 
 
+def _compared_reports(arguments: argparse.Namespace) -> list[str]:
+    """Return the reports of the one mode that the arguments name. Raise `ValueError` for misuse."""
+    peers, pair = arguments.peers, (arguments.baseline, arguments.candidate)
+    if peers is not None:
+        if pair != (None, None):
+            raise ValueError("--peers cannot be used with --baseline or --candidate")
+        if len(peers) < 2:
+            raise ValueError("--peers needs at least two reports")
+        return cast(list[str], peers)
+    if None in pair:
+        raise ValueError("compare needs either --peers, or both --baseline and --candidate")
+    return cast(list[str], list(pair))
+
+
+def _compare(arguments: argparse.Namespace, out: TextIO | None, err: TextIO) -> int:
+    try:
+        names = _compared_reports(arguments)
+        outputs = [
+            (path, name)
+            for path, name in ((arguments.json, "JSON output"), (arguments.markdown, "Markdown output"))
+            if path is not None
+        ]
+        if not outputs:
+            raise ValueError("compare needs --json, --markdown, or both")
+        paths = _output_paths(outputs, [(name, "report to compare") for name in names])
+    except ValueError as error:
+        print(f"{PROGRAM}: error: {error}", file=err)
+        return EXIT_USAGE
+
+    # Every report is read, so that each problem is shown. Misuse takes precedence.
+    code, inputs = EXIT_SUCCESS, []
+    for name in names:
+        read, report = _read_source(name, err)
+        code = max(code, read)
+        if report is not None:
+            inputs.append(ComparisonInput(name, report))
+    if code != EXIT_SUCCESS:
+        return code
+
+    try:
+        document = compare_baseline(*inputs) if arguments.peers is None else compare_peers(inputs)
+        text = comparison_text(document)
+        # The view shows the artifact as written, so that both outputs agree.
+        texts = {"JSON output": text, "Markdown output": comparison_view(json.loads(text))}
+    except NotComparable as error:
+        print(f"{PROGRAM}: error: cannot compare {names[error.index]}: {error}", file=err)
+        return EXIT_FAILURE
+    except RecursionError:
+        print(f"{PROGRAM}: error: cannot compare the reports: a value is nested too deeply", file=err)
+        return EXIT_FAILURE
+    except ValueError as error:
+        print(f"{PROGRAM}: error: the comparison cannot be written: {error}", file=err)
+        return EXIT_FAILURE
+    for path, (_, output) in zip(paths, outputs, strict=True):
+        if not _write_output(texts[output], path, output, out, err):
+            return EXIT_FAILURE
+
+    result, runs = document["result"], document["runs"]
+    selected = ", ".join(str(run["coverage"]["selected"]) for run in runs)
+    print(
+        f"coverage: {_count(document['totals']['shared_judged'], 'shared judged check')}; "
+        f"selected in each run: {selected}",
+        file=err,
+    )
+    if runs[0]["corpus"]["collection"] == Collection.EXAMPLE:
+        print("note: example cases are never conformance evidence", file=err)
+    print(f"comparison: {result['result']}; reasons: {', '.join(result['reasons']) or 'none'}", file=err)
+    return EXIT_SUCCESS
+
+
 def main(argv: Sequence[str] | None = None, out: TextIO | None = None, err: TextIO | None = None) -> int:
     """Run the command line and return its exit code."""
     out = out if out is not None else sys.stdout
@@ -817,6 +939,8 @@ def main(argv: Sequence[str] | None = None, out: TextIO | None = None, err: Text
     if arguments.command == "replay":
         arguments.adapter = adapter
         return _replay(arguments, arguments_list, out, err)
+    if arguments.command == "compare":
+        return _compare(arguments, out, err)
     return _select(arguments, out, err)
 
 
