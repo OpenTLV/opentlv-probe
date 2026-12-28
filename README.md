@@ -94,8 +94,8 @@ Probe consumes.
    implementation. The [report](docs/report.md) specification defines it.
    The [offline report reader](docs/report-reader.md) validates and shows
    a saved report. `preflight` verifies the inputs for a
-   [replay](docs/replay.md) of a recorded run; the replay itself is
-   specified, but not implemented yet.
+   [replay](docs/replay.md) of a recorded run, and `replay` runs it again
+   and compares the results.
 
 The [adapter protocol] specification, its JSON Schemas, and example
 transcripts are published together, so that an adapter can be written in
@@ -241,6 +241,28 @@ shown, never used. The exit code is 0 when every required input is verified,
 1 otherwise, also for an invalid report, and 2 for command-line misuse. The
 [replay](docs/replay.md#evidence) specification defines each item.
 
+`replay` verifies the same inputs, runs the checks of the report again, or
+only the one that `--check` names, and compares the results. You must give the
+adapter command after `--`, because Probe never uses the recorded one:
+
+```sh
+opentlv-probe replay report.json --corpus path/to/opentlv-corpus --report fresh.json --record record.json -- path/to/adapter
+opentlv-probe replay report.json --corpus path/to/opentlv-corpus --check fixed.flat.000001/decode --report fresh.json --record record.json -- path/to/adapter
+```
+
+It writes an ordinary report of the new run and a separate
+[replay record](docs/replay.md#replay-record), and never changes the source
+report. When an input is missing or changed, no adapter starts. The exit code
+describes the reproduction and not conformance: a reproduced mismatch exits
+with 0 and still has the verdict `fail`. Use `run` to decide conformance.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | `reproduced`: every check in scope gave the recorded evidence again |
+| 1 | `unverified`: for example, an input or identity changed, or the execution failed. Also an invalid report and output that cannot be written |
+| 2 | Command-line misuse |
+| 3 | `changed`: with verified inputs and identities, the outcome differs |
+
 ### Snapshot verification
 
 Probe never uses the network. Choosing and pinning the snapshot belongs to
@@ -300,7 +322,7 @@ imports or runs Corpus contributor tools.
 
 | Path | Contents |
 | --- | --- |
-| `src/opentlv_probe/` | The Probe package: command-line interface, snapshot boundary, loader, digest, lifecycle projection, selection, support decisions, adapter protocol records, bounded adapter execution, evaluation, known-defect declarations and their matching, the CI policy, reports, the offline report reader with its views, and the verification of recorded evidence before a replay |
+| `src/opentlv_probe/` | The Probe package: command-line interface, snapshot boundary, loader, digest, lifecycle projection, selection, support decisions, adapter protocol records, bounded adapter execution, evaluation, known-defect declarations and their matching, the CI policy, reports, the offline report reader with its views, the verification of recorded evidence, and the replay of a recorded run |
 | `src/opentlv_probe/protocol/` | The JSON Schemas and example transcripts of the [adapter protocol] |
 | `src/opentlv_probe/report/` | The JSON Schemas of the [report](docs/report.md) versions |
 | `src/opentlv_probe/declarations/` | The JSON Schema and examples of the [known-defect declaration contract] |
