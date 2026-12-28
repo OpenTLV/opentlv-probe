@@ -29,16 +29,7 @@ from .evaluation import (
     Verdict,
     evaluate,
 )
-from .execution import (
-    AdapterCommand,
-    CheckExecution,
-    ExecutionControls,
-    ExecutionStatus,
-    SessionResult,
-    SessionStatus,
-    StreamCapture,
-    execute,
-)
+from .execution import CheckExecution, SessionResult, execute
 from .known_defects import (
     KNOWN_DEFECTS_SCHEMAS,
     DeclarationMatch,
@@ -68,6 +59,7 @@ from .model import (
 from .policy import Assessment, CheckResult, CiReason, CiResult, SessionAssessment, assess
 from .reporting import KNOWN_DEFECTS_REPORT_SCHEMA, REPORT_SCHEMA, REPORT_SCHEMAS, Report, build_report, report_error
 from .selection import Excluded, Exclusion, Selection, SelectionPolicy, select
+from .session import AdapterCommand, ExecutionControls, ExecutionStatus, SessionStatus, StreamCapture
 from .snapshot import (
     CASE_SCHEMAS,
     LIFECYCLE_SCHEMAS,

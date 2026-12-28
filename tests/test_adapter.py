@@ -21,8 +21,8 @@ from opentlv_probe.adapter import (
     parse_response,
     read_record,
     request_record,
-    subject,
 )
+from opentlv_probe.execution import subject
 
 FIXED = "urn:opentlv:corpus:standard:fixed:1"
 SEQUENCE = {"operation": "decode", "strictness": "strict", "view": "sequence"}
@@ -222,7 +222,7 @@ class RequestTest(unittest.TestCase):
         cls.case = cls.snapshot.cases[cls.check.case_id]
 
     def test_request_has_only_the_subject_and_an_id(self) -> None:
-        record = request_record("r-1", self.case, self.check)
+        record = request_record("r-1", subject(self.case, self.check))
         normative = self.case.document["normative"]
         assert isinstance(normative, dict)
         self.assertEqual(
@@ -236,12 +236,11 @@ class RequestTest(unittest.TestCase):
                 "request": SEQUENCE,
             },
         )
-        self.assertEqual(subject(self.case, self.check), {k: v for k, v in record.items() if k not in ("type", "id")})
         self.assertNotIn("expect", json.dumps(record))
 
     def test_invalid_request_is_refused(self) -> None:
         with self.assertRaises(ValueError):
-            request_record("not an id", self.case, self.check)
+            request_record("not an id", subject(self.case, self.check))
 
     def test_unknown_assertion_is_refused(self) -> None:
         with self.assertRaises(ValueError):

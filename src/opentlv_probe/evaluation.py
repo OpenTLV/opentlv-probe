@@ -37,8 +37,9 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from .canonical import canonicalize
-from .execution import CheckExecution, ExecutionStatus
+from .execution import CheckExecution
 from .model import Case
+from .session import ExecutionStatus
 from .strictjson import JsonValue
 
 DIFFERENCE_LIMIT = 100

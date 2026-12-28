@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Proposed the boundary between generic adapter execution and Corpus conformance in `docs/execution-boundary.md`, and added reference runs that compare the adapter input, normalized reports, and exit codes of the runner with a v0.1.0 baseline. (#54)
 
+### Changed
+
+- Isolated generic adapter sessions in the `session` module, which runs literal request subjects without a snapshot, check, or expectation, and kept check validation and support decisions in `execute`, which the CLI and the experimental Python API share; requests, reports, and exit codes are unchanged, except that the diagnostic detail of a request that Probe cannot build names the request ID instead of the check ID. (#55)
+
 ## [0.1.0] - 2026-12-21
 
 ### Changed

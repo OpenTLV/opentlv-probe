@@ -18,6 +18,7 @@ import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 from pathlib import Path
 from typing import Any
 
@@ -34,11 +35,12 @@ from opentlv_probe import (
     SessionResult,
     SessionStatus,
     State,
+    SupportDecision,
     execute,
     load_snapshot,
     select,
 )
-from opentlv_probe.adapter import subject
+from opentlv_probe.execution import subject
 
 STUB = Path(__file__).resolve().parent / "stub_adapter.py"
 # The stub needs only the standard library. A virtual environment's python
@@ -182,7 +184,8 @@ class SessionTest(ExecutionTestCase):
         for check, request in zip(self.checks, lines[1:]):
             case = self.snapshot.cases[check.case_id]
             self.assertEqual(set(request), {"type", "id", "standard", "configuration", "input", "request"})
-            self.assertEqual({name: request[name] for name in request if name not in ("type", "id")}, subject(case, check))
+            members = {name: request[name] for name in request if name not in ("type", "id")}
+            self.assertEqual(members, dataclasses.asdict(subject(case, check)))
         # Nothing of an expectation, an identity, or the informative part leaks.
         for text in ("expect", "elements", "outcome", "clauses", "informative", "example.case", "sha256:", "key"):
             with self.subTest(text):
@@ -231,6 +234,16 @@ class SupportDecisionTest(ExecutionTestCase):
         self.assertEqual(first.decision.applicability, Applicability.UNSUPPORTED)
         self.assertEqual([execution.request_id for execution in result.executions[1:]], ["1", "2"])
         self.assertEqual(len(record.read_bytes().splitlines()), 3)
+
+    def test_outcomes_belong_to_the_applicable_checks(self) -> None:
+        widths = {"properties": {"tag": {"properties": {"width": {"enum": [1, 8]}}}}}
+        result = self.run_stub("crash", handshake=self.handshake_file(stub_handshake(configurations=widths)))
+        self.assertEqual(result.status, SessionStatus.TERMINATED, result.detail)
+        self.assertEqual(
+            self.statuses(result), [ExecutionStatus.UNSUPPORTED, ExecutionStatus.CRASHED, ExecutionStatus.NOT_RUN]
+        )
+        self.assertEqual([execution.request_id for execution in result.executions], [None, "1", None])
+        self.assertIsNone(result.executions[2].decision)
 
     def test_session_without_applicable_checks(self) -> None:
         handshake = stub_handshake(ref="urn:opentlv:corpus:standard:other:1")
@@ -476,6 +489,17 @@ class HarnessErrorTest(ExecutionTestCase):
         self.assertIn("is invalid", result.executions[0].detail)
         self.assertTrue(result.terminated)
         self.assertEqual(len(record.read_bytes().splitlines()), 1)
+
+    def test_defect_in_the_support_decision(self) -> None:
+        # The decision already made is kept, and no request is sent.
+        unsupported = SupportDecision(Applicability.UNSUPPORTED, "no")
+        with unittest.mock.patch("opentlv_probe.execution.decide", side_effect=[unsupported, RuntimeError("defect")]):
+            result = self.run_stub("ok")
+        self.assertEqual(result.status, SessionStatus.HARNESS_ERROR, result.detail)
+        self.assertEqual(
+            self.statuses(result), [ExecutionStatus.UNSUPPORTED, ExecutionStatus.NOT_RUN, ExecutionStatus.NOT_RUN]
+        )
+        self.assertEqual([execution.decision for execution in result.executions], [unsupported, None, None])
 
 
 class ArgumentTest(ExecutionTestCase):

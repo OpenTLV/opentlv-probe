@@ -46,11 +46,12 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import Any, TextIO, cast
 
-from .execution import AdapterCommand, ExecutionControls, SessionResult, execute
+from .execution import SessionResult, execute
 from .known_defects import InvalidKnownDefects, KnownDefects, load_known_defects
 from .model import Collection
 from .reporting import build_report, report_error
 from .selection import Selection, SelectionPolicy, select
+from .session import AdapterCommand, ExecutionControls
 from .snapshot import Snapshot, SnapshotNotFound, is_case_id, load_snapshot
 
 EXIT_SUCCESS = 0
