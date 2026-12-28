@@ -63,11 +63,11 @@ class ProvenanceTestCase(unittest.TestCase):
     data: dict[str, bytes]
 
     @classmethod
-    def prepare(cls) -> None:
+    def prepare(cls, runs: dict[str, Scenario] = RUNS) -> None:
         cls.capture = Capture(cls)
         with ThreadPoolExecutor(max_workers=4) as pool:
-            list(pool.map(cls.capture.run, RUNS.values()))
-        cls.data = {name: (cls.work(name) / "report.json").read_bytes() for name in RUNS}
+            list(pool.map(cls.capture.run, runs.values()))
+        cls.data = {name: (cls.work(name) / "report.json").read_bytes() for name in runs}
 
     @classmethod
     def work(cls, name: str) -> Path:

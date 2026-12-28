@@ -5,7 +5,8 @@
 
 `preflight` compares a valid saved report with a supplied snapshot and
 known-defect document, before any adapter starts, and `verify_handshake`
-compares its identities with the handshake of a new session.
+compares its identities with the handshake of a new session. After the run,
+`verify_files` compares the snapshot files that the fresh report records.
 `docs/replay.md` specifies the evidence, its states, and the stages.
 
 This module starts no process. Every value of the report is data: Probe
@@ -63,10 +64,16 @@ class Stage(StrEnum):
     SOURCE = "source"
     PREFLIGHT = "preflight"
     HANDSHAKE = "handshake"
+    AFTER_RUN = "after-run"
 
 
 class ReplayReason(StrEnum):
-    """Why a replay cannot show that a recorded result was reproduced."""
+    """Why a replay did not reproduce the recorded result, or cannot show it.
+
+    A preflight gives only the reasons that the evidence of its stages can
+    give. The last two show another outcome; every other one leaves the
+    replay unverified.
+    """
 
     SOURCE_NOT_REPLAYABLE = "source-not-replayable"
     INPUT_MISSING = "input-missing"
@@ -74,6 +81,10 @@ class ReplayReason(StrEnum):
     CHECK_INELIGIBLE = "check-ineligible"
     EVIDENCE_UNAVAILABLE = "evidence-unavailable"
     IDENTITY_CHANGED = "identity-changed"
+    EXECUTION_FAILED = "execution-failed"
+    FAILURE_REPEATED = "failure-repeated"
+    SESSION_CHANGED = "session-changed"
+    CHECK_CHANGED = "check-changed"
 
 
 _REFUSALS = frozenset(
@@ -222,8 +233,12 @@ def preflight(
     items = [
         Item(SOURCE_SESSION, Stage.SOURCE, True, ItemState.VERIFIED),
         _collection(snapshot),
-        _snapshot_file("registry-file", document, snapshot, REGISTRY_PATH),
-        _snapshot_file("lifecycle-file", document, snapshot, LOG_PATHS[snapshot.collection]),
+        *_snapshot_files(
+            Stage.PREFLIGHT,
+            document,
+            snapshot.collection,
+            [file_record(snapshot, REGISTRY_PATH), file_record(snapshot, LOG_PATHS[snapshot.collection])],
+        ),
     ]
     if check_id is None:
         items += [_selection(document, snapshot), _corpus_defects(document, snapshot)]
@@ -268,19 +283,41 @@ def _collection(snapshot: Snapshot) -> Item:
     return Item("collection", Stage.PREFLIGHT, True, state, name, detail=detail)
 
 
-def _snapshot_file(name: str, document: dict[str, Any], snapshot: Snapshot, relative: str) -> Item:
+def _snapshot_files(
+    stage: Stage, document: dict[str, Any], collection: Collection, records: Iterable[dict[str, Any]]
+) -> list[Item]:
+    """Compare the recorded hashes of the registry and the lifecycle log with the file records of Probe."""
+    found = {record["path"]: record["sha256"] for record in records}
+    return [
+        _snapshot_file(name, stage, document, relative, found[relative])
+        for name, relative in (("registry-file", REGISTRY_PATH), ("lifecycle-file", LOG_PATHS[collection]))
+    ]
+
+
+def _snapshot_file(name: str, stage: Stage, document: dict[str, Any], relative: str, found: str | None) -> Item:
     # The path comes from Probe. A recorded path only selects a recorded hash.
     hashes = {file["sha256"] for file in document["corpus"]["files"] if file["path"] == relative}
     recorded = hashes.pop() if len(hashes) == 1 else None
-    found = file_record(snapshot, relative)["sha256"]
     value: Any = MISSING if found is None else found
     if recorded is None:
         detail = f"the report does not record one hash of {relative}"
-        return Item(name, Stage.PREFLIGHT, True, ItemState.UNAVAILABLE, found=value, detail=detail)
+        return Item(name, stage, True, ItemState.UNAVAILABLE, found=value, detail=detail)
     if found is None:
         detail = f"{relative} is not a readable file of the snapshot"
-        return Item(name, Stage.PREFLIGHT, True, ItemState.MISSING, recorded, detail=detail)
-    return _compared(name, Stage.PREFLIGHT, True, recorded, found, f"the bytes of {relative} differ")
+        return Item(name, stage, True, ItemState.MISSING, recorded, detail=detail)
+    return _compared(name, stage, True, recorded, found, f"the bytes of {relative} differ")
+
+
+def verify_files(source: SavedReport, fresh: dict[str, Any]) -> tuple[Item, ...]:
+    """Compare the snapshot files of a replayable report with those that the fresh report records.
+
+    `fresh` is the document of a report that Probe built after the run, so
+    the items show whether the files changed during it.
+    """
+    if source.document is None:
+        raise ValueError("only a valid report can be replayed")
+    corpus = fresh["corpus"]
+    return tuple(_snapshot_files(Stage.AFTER_RUN, source.document, Collection(corpus["collection"]), corpus["files"]))
 
 
 def _selection(document: dict[str, Any], snapshot: Snapshot) -> Item:

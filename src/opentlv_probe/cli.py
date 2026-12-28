@@ -62,6 +62,23 @@ It writes each item of evidence with its state to standard output:
 - 2: command-line misuse, including a snapshot path that is not a
   directory, a file that cannot be read, and a check that the report does
   not contain.
+
+`opentlv-probe replay` verifies the same inputs, runs the checks of the
+saved report again, or only the one that `--check` names, with the adapter
+command after `--`, and compares the results. It writes an ordinary report
+of the new run and a separate replay record, and never changes the saved
+report. Its exit code describes the reproduction and not conformance, which
+only the CI result of the new report states:
+
+- 0: every check in scope gave the recorded evidence again, also when that
+  evidence is a mismatch.
+- 1: the replay does not show whether the recorded result still holds, for
+  example because an input or identity changed or the execution failed, or
+  the saved report is invalid, or an output cannot be written.
+- 2: command-line misuse, including the misuse of `preflight`, a missing
+  adapter command, and an output that is an input or the other output.
+  Nothing is written.
+- 3: with verified inputs and identities, the outcome differs.
 """
 
 from __future__ import annotations
@@ -80,9 +97,10 @@ from typing import Any, TextIO, cast
 from .execution import SessionResult, execute
 from .known_defects import InvalidKnownDefects, KnownDefects, load_known_defects
 from .model import Collection
-from .provenance import preflight
+from .provenance import ItemState, preflight
 from .reader import SavedReport, json_text, read_report
-from .reporting import build_report, report_error
+from .replay import Comparison, Replay, record, record_error, replay
+from .reporting import Report, build_report, report_error
 from .selection import Selection, SelectionPolicy, select
 from .session import AdapterCommand, ExecutionControls
 from .snapshot import Snapshot, SnapshotNotFound, is_case_id, load_snapshot
@@ -149,6 +167,31 @@ def _add_selection(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def _add_timeouts(parser: argparse.ArgumentParser) -> None:
+    defaults = ExecutionControls()
+    for name, default, what in (
+        ("handshake", defaults.handshake_timeout, "the handshake"),
+        ("response", defaults.response_timeout, "each response"),
+        ("exit", defaults.exit_timeout, "the exit after the end of input"),
+    ):
+        parser.add_argument(
+            f"--{name}-timeout",
+            type=_seconds,
+            default=default,
+            metavar="SECONDS",
+            help=f"timeout for {what} (default: {default:g})",
+        )
+
+
+def _add_replay_inputs(parser: argparse.ArgumentParser, check: str) -> None:
+    parser.add_argument("report", metavar="SOURCE", help="the saved report; it is only read")
+    parser.add_argument("--corpus", required=True, metavar="DIR", help="directory of the Corpus snapshot")
+    parser.add_argument(
+        "--known-defects", metavar="FILE", help="the known-defect document of the source run, if it had one"
+    )
+    parser.add_argument("--check", type=_check_id, metavar="ID", help=check)
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog=PROGRAM,
@@ -157,7 +200,6 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"{PROGRAM} {version('opentlv-probe')}")
     commands = parser.add_subparsers(dest="command", required=True, metavar="command")
 
-    defaults = ExecutionControls()
     run_parser = commands.add_parser(
         "run",
         help="run the selected checks with an adapter and write the report",
@@ -190,18 +232,7 @@ def _parser() -> argparse.ArgumentParser:
             "edition and request (default: version 2 with --known-defects, otherwise version 1)"
         ),
     )
-    for name, default, what in (
-        ("handshake", defaults.handshake_timeout, "the handshake"),
-        ("response", defaults.response_timeout, "each response"),
-        ("exit", defaults.exit_timeout, "the exit after the end of input"),
-    ):
-        run_parser.add_argument(
-            f"--{name}-timeout",
-            type=_seconds,
-            default=default,
-            metavar="SECONDS",
-            help=f"timeout for {what} (default: {default:g})",
-        )
+    _add_timeouts(run_parser)
     run_parser.add_argument(
         "adapter",
         nargs="+",
@@ -260,14 +291,34 @@ def _parser() -> argparse.ArgumentParser:
             "required input is verified, 1 anything else, 2 misuse."
         ),
     )
-    preflight_parser.add_argument("report", metavar="SOURCE", help="the saved report; it is only read")
-    preflight_parser.add_argument("--corpus", required=True, metavar="DIR", help="directory of the Corpus snapshot")
-    preflight_parser.add_argument(
-        "--known-defects", metavar="FILE", help="the known-defect document of the source run, if it had one"
+    _add_replay_inputs(preflight_parser, "verify only what a replay of this check needs")
+
+    # `main` separates the adapter command, so that a recorded or misplaced
+    # argument before -- is never started as a program.
+    replay_parser = commands.add_parser(
+        "replay",
+        help="run the checks of a saved report again and compare the results",
+        usage=(
+            "%(prog)s SOURCE --corpus DIR [--known-defects FILE] [--check ID] --report FILE --record FILE "
+            "[--handshake-timeout SECONDS] [--response-timeout SECONDS] [--exit-timeout SECONDS] "
+            "-- ADAPTER [ARGUMENT ...]"
+        ),
+        description=(
+            "Verify the inputs like preflight, run the checks of a saved report of version 1, 2, or 3 again in "
+            "one session of the adapter that follows --, and compare the results. Recorded commands and paths "
+            "are never used. The exit code describes the reproduction and not conformance: 0 reproduced, "
+            "1 unverified, 2 misuse, 3 changed."
+        ),
     )
-    preflight_parser.add_argument(
-        "--check", type=_check_id, metavar="ID", help="verify only what a replay of this check needs"
+    _add_replay_inputs(replay_parser, "replay only this check, in a session of its own")
+    replay_parser.add_argument(
+        "--report", dest="fresh", required=True, metavar="FILE",
+        help="file to write the report of the new run to; - for standard output",
     )
+    replay_parser.add_argument(
+        "--record", required=True, metavar="FILE", help="file to write the replay record to; - for standard output"
+    )
+    _add_timeouts(replay_parser)
     return parser
 
 
@@ -335,15 +386,15 @@ _COUNTS = (
 )
 
 
-def _report_path(text: str) -> Path | None:
-    """Return the report file, or `None` for standard output. Raise `ValueError` for misuse."""
+def _output_path(text: str, name: str = "report") -> Path | None:
+    """Return the file of an output, or `None` for standard output. Raise `ValueError` for misuse."""
     if text == "-":
         return None
     path = Path(text)
     if path.is_dir():
-        raise ValueError(f"the report path {text} is a directory")
+        raise ValueError(f"the {name} path {text} is a directory")
     if not path.absolute().parent.is_dir():
-        raise ValueError(f"the directory of the report path {text} does not exist")
+        raise ValueError(f"the directory of the {name} path {text} does not exist")
     return path
 
 
@@ -409,9 +460,60 @@ def _print_not_judged(groups: list[dict[str, Any]], err: TextIO) -> None:
         print(f"not judged: {names}: {counts['selected']} selected, {found}", file=err)
 
 
+def _adapter(arguments: argparse.Namespace) -> tuple[AdapterCommand, ExecutionControls]:
+    program, *program_arguments = arguments.adapter
+    controls = ExecutionControls(
+        handshake_timeout=arguments.handshake_timeout,
+        response_timeout=arguments.response_timeout,
+        exit_timeout=arguments.exit_timeout,
+    )
+    return AdapterCommand(program, tuple(program_arguments)), controls
+
+
+def _print_session(status: str, detail: str, err: TextIO) -> None:
+    print(f"session: {status}: {detail}" if detail else f"session: {status}", file=err)
+
+
+def _report_text(report: Report, err: TextIO) -> str | None:
+    """Return exactly the text to write, or `None` for an invalid report, which is never published."""
+    try:
+        text = report.to_json()
+        text.encode("utf-8")
+        invalid = report_error(json.loads(text))
+    except (TypeError, ValueError) as error:
+        invalid = f"the report cannot be serialized: {error}"
+    if invalid is None:
+        return text
+    print(
+        f"{PROGRAM}: error: the report is invalid against its schema, so it was not written: {invalid}",
+        file=err,
+    )
+    return None
+
+
+def _print_report(report: Report, known_defects: bool, err: TextIO) -> None:
+    """Summarize each session of a report, without its CI result."""
+    document = cast(dict[str, Any], report.document)
+    for implementation, groups in zip(document["implementations"], report.groups, strict=True):
+        counts = cast(dict[str, int], implementation["counts"])
+        summary = ", ".join(f"{counts[name]} {label}" for name, label in _COUNTS)
+        if known_defects:
+            summary += f", {counts['known']} known, {counts['unresolved']} unresolved"
+        print(f"summary: {summary}", file=err)
+        _print_not_judged(groups, err)
+        if known_defects:
+            _print_declarations(document, implementation, err)
+    if document["corpus"]["collection"] == Collection.EXAMPLE:
+        print("note: example cases are never conformance evidence", file=err)
+
+
+def _result_line(result: str, exit_code: int, reasons: Sequence[str]) -> str:
+    return f"result: {result} (exit code {exit_code}); reasons: {', '.join(reasons) or 'none'}"
+
+
 def _run(arguments: argparse.Namespace, argv: Sequence[str], out: TextIO, err: TextIO) -> int:
     try:
-        report_path = _report_path(arguments.report)
+        report_path = _output_path(arguments.report)
         known_defects = None if arguments.known_defects is None else _known_defects(arguments.known_defects)
     except ValueError as error:
         print(f"{PROGRAM}: error: {error}", file=err)
@@ -424,19 +526,10 @@ def _run(arguments: argparse.Namespace, argv: Sequence[str], out: TextIO, err: T
     policy = SelectionPolicy.of(arguments.cases, arguments.include_deprecated)
     sessions: list[SessionResult] = []
     if selection is not None:
-        program, *program_arguments = arguments.adapter
-        command = AdapterCommand(program, tuple(program_arguments))
-        controls = ExecutionControls(
-            handshake_timeout=arguments.handshake_timeout,
-            response_timeout=arguments.response_timeout,
-            exit_timeout=arguments.exit_timeout,
-        )
+        command, controls = _adapter(arguments)
         session = execute(command, snapshot, selection.checks, controls)
         sessions.append(session)
-        if session.detail:
-            print(f"session: {session.status}: {session.detail}", file=err)
-        else:
-            print(f"session: {session.status}", file=err)
+        _print_session(session.status, session.detail, err)
 
     report = build_report(
         snapshot,
@@ -449,18 +542,8 @@ def _run(arguments: argparse.Namespace, argv: Sequence[str], out: TextIO, err: T
         known_defects_path=arguments.known_defects,
         report_version=arguments.report_version,
     )
-    # Validate exactly the text that would be written, so that an invalid
-    # report is never published.
-    try:
-        text = report.to_json()
-        invalid = report_error(json.loads(text))
-    except (TypeError, ValueError) as error:
-        invalid = f"the report cannot be serialized: {error}"
-    if invalid is not None:
-        print(
-            f"{PROGRAM}: error: the report is invalid against its schema, so it was not written: {invalid}",
-            file=err,
-        )
+    text = _report_text(report, err)
+    if text is None:
         return EXIT_FAILURE
     try:
         if report_path is None:
@@ -472,20 +555,8 @@ def _run(arguments: argparse.Namespace, argv: Sequence[str], out: TextIO, err: T
         print(f"{PROGRAM}: error: cannot write the report: {error}", file=err)
         return EXIT_FAILURE
 
-    implementations = cast(list[dict[str, Any]], report.document["implementations"])
-    for implementation, groups in zip(implementations, report.groups, strict=True):
-        counts = cast(dict[str, int], implementation["counts"])
-        summary = ", ".join(f"{counts[name]} {label}" for name, label in _COUNTS)
-        if known_defects is not None:
-            summary += f", {counts['known']} known, {counts['unresolved']} unresolved"
-        print(f"summary: {summary}", file=err)
-        _print_not_judged(groups, err)
-        if known_defects is not None:
-            _print_declarations(cast(dict[str, Any], report.document), implementation, err)
-    if snapshot.collection is Collection.EXAMPLE:
-        print("note: example cases are never conformance evidence", file=err)
-    reasons = ", ".join(reason.value for reason in report.reasons) or "none"
-    print(f"result: {report.result} (exit code {report.exit_code}); reasons: {reasons}", file=err)
+    _print_report(report, known_defects is not None, err)
+    print(_result_line(report.result, report.exit_code, report.reasons), file=err)
     return report.exit_code
 
 
@@ -559,19 +630,25 @@ def _read_saved(arguments: argparse.Namespace, out: TextIO | None, err: TextIO) 
     return EXIT_SUCCESS
 
 
-def _preflight(arguments: argparse.Namespace, out: TextIO | None, err: TextIO) -> int:
+def _replay_inputs(arguments: argparse.Namespace, err: TextIO) -> tuple[int, SavedReport | None, bytes | None]:
+    """Read the source report and the known-defect document. Return an exit code, and both if usable."""
     try:
         known_defects = None if arguments.known_defects is None else _known_defects_data(arguments.known_defects)
         if not Path(arguments.corpus).is_dir():
             raise ValueError(f"{arguments.corpus} is not a directory")
     except ValueError as error:
         print(f"{PROGRAM}: error: {error}", file=err)
-        return EXIT_USAGE
+        return EXIT_USAGE, None, None
     code, source = _read_source(arguments.report, err)
+    if source is not None and arguments.check is not None and not has_check(source, arguments.check):
+        return _unknown_check(arguments.check, err), None, None
+    return code, source, known_defects
+
+
+def _preflight(arguments: argparse.Namespace, out: TextIO | None, err: TextIO) -> int:
+    code, source, known_defects = _replay_inputs(arguments, err)
     if source is None:
         return code
-    if arguments.check is not None and not has_check(source, arguments.check):
-        return _unknown_check(arguments.check, err)
     try:
         result = preflight(source, arguments.corpus, known_defects, arguments.check)
         _write_text(preflight_view(result), out)
@@ -590,14 +667,145 @@ def _preflight(arguments: argparse.Namespace, out: TextIO | None, err: TextIO) -
     return EXIT_FAILURE if result.reasons else EXIT_SUCCESS
 
 
+def _same_file(first: str | Path, second: str | Path) -> bool:
+    """Return whether two paths name one file, also through a link and when it does not exist yet."""
+    try:
+        return os.path.samefile(first, second)
+    except OSError:
+        return os.path.normcase(os.path.realpath(first)) == os.path.normcase(os.path.realpath(second))
+
+
+def _replay_outputs(arguments: argparse.Namespace) -> tuple[Path | None, Path | None]:
+    """Return the files of both outputs. Raise `ValueError` when one is unusable or not a file of its own."""
+    fresh, record_path = _output_path(arguments.fresh), _output_path(arguments.record, "record")
+    if fresh is None and record_path is None:
+        raise ValueError("the report and the record cannot both use standard output")
+    if fresh is not None and record_path is not None and _same_file(fresh, record_path):
+        raise ValueError(f"the report and the record are the same file {arguments.record}")
+    for path in (fresh, record_path):
+        for given, what in ((arguments.report, "source report"), (arguments.known_defects, "known-defect document")):
+            if path is not None and given is not None and _same_file(path, given):
+                raise ValueError(f"the output {path} is the {what}")
+    return fresh, record_path
+
+
+def _print_replay(outcome: Replay, err: TextIO) -> None:
+    """List the evidence and the checks that differ. The record has every value."""
+    for item in outcome.items:
+        if item.state in (ItemState.VERIFIED, ItemState.UNCHECKED):
+            continue
+        name = item.name if item.check_id is None else f"{item.check_id}: {item.name}"
+        kind = item.state.value if item.required else f"{item.state}, informational"
+        detail = f": {json_text(item.detail)}" if item.detail else ""
+        print(f"evidence: {item.stage}: {name}: {kind}{detail}", file=err)
+        if item.name == "controls":
+            recorded, used = cast(dict[str, Any], item.recorded), cast(dict[str, Any], item.found)
+            for control in recorded:
+                if recorded[control] != used[control]:
+                    print(f"control: {control}: recorded {recorded[control]}, used {used[control]}", file=err)
+    for check in outcome.checks:
+        if check.comparison is None or (check.comparison is Comparison.REPRODUCED and not check.diagnostics_differ):
+            continue
+        changes = f" ({', '.join(check.changes)})" if check.changes else ""
+        diagnostics = "; the diagnostics differ" if check.diagnostics_differ else ""
+        print(f"check: {check.check_id}: {check.comparison}{changes}{diagnostics}", file=err)
+
+
+def _write_output(data: str, path: Path | None, name: str, out: TextIO | None, err: TextIO) -> bool:
+    """Write one output with the same bytes to a file or standard output. Return whether it succeeded."""
+    try:
+        if path is None:
+            _write_text(data, out)
+        else:
+            path.write_bytes(data.encode("utf-8"))
+    except OSError as error:
+        print(f"{PROGRAM}: error: cannot write the {name}: {error}", file=err)
+        return False
+    return True
+
+
+def _replay(arguments: argparse.Namespace, argv: Sequence[str], out: TextIO | None, err: TextIO) -> int:
+    try:
+        if not arguments.adapter:
+            raise ValueError("replay needs the adapter command after --; the recorded one is never used")
+        fresh_path, record_path = _replay_outputs(arguments)
+    except ValueError as error:
+        print(f"{PROGRAM}: error: {error}", file=err)
+        return EXIT_USAGE
+    code, source, known_defects = _replay_inputs(arguments, err)
+    if source is None:
+        return code
+
+    command, controls = _adapter(arguments)
+    try:
+        outcome = replay(
+            source,
+            arguments.corpus,
+            command,
+            known_defects,
+            arguments.check,
+            controls=controls,
+            known_defects_path=arguments.known_defects,
+            command_line=[PROGRAM, *argv],
+        )
+        report, fresh = outcome.report, None
+        if report is not None:
+            fresh = _report_text(report, err)
+            if fresh is None or not _write_output(fresh, fresh_path, "report", out, err):
+                return EXIT_FAILURE
+        try:
+            document = record(
+                outcome,
+                arguments.report,
+                None if fresh is None else arguments.fresh,
+                None if fresh is None else fresh.encode("utf-8"),
+            )
+            text = json.dumps(document, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+            text.encode("utf-8")
+            invalid = record_error(json.loads(text))
+        except (TypeError, ValueError) as error:
+            invalid = f"it cannot be serialized: {error}"
+        if invalid is not None:
+            print(f"{PROGRAM}: error: the replay record is invalid, so it was not written: {invalid}", file=err)
+            return EXIT_FAILURE
+    except InvalidKnownDefects as error:
+        print(f"{PROGRAM}: error: {_invalid_known_defects(arguments.known_defects, error)}", file=err)
+        return EXIT_USAGE
+    except SnapshotNotFound as error:
+        print(f"{PROGRAM}: error: {error}", file=err)
+        return EXIT_USAGE
+    except RecursionError:
+        print(f"{PROGRAM}: error: cannot replay the report: a value is nested too deeply", file=err)
+        return EXIT_FAILURE
+    if not _write_output(text, record_path, "replay record", out, err):
+        return EXIT_FAILURE
+
+    if report is not None:
+        session = cast(Any, report.document)["implementations"][0]["session"]
+        _print_session(session["status"], session["detail"], err)
+        _print_report(report, known_defects is not None, err)
+    _print_replay(outcome, err)
+    if report is None:
+        print("CI result: none, because the replay was refused and no adapter was started", file=err)
+    else:
+        print(f"CI {_result_line(report.result, report.exit_code, report.reasons)}", file=err)
+    result = outcome.result
+    print(f"replay {_result_line(result, result.exit_code, outcome.reasons)}", file=err)
+    return result.exit_code
+
+
 def main(argv: Sequence[str] | None = None, out: TextIO | None = None, err: TextIO | None = None) -> int:
     """Run the command line and return its exit code."""
     out = out if out is not None else sys.stdout
     err = err if err is not None else sys.stderr
     arguments_list = list(sys.argv[1:] if argv is None else argv)
+    own, adapter = arguments_list, []
+    if arguments_list[:1] == ["replay"] and "--" in arguments_list:
+        end = arguments_list.index("--")
+        own, adapter = arguments_list[:end], arguments_list[end + 1 :]
     parser = _parser()
     try:
-        arguments = parser.parse_args(arguments_list)
+        arguments = parser.parse_args(own)
     except SystemExit as exit_:
         return exit_.code if isinstance(exit_.code, int) else EXIT_USAGE
     if arguments.command == "run":
@@ -606,6 +814,9 @@ def main(argv: Sequence[str] | None = None, out: TextIO | None = None, err: Text
         return _read_saved(arguments, out, err)
     if arguments.command == "preflight":
         return _preflight(arguments, out, err)
+    if arguments.command == "replay":
+        arguments.adapter = adapter
+        return _replay(arguments, arguments_list, out, err)
     return _select(arguments, out, err)
 
 

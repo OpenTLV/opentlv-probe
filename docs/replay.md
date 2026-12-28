@@ -10,9 +10,8 @@ runs its checks again: which evidence a [report](report.md) of version 1, 2,
 or 3 provides, when each part can be verified, how a full or a focused replay
 runs, and what its result means ([#68], part of [#48]).
 
-Probe implements `preflight` and the comparison of the identities ([#69]).
-The command `replay` is specified but not implemented yet: [#70] implements
-the replay and its record, and [#71] verifies and documents the workflows.
+Probe implements the commands `preflight` ([#69]) and `replay` with its
+record ([#70]). [#71] verifies and documents the workflows.
 
 The key words "must", "must not", "should", and "may" are to be
 interpreted as described in [RFC 2119].
@@ -308,7 +307,8 @@ timeouts, so these two informational items stay `unchecked`. The layout of
 the output is for people and may change. `replay` runs all stages, writes the fresh
 report to `--report` and the [replay record](#replay-record) to `--record`,
 and writes the CI result and the replay result as separate lines to standard
-error. It also has the timeout options of `run`. The collection, the policy,
+error, after the evidence and the checks that differ. It also has the timeout
+options of `run`. The collection, the policy,
 and the report version come from the source report and have no option.
 
 | Exit code | `preflight` | `replay` |
@@ -330,7 +330,7 @@ written. It includes:
   document with the recorded hash that this Probe refuses;
 - a snapshot path that is not a directory;
 - a malformed check ID, or one that the valid source report does not contain;
-- no adapter command for `replay`;
+- no adapter command after `--` for `replay`;
 - an output path that is a directory or whose directory does not exist;
 - an output that is the source report, the known-defect document, or the other
   output, also through a link, and `-` for both outputs.
@@ -349,17 +349,21 @@ together. It has these contents:
 | Source report | SHA-256 of its bytes, its schema identity, and its path as given |
 | Fresh report | The same, or `null` when none was written |
 | Scope | Full or focused, and the ID and digest of a focused check |
-| Items | Each required and informational item with its stage, its state, and the recorded and found values where they exist |
-| Checks | The ID, digest, comparison, and kinds of change of each check in scope, and whether its diagnostics differ |
+| Sessions | The status of the source session and of the fresh one, each `null` when there is none. The source status is also `null` for a report with several sessions |
+| Items | Each required and informational item with its stage, its state, the recorded and found values where they exist, and an explanation. The hashes of the snapshot files appear twice, for the stages `preflight` and `after-run` |
+| Checks | The ID, digest, comparison, and kinds of change of each check in scope, and whether its diagnostics differ. There is none when the source report does not have exactly one session |
 | Result | The result, every reason, and the exit code |
 
 - The record has a schema identity of its own,
   `urn:opentlv:probe:schema:replay:1`, closed objects, no time stamps, and a
-  fixed order. [#70] publishes the schema with the implementation.
+  fixed order. The package contains the schema as
+  [`replay-1.schema.json`][replay schema]. Probe validates each record
+  before it writes it.
 - Probe writes the fresh report first and then the record with its hash. When
   the fresh report cannot be written, Probe writes no record.
 - A refused replay of a valid source report writes a record without a fresh
-  report. An invalid or unsupported source report gives only diagnostics.
+  report, in which the comparison of every check is `null`. A file that already
+  exists at `--report` is then left as it is, so read `fresh` of the record. An invalid or unsupported source report gives only diagnostics.
 - `reproduction.command` of the fresh report has the command line of the
   replay. It is reproduction information and does not replace the record.
 
@@ -452,3 +456,4 @@ With other inputs:
 [#70]: https://github.com/OpenTLV/opentlv-probe/issues/70
 [#71]: https://github.com/OpenTLV/opentlv-probe/issues/71
 [RFC 2119]: https://www.rfc-editor.org/rfc/rfc2119
+[replay schema]: ../src/opentlv_probe/record/schemas/replay-1.schema.json
