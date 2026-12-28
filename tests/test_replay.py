@@ -36,10 +36,19 @@ from reference_runs import (
     Scenario,
     case_id,
     check_id,
+    load_baseline,
 )
 from test_provenance import CASE_2, RUNS, ProvenanceTestCase, encode
 
-from opentlv_probe import execute
+from opentlv_probe import (
+    AdapterCommand,
+    SelectionPolicy,
+    build_report,
+    execute,
+    load_known_defects,
+    load_snapshot,
+    select,
+)
 from opentlv_probe.cli import main
 from opentlv_probe.reader import read_report
 from opentlv_probe.replay import REPLAY_SCHEMA, record_error
@@ -49,6 +58,8 @@ SOURCES: dict[str, Scenario] = RUNS | {
     for scenario in SCENARIOS
     if scenario.name in ("bad-request", "exit-failed-after-mismatch", "handshake-failed", "unsupported-responses")
 }
+# The stub answers the first request and reports every later one as unsupported.
+SOURCES["session-state"] = Scenario("session-state", 1, ("support-conflict",), mode="unsupported", cases=(1, 2), after=1)
 FIRST, SEQUENCE, SECOND = check_id(1, "first"), check_id(1, "sequence"), check_id(2)
 
 
@@ -197,6 +208,19 @@ class FullReplayTest(ReplayTestCase):
 
 
 class FocusedReplayTest(ReplayTestCase):
+    def test_every_report_version_is_reproduced(self) -> None:
+        for name in ("mismatch-v1", "known-defects-v2", "success-v3", "known-defects-v3"):
+            with self.subTest(name):
+                code, record, _ = self.replay(name, "--check", SECOND)
+                self.assertEqual((code, self.outcome(record)), (0, ("reproduced", [])))
+                checks = self.document(name)["implementations"][0]["checks"]
+                (source,) = [check for check in checks if check["check_id"] == SECOND]
+                (fresh,) = self.report()["implementations"][0]["checks"]
+                # Only the opaque request ID depends on the scope.
+                for check in (source, fresh):
+                    del check["request_id"], check["response"]["id"]
+                self.assertEqual(fresh, source)
+
     def test_one_of_two_assertions(self) -> None:
         code, record, _ = self.replay("known-defects-v2", "--check", FIRST)
         self.assertEqual((code, self.outcome(record)), (0, ("reproduced", [])))
@@ -506,6 +530,138 @@ class CommandTest(ReplayTestCase):
             self.assertNotIn("replay result", err)
             # Without a report there is no record. A report stays without its record.
             self.assertEqual((self.fresh.exists(), self.record.exists()), (option == "--record", False))
+
+
+class SavedReportTest(ReplayTestCase):
+    """Replay of reports that the `run` command of this version did not write."""
+
+    def replay_document(
+        self, name: str, document: dict[str, Any], *options: str, adapter: list[str] | None = None, corpus: Path | None = None
+    ) -> tuple[int, dict[str, Any], str]:
+        """Replay a report with the known-defect document and the adapter of the source run `name`."""
+        for path in (self.fresh, self.record, self.input):
+            path.unlink(missing_ok=True)
+        source, data = self.directory / "source.json", encode(document)
+        source.write_bytes(data)
+        arguments = self.arguments(str(source), *self.options(name), *options, corpus=corpus)
+        code, err = self.call(*arguments, "--", *(adapter or self.adapter(name)))
+        self.assertEqual(source.read_bytes(), data)
+        record = json.loads(self.record.read_bytes())
+        self.assertIsNone(record_error(record))
+        self.assertEqual(record["fresh"] is None, not self.fresh.exists())
+        return code, record, err
+
+    def test_reports_of_the_first_release(self) -> None:
+        # The baseline of the reference runs has the reports that v0.1.0 wrote, with placeholders for
+        # paths and versions. Only the containment must be a value that the report schema permits.
+        baseline = load_baseline()["runs"]
+        for name in ("success-v1", "mismatch-v1", "known-defects-v2"):
+            for options in ((), ("--check", SECOND)):
+                with self.subTest(name, options=options):
+                    document = baseline[name]["report"]
+                    document["implementations"][0]["session"]["containment"] = "process-group"
+                    code, record, err = self.replay_document(name, document, *options)
+                    self.assertEqual((code, self.outcome(record)), (0, ("reproduced", [])), err)
+                    self.assertEqual(self.report()["schema"], document["schema"])
+                    self.assertEqual(self.states(record)["preflight", "probe"], "changed")
+
+    def test_reports_of_the_python_api(self) -> None:
+        root = self.capture.snapshot.root
+        snapshot, policy = load_snapshot(root), SelectionPolicy.of()
+        selection = select(snapshot, policy)
+        for name, version in (("mismatch-v1", None), ("known-defects-v2", None), ("success-v3", 3), ("known-defects-v3", 3)):
+            with self.subTest(name):
+                program, *arguments = self.adapter(name)
+                session = execute(AdapterCommand(program, tuple(arguments)), snapshot, selection.checks)
+                known_defects = load_known_defects(self.declarations(name)) if self.options(name) else None
+
+                def build(sessions: list[Any]) -> dict[str, Any]:
+                    report = build_report(
+                        snapshot, policy, selection, sessions, corpus_path=str(root),
+                        known_defects=known_defects, report_version=version,
+                    )
+                    return json.loads(report.to_json())
+
+                code, record, err = self.replay_document(name, build([session]))
+                self.assertEqual((code, self.outcome(record)), (0, ("reproduced", [])), err)
+                self.assertEqual(self.states(record)["source", "source-command"], "unavailable")
+                code, record, _ = self.replay_document(name, build([session, session]))
+                self.assertEqual((code, self.outcome(record)), (1, ("unverified", ["source-not-replayable"])))
+                self.assertFalse(self.input.exists())
+
+    def test_evidence_that_the_report_does_not_have(self) -> None:
+        # The replay runs and every check gives the same evidence, but that does not verify the snapshot.
+        for name in ("success-v1", "known-defects-v2", "success-v3"):
+            for options in ((), ("--check", SECOND)):
+                with self.subTest(name, options=options):
+                    document = self.document(name)
+                    document["corpus"]["files"][0]["sha256"] = None
+                    code, record, err = self.replay_document(name, document, *options)
+                    self.assertEqual((code, self.outcome(record)), (1, ("unverified", ["evidence-unavailable"])))
+                    self.assertEqual(self.comparisons(record), {})
+                    for stage in ("preflight", "after-run"):
+                        self.assertEqual(self.states(record)[stage, "registry-file"], "unavailable")
+                    self.assertIn("evidence: preflight: registry-file: unavailable", err)
+                    self.assertIsNotNone(record["fresh"])
+
+    def test_a_case_that_the_snapshot_does_not_have(self) -> None:
+        corpus = self.corpus()
+        corpus.path(CASE_2).unlink()
+        for name in ("mismatch-v1", "known-defects-v2", "success-v3"):
+            for options, reasons in (((), ["input-missing", "input-changed"]), (("--check", SECOND), ["input-missing"])):
+                with self.subTest(name, options=options):
+                    code, record, _ = self.replay_document(name, self.document(name), *options, corpus=corpus.root)
+                    self.assertEqual((code, self.outcome(record)), (1, ("unverified", reasons)))
+                    self.assertIsNone(record["fresh"])
+                    self.assertFalse(self.input.exists())
+
+    def test_command_strings_are_never_run(self) -> None:
+        marker = self.directory / "started"
+        shell = f"x; touch {marker} & echo > {marker} | $(touch {marker}) `touch {marker}`"
+        program = {"program": PYTHON, "arguments": ["-c", f"open({str(marker)!r}, 'w')", shell]}
+        for name in ("mismatch-v1", "known-defects-v2", "success-v3"):
+            document = self.document(name)
+            document["reproduction"]["command"] = [PYTHON, "-c", f"open({str(marker)!r}, 'w')"]
+            document["implementations"][0]["command"].update(program)
+            # The argument of the supplied command reaches the adapter as it is, without a shell.
+            adapter = [*self.adapter(name), f"note={shell}"]
+            for options in ((), ("--check", SECOND)):
+                with self.subTest(name, options=options):
+                    code, _, err = self.replay_document(name, document, *options, adapter=adapter)
+                    self.assertEqual(code, 0, err)
+                    self.assertEqual(self.report()["implementations"][0]["command"]["arguments"], adapter[1:])
+                    self.assertFalse(marker.exists())
+            with self.subTest(name, adapter="missing"):
+                # The recorded command does not replace one that cannot start.
+                missing = [str(self.directory / "missing-adapter")]
+                code, record, _ = self.replay_document(name, document, adapter=missing)
+                self.assertEqual((code, self.outcome(record)), (1, ("unverified", ["execution-failed"])))
+                self.assertEqual(record["sessions"]["fresh"], "start-failed")
+                self.assertFalse(marker.exists())
+
+
+class SessionStateTest(ReplayTestCase):
+    def test_only_a_full_replay_repeats_earlier_requests(self) -> None:
+        name = "session-state"
+        code, record, _ = self.replay(name)
+        self.assertEqual((code, self.outcome(record)), (0, ("reproduced", [])))
+        for check in (SEQUENCE, SECOND):
+            with self.subTest(check):
+                code, record, _ = self.replay(name, "--check", check)
+                self.assertEqual((code, self.outcome(record)), (3, ("changed", ["check-changed"])))
+                self.assertEqual(self.comparisons(record)[check][1], ["status", "response", "verdict"])
+                # The hello record and one request: Probe does not send the earlier ones.
+                self.assertEqual(len(self.input.read_bytes().splitlines()), 2)
+        # The first request has no earlier ones.
+        self.assertEqual(self.replay(name, "--check", FIRST)[0], 0)
+
+    def test_a_focused_replay_says_nothing_about_other_checks(self) -> None:
+        adapter = self.adapter("success-v1", "crash", after=1)
+        code, record, _ = self.replay("success-v1", "--check", FIRST, adapter=adapter)
+        self.assertEqual((code, self.outcome(record)), (0, ("reproduced", [])))
+        self.assertEqual([check["check_id"] for check in record["checks"]], [FIRST])
+        code, record, _ = self.replay("success-v1", adapter=adapter)
+        self.assertEqual((code, self.outcome(record)), (1, ("unverified", ["execution-failed"])))
 
 
 class RecordSchemaTest(ReplayTestCase):
