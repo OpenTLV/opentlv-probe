@@ -19,6 +19,7 @@ from Probe. Parameters:
   acceptance, or a bad-request response in scripted mode. Tests inject
   observations this way without any format logic in the stub.
 - `size=N`: the number of bytes for the flood and overlong modes.
+- `after=N`: answer the first N requests normally before the mode applies.
 """
 
 from __future__ import annotations
@@ -54,6 +55,7 @@ def main() -> None:
     mode = sys.argv[1]
     parameters = dict(argument.split("=", 1) for argument in sys.argv[2:])
     size = int(parameters.get("size", "0"))
+    after = int(parameters.get("after", "0"))
     stdin = sys.stdin.buffer
     stdout = sys.stdout.buffer
     record = open(parameters["record"], "ab") if "record" in parameters else None
@@ -122,6 +124,9 @@ def main() -> None:
         else:
             if mode == "scripted":
                 response = {"type": "response", "id": request["id"], "status": "bad-request", "detail": "unknown subject"}
+        if count <= after:
+            write(response)
+            continue
         if mode == "contaminate":
             stdout.write(b"decoding 1 element\n")
         elif mode == "invalid-response":

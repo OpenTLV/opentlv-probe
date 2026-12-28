@@ -48,6 +48,12 @@ real library. See the [handoff](../../docs/phase-2.md#known-defect-policy-with-s
 When changing the pin, update the digests in `known-defects.json` if the
 definitions of these cases change.
 
+`reference-runs.json` is the generated baseline of the
+[reference runs](../../docs/execution-boundary.md#reference-runs), which use
+a synthetic snapshot and invented observations. Do not edit it by hand.
+When changing the pin, follow the
+[update procedure](../../docs/execution-boundary.md#update-the-baseline).
+
 Tests of invalid documents, lifecycle transitions, empty selections and
 additional domains use temporary snapshots with the pinned schemas,
 registry, lifecycle logs and examples. Synthetic conformance cases are
