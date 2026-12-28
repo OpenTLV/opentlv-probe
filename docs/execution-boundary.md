@@ -5,19 +5,21 @@ SPDX-License-Identifier: MIT
 
 # Execution boundary
 
-This document proposes the boundary between running an adapter and judging
-Corpus conformance, and describes the reference runs that a refactoring
-must keep ([#54], part of [#46]). It covers the runner of Probe v0.1.0.
-[#55] implements the boundary and [#56] verifies it.
+This document describes the boundary between running an adapter and judging
+Corpus conformance, and the reference runs that a refactoring must keep
+([#54], part of [#46]). [#55] implemented the boundary in the `session` and
+`execution` modules, and [#56] verifies it.
 
-The proposal adds no transport, execution mode, or public contract. The
+The boundary adds no transport, execution mode, or public contract. The
 [adapter protocol](adapter-protocol.md), the [report](report.md), and the
 command-line interface stay as v0.1.0 published them.
 
-## Current runner
+## Runner of v0.1.0
 
-`opentlv-probe run` and a caller of the experimental Python API use the
-same functions. The CLI calls them in this order:
+This section records the starting point of the separation.
+
+`opentlv-probe run` and a caller of the experimental Python API used the
+same functions, as they still do. The CLI calls them in this order:
 
 | Step | Function | Module | Corpus-specific |
 | --- | --- | --- | --- |
@@ -28,7 +30,7 @@ same functions. The CLI calls them in this order:
 | 5 | `build_report`, which calls `assess`, which calls `evaluate` and matches declarations | `reporting`, `policy`, `evaluation`, `known_defects` | Yes |
 
 Steps 1 to 3 finish before any adapter starts, and step 5 starts after the
-session has ended. Only `execute` mixes both concerns:
+session has ended. Only `execute` mixed both concerns:
 
 | Part of step 4 | Corpus data it uses | Concern |
 | --- | --- | --- |
@@ -40,14 +42,14 @@ session has ended. Only `execute` mixes both concerns:
 | `CheckExecution` and `SessionResult`: outcomes keyed by `Check` | `Check`, `SupportDecision` | Both |
 
 Evaluation, policy, and reporting read `SessionResult` and never call back
-into the session. They need no change.
+into the session. They needed no change.
 
-## Proposed boundary
+## Boundary
 
-Generic execution runs one adapter session for an ordered list of subjects.
-A subject is the `standard`, `configuration`, `input`, and `request` of one
-request. Conformance decides which subjects to send and what the outcomes
-mean.
+Generic execution, in the module `session`, runs one adapter session for an
+ordered list of subjects. A subject is the `standard`, `configuration`,
+`input`, and `request` of one request. Conformance, which starts in
+`execute`, decides which subjects to send and what the outcomes mean.
 
 The support decision needs the handshake, so the list cannot be complete
 before the adapter starts. The boundary is therefore one callback between
@@ -65,31 +67,38 @@ return the applicable subjects  ----->  send each request, validate each
 map the outcomes back to checks  <----  outcomes in subject order
 ```
 
-In types, with names that [#55] may change:
+In types:
 
 ```python
 Plan = Callable[[Handshake], Sequence[Subject]]
 
-def run_session(command: AdapterCommand, plan: Plan, controls: ExecutionControls) -> SessionOutcome: ...
+def run_session(
+    command: AdapterCommand, plan: Plan, controls: ExecutionControls | None = None
+) -> SessionOutcome: ...
 ```
 
 - `run_session` calls `plan` once, after a valid handshake. It does not call
   it when the start or the handshake fails.
 - `SessionOutcome` has the session members of `SessionResult` and one
-  outcome for each subject: status, request ID, response, and detail.
+  outcome for each subject: status, request ID, response, and detail. It
+  has no outcomes when the session failed before the plan returned.
 - `execute` keeps its signature and its result. It validates the checks,
   passes a plan that applies `decide`, and builds `CheckExecution` from the
   outcomes and its own support decisions.
-- A stub test can call `run_session` with literal subjects, without a
-  snapshot, a check, or an expectation.
+- `tests/test_session.py` calls `run_session` with literal subjects, without
+  a snapshot, a check, or an expectation.
 
-This is the smallest useful separation. It moves the four mixed parts and
-leaves every other module in place. Two alternatives do not fit:
+`run_session` is not exported from the `opentlv_probe` package. The CLI and
+callers of the Python API reach it only through `execute`, so the
+[pre-launch safeguards](#pre-launch-safeguards) always apply to them.
+
+This is the smallest useful separation. It moved the four mixed parts and
+left every other module in place. Two alternatives do not fit:
 
 - **Deciding support before the start.** The declaration arrives in the
   handshake. A separate probing session would start the adapter twice.
 - **A callback for each request.** It would let conformance code run between
-  requests. The current runner decides every check before the first request,
+  requests. The runner decides every check before the first request,
   and an invalid declaration must fail the session before any request.
 
 ## Ownership
@@ -119,8 +128,8 @@ a refused check never starts a process:
 
 They stay in `execute`, not only in `select`, because an API caller can pass
 any sequence of checks. Generic execution cannot provide them: it receives
-subjects and knows no lifecycle. If [#55] exports `run_session`, its
-documentation must say that it makes no conformance decision.
+subjects and knows no lifecycle. The documentation of `run_session` says
+that it makes no conformance decision.
 
 Two cases do start an adapter: an empty selection, and a selection without
 applicable checks. The session then has a handshake and no request.
@@ -135,15 +144,15 @@ applicable checks. The session then has a handshake and no request.
 | An `unsupported` response, with its cause and limit | Execution validates and records it |
 | Whether an `unsupported` response contradicts the declaration, `support_conflict` | Conformance, in `policy` |
 
-`run_session` needs one documented exception through which a plan rejects
-the handshake. It ends the session as `handshake-failed`, without a request,
-and discards the support decisions already made. Any other exception from
-the plan is a `harness-error`, as a defect in `_decide` is now.
+A plan rejects the handshake with `HandshakeRejected`. It ends the session
+as `handshake-failed`, without a request, and `execute` discards the support
+decisions already made. Any other exception from the plan is a
+`harness-error`, and `execute` keeps the decisions made before it.
 
 ### Request construction
 
-Conformance copies the subject from the case, `subject`. Execution assigns
-the ID, adds `type`, validates the record, encodes it, and correlates the
+Conformance copies the subject from the case, `execution.subject`. Execution
+assigns the ID, adds `type`, validates the record, encodes it, and correlates the
 response. IDs are `1`, `2`, and so on over the sent requests, so checks that
 are not applicable leave no gap. Generic execution never receives a check
 ID, digest, expectation, or finding, so it cannot leak one to an adapter.
@@ -176,20 +185,20 @@ failure of execution takes precedence over a mismatch in `assess` only.
 
 ## Notes for the refactoring
 
-- **A check ID in a generic error.** `request_record` names the check ID when
-  a request is invalid against its schema, and the detail reaches the
-  report. Generic execution has no check ID. Either `execute` adds it when
-  it maps the outcome, or the changed detail is recorded in [#56] as an
-  intentional difference.
+- **A check ID in a generic error.** In v0.1.0, the detail of a request that
+  is invalid against its schema named the check ID. Generic execution has no
+  check ID, so the detail now names the request ID, for example
+  `request 1 is invalid`. This `harness-error` detail is the only intentional
+  difference. The report still records the check ID and the request ID next
+  to it.
 - **Validation time.** Each request is built just before it is sent, so a
   request that Probe cannot build keeps the earlier observations. Validating
   every subject in the plan would lose them.
-- **Module dependencies.** `execution` imports `snapshot` and `support`, and
-  `adapter` imports `Case` and `Check` from `model`. The generic side should
-  import neither `snapshot`, `Case`, nor `Check`. The declaration types
+- **Module dependencies.** The generic modules `session` and `adapter` import
+  neither `snapshot`, `Case`, nor `Check`. The declaration types
   `SupportDeclaration`, `StandardSupport`, and `Request` are protocol data
-  and can be shared.
-- **Cleanup.** The process tree must also be killed when the plan raises.
+  and are shared.
+- **Cleanup.** The process tree is also killed when the plan raises.
 
 ## Reference runs
 
@@ -267,8 +276,8 @@ and a new jsonschema or referencing version can change the message in
 
 ### Covered elsewhere
 
-The reference runs do not repeat the suite. `test_execution.py` covers the
-stream bounds, the timeouts of the handshake and the exit, the cleanup of
+The reference runs do not repeat the suite. `test_session.py` covers generic
+sessions and failed plans. `test_execution.py` covers the stream bounds, the timeouts of the handshake and the exit, the cleanup of
 descendant processes, and `harness-error`. `test_phase1.py` and
 `test_known_defect_cli.py` cover the 18 pinned Fixed checks.
 

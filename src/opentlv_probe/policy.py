@@ -35,9 +35,10 @@ from dataclasses import dataclass, replace
 from enum import StrEnum
 
 from .evaluation import Disposition, Evaluation, Verdict, evaluate
-from .execution import CheckExecution, SessionResult, SessionStatus
+from .execution import CheckExecution, SessionResult
 from .known_defects import DeclarationMatch, DeclarationOutcome, KnownDefect, match_evaluated, require_unique
 from .selection import Selection
+from .session import SessionStatus
 from .snapshot import Snapshot
 
 

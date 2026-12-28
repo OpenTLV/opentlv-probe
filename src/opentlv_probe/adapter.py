@@ -9,8 +9,8 @@ and validates the handshake and response records that an adapter writes.
 `docs/adapter-protocol.md` specifies the protocol, and the JSON Schemas in
 `protocol/schemas/` are part of the package.
 
-A request carries only the four members that the Corpus consumer contract
-permits, copied from the case and the assertion, and an opaque ID. Every
+A request carries only the four members of a `Subject` and an opaque ID.
+This module knows no case or check; `execution` copies the subject. Every
 record that an adapter writes must be a strict JSON object, valid against
 the schema of its type, and expected at its point of the session; any
 other line raises `ProtocolViolation`.
@@ -29,7 +29,7 @@ from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError, best_match
 from referencing import Registry
 
-from .model import Case, Check, Request
+from .model import Request
 from .schemas import external_reference, shorten
 from .strictjson import JsonValue, StrictJsonError, parse
 from .support import StandardSupport, SupportDeclaration
@@ -244,38 +244,38 @@ def parse_handshake(record: dict[str, JsonValue], offered: Sequence[int] = PROTO
     )
 
 
-def subject(case: Case, check: Check) -> dict[str, JsonValue]:
-    """Return the members of a request that come from a case and a check.
+@dataclass(frozen=True, slots=True)
+class Subject:
+    """The four members of a request that say what to run.
 
-    They are `standard`, `configuration`, and `input` of the case's
-    normative part and the `request` of the check's assertion, unchanged.
-    Nothing else of the case reaches the adapter.
+    They are the only members that the Corpus consumer contract permits. A
+    subject has no place for a case or check ID, a digest, an expectation,
+    or a finding.
     """
-    normative = case.document["normative"]
-    assert isinstance(normative, dict)
-    assertions = normative["assertions"]
-    assert isinstance(assertions, list)
-    for assertion in assertions:
-        if isinstance(assertion, dict) and assertion.get("key") == check.key:
-            return {
-                "standard": normative["standard"],
-                "configuration": normative["configuration"],
-                "input": normative["input"],
-                "request": assertion["request"],
-            }
-    raise ValueError(f"case {case.case_id} has no assertion {check.key}")
+
+    standard: JsonValue
+    configuration: JsonValue
+    input: JsonValue
+    request: JsonValue
 
 
-def request_record(request_id: str, case: Case, check: Check) -> dict[str, JsonValue]:
-    """Return the request record of a check with an opaque request ID.
+def request_record(request_id: str, subject: Subject) -> dict[str, JsonValue]:
+    """Return the request record of a subject with an opaque request ID.
 
     Raises `ValueError` when the record would not be valid against the
     request schema, so that an invalid request is never sent.
     """
-    record: dict[str, JsonValue] = {"type": "request", "id": request_id, **subject(case, check)}
+    record: dict[str, JsonValue] = {
+        "type": "request",
+        "id": request_id,
+        "standard": subject.standard,
+        "configuration": subject.configuration,
+        "input": subject.input,
+        "request": subject.request,
+    }
     error = _first_error("adapter-request-1", record)
     if error is not None:
-        raise ValueError(f"the request for {check.check_id} is invalid: {error}")
+        raise ValueError(f"request {request_id} is invalid: {error}")
     return record
 
 
