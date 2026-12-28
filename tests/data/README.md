@@ -59,8 +59,11 @@ When changing the pin, follow the
 [reference runs](../../docs/execution-boundary.md#reference-runs) with
 invented paths and versions; version 1 also has invented diagnostics that
 imitate a result and contain a control character. They need no Corpus
-checkout. When a view changes on purpose, write the `.run.txt` and
-`.check.txt` files again with `opentlv-probe inspect`, and review the diff.
+checkout. `report-special.json` is a third one, a run of version 1 without
+judged checks, with invented text that contains Markdown, HTML, and control
+characters. The `.run.md` and `.check.md` files are the output with
+`--format markdown`. When a view changes on purpose, write the expected files
+again with `opentlv-probe inspect`, and review the diff.
 
 Tests of invalid documents, lifecycle transitions, empty selections and
 additional domains use temporary snapshots with the pinned schemas,

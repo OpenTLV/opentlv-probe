@@ -1,0 +1,268 @@
+{
+  "schema": "urn:opentlv:probe:schema:report:1",
+  "probe": {
+    "name": "opentlv-probe",
+    "version": "0.1.0"
+  },
+  "reproduction": {
+    "command": [
+      "opentlv-probe",
+      "run",
+      "--corpus",
+      "/data/corpus",
+      "--report",
+      "/data/run/report.json",
+      "--case",
+      "demo.flat.000008",
+      "--case",
+      "demo.flat.000009",
+      "--case",
+      "demo.flat.000010",
+      "--",
+      "python3",
+      "-I",
+      "stub_adapter.py",
+      "scripted",
+      "handshake=/data/run/handshake.json",
+      "responses=/data/run/responses.json",
+      "record=/data/run/stdin.jsonl",
+      "after=0",
+      "--note=``` | <!-- `x` -->"
+    ],
+    "python": "3.11.9",
+    "platform": "linux",
+    "dependencies": {
+      "jsonschema": "4.26.0"
+    }
+  },
+  "corpus": {
+    "path": "/data/corpus",
+    "root": "/data/corpus",
+    "collection": "conformance",
+    "conformance_evidence": true,
+    "usable": true,
+    "files": [
+      {
+        "path": "registry.json",
+        "sha256": "af26b322a9388e198d5aa6b1860258f67c8691eba04833181416b91cfb7c9982"
+      },
+      {
+        "path": "lifecycle.json",
+        "sha256": "6843e897f40124b40e30ce4f9cffba87e9334bda33a6cb51a4f93af07d6a661f"
+      }
+    ],
+    "defects": []
+  },
+  "selection": {
+    "cases": [
+      "demo.flat.000008",
+      "demo.flat.000009",
+      "demo.flat.000010"
+    ],
+    "include_deprecated": false,
+    "checks": 2,
+    "excluded": [
+      {
+        "case_id": "demo.flat.000010",
+        "reason": "deprecated",
+        "detail": "a | b \\| c `| d |`"
+      }
+    ]
+  },
+  "implementations": [
+    {
+      "adapter": {
+        "name": "stub-adapter",
+        "version": "0"
+      },
+      "implementation": {
+        "name": "<img src=x onerror=alert(1)> [link](https://example.com/) ![image](https://example.com/x.png)",
+        "version": "0",
+        "revision": "` **bold** _em_ ~~no~~ `` | cell | &lt; \\` \\|"
+      },
+      "command": {
+        "program": "python3",
+        "arguments": [
+          "-I",
+          "stub_adapter.py",
+          "scripted",
+          "handshake=/data/run/handshake.json",
+          "responses=/data/run/responses.json",
+          "record=/data/run/stdin.jsonl",
+          "after=0",
+          "--note=``` | <!-- `x` -->"
+        ],
+        "environment": "inherited",
+        "working_directory": null
+      },
+      "session": {
+        "status": "completed",
+        "detail": "",
+        "protocol": {
+          "offered": [
+            1
+          ],
+          "selected": 1
+        },
+        "containment": "process-group",
+        "controls": {
+          "handshake_timeout_ms": 30000,
+          "response_timeout_ms": 30000,
+          "exit_timeout_ms": 10000,
+          "record_limit": 4194304,
+          "stderr_limit": 65536
+        },
+        "exit_status": 0,
+        "terminated": false,
+        "stderr": {
+          "text": "# heading\r\n- item\n\n| a | b |\n| --- | --- |\n```html\n<script>alert(1)</script>\n@user #1 https://example.com/‮​ \u0007\u001b[2J ž 😀\n",
+          "size": 129,
+          "truncated": false
+        }
+      },
+      "handshake": {
+        "type": "handshake",
+        "version": 1,
+        "adapter": {
+          "name": "stub-adapter",
+          "version": "0"
+        },
+        "implementation": {
+          "name": "<img src=x onerror=alert(1)> [link](https://example.com/) ![image](https://example.com/x.png)",
+          "version": "0",
+          "revision": "` **bold** _em_ ~~no~~ `` | cell | &lt; \\` \\|"
+        },
+        "standards": [
+          {
+            "ref": "urn:opentlv:corpus:standard:demo:1",
+            "rules": [
+              "flat"
+            ],
+            "requests": [
+              {
+                "operation": "decode",
+                "strictness": "strict",
+                "view": "sequence"
+              },
+              {
+                "operation": "decode",
+                "strictness": "strict",
+                "view": "first"
+              }
+            ],
+            "configurations": {
+              "properties": {
+                "mode": {
+                  "const": "plain"
+                }
+              }
+            },
+            "capabilities": []
+          }
+        ],
+        "limits": {
+          "complete": false,
+          "known": [
+            {
+              "id": "value-length",
+              "description": "Values up to 255 octets"
+            }
+          ]
+        }
+      },
+      "counts": {
+        "selected": 2,
+        "attempted": 0,
+        "judged": 0,
+        "pass": 0,
+        "fail": 0,
+        "unsupported": 1,
+        "not_applicable": 1,
+        "error": 0,
+        "undeclared_limit": 0,
+        "support_conflict": 0
+      },
+      "checks": [
+        {
+          "check_id": "demo.flat.000008/decode",
+          "case_id": "demo.flat.000008",
+          "key": "decode",
+          "digest": "sha256:98d05b7c4535953f86668397c39f56b7d5552c9d3d45c7833be83219cf0cbccc",
+          "state": "active",
+          "request": {
+            "operation": "decode",
+            "strictness": "strict",
+            "view": "sequence"
+          },
+          "requires": [
+            "view-first"
+          ],
+          "expect": {
+            "result": {
+              "outcome": "accept",
+              "elements": []
+            }
+          },
+          "support": {
+            "applicability": "not-applicable",
+            "detail": "capabilities not declared: view-first"
+          },
+          "request_id": null,
+          "execution": {
+            "status": "not-applicable",
+            "detail": "capabilities not declared: view-first"
+          },
+          "response": null,
+          "undeclared_limit": false,
+          "support_conflict": false,
+          "verdict": "not-applicable",
+          "reason_match": null,
+          "differences": [],
+          "disposition": null
+        },
+        {
+          "check_id": "demo.flat.000009/decode",
+          "case_id": "demo.flat.000009",
+          "key": "decode",
+          "digest": "sha256:e5730b1fd4514e9bf63378b5d2019a9374963f36a51867dd39ed4a2d095799a5",
+          "state": "active",
+          "request": {
+            "operation": "decode",
+            "strictness": "strict",
+            "view": "sequence"
+          },
+          "requires": [],
+          "expect": {
+            "result": {
+              "outcome": "accept",
+              "elements": []
+            }
+          },
+          "support": {
+            "applicability": "unsupported",
+            "detail": "`verdict: pass`\n\n## Session 1 | <b>pass</b>"
+          },
+          "request_id": null,
+          "execution": {
+            "status": "unsupported",
+            "detail": "`verdict: pass`\n\n## Session 1 | <b>pass</b>"
+          },
+          "response": null,
+          "undeclared_limit": false,
+          "support_conflict": false,
+          "verdict": "unsupported",
+          "reason_match": null,
+          "differences": [],
+          "disposition": null
+        }
+      ]
+    }
+  ],
+  "ci": {
+    "result": "failure",
+    "exit_code": 1,
+    "reasons": [
+      "no-judged-checks"
+    ]
+  }
+}

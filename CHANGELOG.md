@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added `opentlv-probe inspect --format markdown`, which writes the run or one check of a saved report as deterministic Markdown, lists why checks were not judged, and keeps all text of the report in code spans so that it cannot become markup; the text format, exit codes, and reports are unchanged. (#62)
 - Added `opentlv-probe validate` and `opentlv-probe inspect`, which check a saved report of version 1 or 2 for consistency and show its run or one check offline, with diagnostics that locate each contradiction and exit codes that are separate from the recorded CI result; reports and the behavior of `run` are unchanged. (#61)
 - Specified the offline reader for saved reports of versions 1 and 2 in `docs/report-reader.md`, with its consistency rules, diagnostics, views, and exit codes, which are separate from the recorded CI result; the reader is not implemented yet, and the report contract is unchanged. (#60)
 - Verified the separated execution path against v0.1.0, with reference runs that now also compare the experimental Python API with the baseline and a test that the generic modules import no conformance names, and documented the ownership of execution and conformance, the one diagnostic difference, and the changes of internal helpers in `docs/execution-boundary.md`; the public contracts and exported names are unchanged. (#56)

@@ -10,9 +10,9 @@ version 1 or 2: when it accepts the report, how it describes an invalid
 one, what it shows, and how its commands exit ([#60], part of [#47]).
 
 `opentlv-probe validate` and `opentlv-probe inspect` implement validation
-and inspection as specified here ([#61]). [#62] adds Markdown rendering on
-the same reader. The report contract, both report schemas, and `opentlv-probe run`
-do not change.
+and inspection as specified here ([#61]), and `inspect --format markdown`
+writes the same views as Markdown ([#62]). The report contract, both report
+schemas, and `opentlv-probe run` do not change.
 
 The key words "must", "must not", "should", and "may" are to be
 interpreted as described in [RFC 2119].
@@ -312,6 +312,9 @@ encodings. `run --report FILE` always writes UTF-8.
 | `opentlv-probe inspect REPORT` | The [run view](#run-view) |
 | `opentlv-probe inspect REPORT --check ID` | The [check view](#check-view) of one check |
 
+`inspect` takes `--format text`, the default, or `--format markdown`, which
+writes the same view as [Markdown](#markdown).
+
 Both commands validate the whole report first. When it is not valid, they
 write the diagnostics to standard error and nothing to standard output:
 there is no partial view.
@@ -329,7 +332,7 @@ mismatch. A script that needs the recorded result must read `ci.result` or
 `ci.exit_code` from the report, not the exit code of the reader. An invalid
 report takes precedence over an unknown check ID.
 
-[#62] should use the same exit codes for rendering.
+The format does not affect the exit code.
 
 For example, with the saved reports of the tests:
 
@@ -337,6 +340,8 @@ For example, with the saved reports of the tests:
 opentlv-probe validate tests/data/reports/report-1.json
 opentlv-probe inspect tests/data/reports/report-1.json
 opentlv-probe inspect tests/data/reports/report-1.json --check demo.flat.000001/first
+opentlv-probe inspect tests/data/reports/report-1.json --format markdown
+opentlv-probe inspect tests/data/reports/report-1.json --check demo.flat.000001/first --format markdown
 ```
 
 The first command writes this line and exits with 0, although the recorded
@@ -424,8 +429,33 @@ in quotation marks. Besides the escapes that JSON requires, they escape
 U+007F to U+009F, U+061C, U+200B to U+200F, U+2028 to U+202E, U+2060 to
 U+206F, and U+FEFF as `\uXXXX`. Such text can then neither control a terminal
 nor imitate another field. The words of the table above and the values of
-enumerations have no quotation marks. [#62] adds the escaping that Markdown
-needs.
+enumerations have no quotation marks. [Markdown](#markdown) needs more
+escaping.
+
+### Markdown
+
+`--format markdown` writes the same values in the same order as the text
+view. Sections are headings, lines are nested lists, and the checks are a
+table. [`report-1.run.md`][markdown run example] and
+[`report-1.check.md`][markdown check example] show both views.
+
+The run view has one addition. For each session with checks, "Checks not
+judged" lists every check without the verdict `pass` or `fail`, with its
+execution status, `support.applicability`, and the `cause` and `limit` of the
+response. These are the coverage gaps and the execution errors of the
+session. Excluded cases are in the selection, and known findings in the CI
+result, as in the text view.
+
+Every value, and every label that comes from the report, is a code span,
+where Markdown and HTML have no effect. Two characters could still end the
+span or a table cell, so inside JSON strings a backtick is written as
+`\u0060` and a vertical bar as `\u007c`. Line breaks are always escaped,
+so no value can start a new block. A renderer may show consecutive spaces of a
+code span as one; the Markdown source has all of them.
+
+The output is UTF-8. Windows PowerShell 5.1 converts it when `>` redirects
+it to a file; Command Prompt and PowerShell 7.4 or later do not. The command
+only writes to standard output. Publishing the summary is up to the caller.
 
 ## Examples
 
@@ -494,6 +524,8 @@ and strict JSON refuses with `json.number`.
 [#62]: https://github.com/OpenTLV/opentlv-probe/issues/62
 [run example]: ../tests/data/reports/report-1.run.txt
 [check example]: ../tests/data/reports/report-1.check.txt
+[markdown run example]: ../tests/data/reports/report-1.run.md
+[markdown check example]: ../tests/data/reports/report-1.check.md
 [RFC 2119]: https://www.rfc-editor.org/rfc/rfc2119
 [adapter protocol]: adapter-protocol.md
 [known-defect declaration contract]: known-defects.md
