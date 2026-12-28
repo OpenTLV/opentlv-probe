@@ -93,7 +93,8 @@ Probe consumes.
    information, and the selected, attempted, and judged counts of each
    implementation. The [report](docs/report.md) specification defines it.
    The [offline report reader](docs/report-reader.md) validates and shows
-   a saved report.
+   a saved report. [Replay](docs/replay.md) of a recorded run is specified,
+   but not implemented yet.
 
 The [adapter protocol] specification, its JSON Schemas, and example
 transcripts are published together, so that an adapter can be written in
@@ -287,7 +288,7 @@ imports or runs Corpus contributor tools.
 | `tests/` | Tests and Probe-owned stub responses for the external Corpus snapshot |
 | `scripts/` | The release asset tool, which builds, verifies, and attaches the release assets; see [releasing](docs/releasing.md) |
 | `pyproject.toml` | Package metadata, the runtime dependency, and the command entry point |
-| `docs/` | The adapter protocol, report, offline report reader, and known-defect declaration specifications, the execution boundary, contributor and release documentation, and the governance record |
+| `docs/` | The adapter protocol, report, offline report reader, replay, and known-defect declaration specifications, the execution boundary, contributor and release documentation, and the governance record |
 | `LICENSES/` | License texts referenced by the SPDX metadata |
 | `.github/` | Workflows, including Full CI and the Release workflow, and Dependabot configuration |
 
