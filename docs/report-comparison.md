@@ -10,9 +10,9 @@ This document specifies how two or more saved [reports](report.md) of version
 a difference, and what a comparison must not conclude ([#76], part of [#49]).
 
 The module `opentlv_probe.compare` implements the comparison and its artifact
-([#77]). There is no command yet: [#78] adds it with the Markdown summary, and
-[#79] verifies the workflows. The report, the existing commands, and their exit
-codes do not change.
+([#77]), and [`opentlv-probe compare`](#command) writes the artifact and its
+Markdown summary ([#78]). [#79] verifies the workflows. The report, the other
+commands, and their exit codes do not change.
 
 The key words "must", "must not", "should", and "may" are to be
 interpreted as described in [RFC 2119].
@@ -30,6 +30,7 @@ interpreted as described in [RFC 2119].
 - [Result](#result)
 - [Limits of the evidence](#limits-of-the-evidence)
 - [Comparison artifact](#comparison-artifact)
+- [Command](#command)
 - [Examples](#examples)
 - [Compatibility](#compatibility)
 
@@ -472,16 +473,76 @@ The module is not part of the exported Python API and can change in any release.
 - `comparison_text` returns the text to write, and refuses an artifact with an
   error.
 
-### Views and exit codes
+## Command
 
-A Markdown summary must state nothing that the artifact does not contain. It
-must show the result, all reasons, and the coverage before any difference.
+`compare` needs one mode and at least one output:
 
-The exit code of the future command must say whether the comparison was made, not
-what it found, as for `validate` and `inspect`: 0 for a written comparison with
-any result, 1 for inputs that cannot be compared or output that cannot be
-written, and 2 for misuse, such as a single input or a baseline without a
-candidate.
+```sh
+opentlv-probe compare --peers first.json second.json third.json --json comparison.json --markdown comparison.md
+opentlv-probe compare --baseline old.json --candidate new.json --markdown -
+```
+
+| Option | Effect |
+| --- | --- |
+| `--peers REPORT REPORT ...` | A [peer comparison](#peer-comparison) of two or more reports |
+| `--baseline REPORT` and `--candidate REPORT` | A [baseline comparison](#baseline-comparison). Both are needed, and neither can be used with `--peers` |
+| `--json FILE` | Write the [artifact](#comparison-artifact) |
+| `--markdown FILE` | Write the [Markdown summary](#markdown-summary) |
+
+`-` writes one of the outputs to standard output. An output must not be a report
+that is compared or the other output. An existing file is replaced. The outputs
+are UTF-8 with LF line endings on every platform. Both come from one comparison,
+so with both options they always agree.
+
+Standard error has the number of shared judged checks with the `selected` count
+of each run, and the result with its reasons. Invalid reports have the
+[diagnostics of the reader](report-reader.md#diagnostics).
+
+### Exit codes
+
+The exit code says whether the comparison was made, not what it found, as for
+`validate` and `inspect`:
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | The comparison was written, whatever its result |
+| 1 | A report is invalid or unsupported, the reports [cannot be compared](#inputs), or an output cannot be written |
+| 2 | Command-line misuse: no mode or both, a single peer, a baseline without a candidate, no output, a report that cannot be read, or an unusable output |
+
+When a report is refused or the command is misused, nothing is written. When the
+second output cannot be written, the first one remains.
+
+### Markdown summary
+
+The summary must state nothing that the artifact does not contain. It is made
+from the artifact alone, with the names of its members and values, in this order:
+
+1. **Result.** The mode, the result, all reasons, and the number of shared
+   judged checks.
+2. **Coverage.** The implementation, platform, and path of each run, its
+   [coverage](#coverage), and the counts of its report.
+3. **Totals.** The number of entries with each value.
+4. **Changes.** Only in a baseline comparison: every entry with a change other
+   than `unchanged` and `not-judged`, or with a change of its reason match or
+   disposition. Regressions come first, directly followed by `incomparable`
+   entries.
+5. **Checks.** Every entry with its matching, the compared values, and the
+   verdict of each run, or why it has none.
+6. **Differences and gaps.** The evidence of each entry that is not a shared
+   judged check, or in which anything differs, also the lifecycle state: its
+   location in the artifact, and for each run the location in the report, the
+   execution status, and the observation where observations differ.
+7. **Each run.** Everything else that the artifact records about it.
+
+The runs are called `baseline` and `candidate`, or `run 0`, `run 1`, and so on, by
+their index in `runs` of the artifact. `null` and `not recorded` stay
+[distinguishable](report-reader.md#missing-information). All text from the reports
+is in code spans and [escaped](report-reader.md#markdown), so it never becomes
+markup. The layout is not a format for programs, which must read the artifact.
+
+[`baseline.md`][baseline example] and [`peers.md`][peers example] show summaries of
+saved reports, and [`baseline.json`][baseline artifact] the artifact of the first.
+In these test files, `VERSION` stands for the Probe version.
 
 ## Examples
 
@@ -550,4 +611,7 @@ same peer artifact.
 [#77]: https://github.com/OpenTLV/opentlv-probe/issues/77
 [#78]: https://github.com/OpenTLV/opentlv-probe/issues/78
 [#79]: https://github.com/OpenTLV/opentlv-probe/issues/79
+[baseline example]: ../tests/data/comparisons/baseline.md
+[peers example]: ../tests/data/comparisons/peers.md
+[baseline artifact]: ../tests/data/comparisons/baseline.json
 [RFC 2119]: https://www.rfc-editor.org/rfc/rfc2119

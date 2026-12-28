@@ -1,7 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Marek Cingel
 # SPDX-License-Identifier: MIT
 
-"""Text and Markdown views of a valid saved report, and the text view of a preflight, for people.
+"""Text and Markdown views of a valid saved report, the text view of a preflight, and the Markdown view of a
+comparison, for people.
 
 `run_view` shows a whole report and `check_view` one check in every
 session. A view has no evidence of its own: it shows recorded values, with
@@ -13,8 +14,12 @@ Free text of the report is written as a JSON string. Only enumeration
 values, numbers, Booleans, and the words `null` and `not recorded` have no
 quotation marks, so no text of a report can imitate them.
 
-Both formats come from the same functions, which write to `_Lines` or
-`_Markdown`. Markdown puts every value in a code span, so that no text of a
+`comparison_view` shows the comparison artifact in the same way and reads
+nothing else, so it cannot state more than the artifact.
+`docs/report-comparison.md` specifies it.
+
+Both formats of a report come from the same functions, which write to
+`_Lines` or `_Markdown`. Markdown puts every value in a code span, so that no text of a
 report becomes markup.
 """
 
@@ -45,6 +50,7 @@ _COUNTS = (
     "known",
     "unresolved",
 )
+_IDENTITY = ("name", "version", "revision")
 _CONTROLS = ("handshake_timeout_ms", "response_timeout_ms", "exit_timeout_ms", "record_limit", "stderr_limit")
 _DIAGNOSTIC_MEMBERS = ("detail", "native_code")
 """The members of a response that never affect a result."""
@@ -105,9 +111,11 @@ def _code(value: str) -> str:
 class _Markdown(_Lines):
     """Collects the lines of a Markdown view: headings, nested lists, and tables."""
 
-    def __init__(self, title: str) -> None:
+    def __init__(
+        self, title: str, note: str = "Derived from a saved report, which remains the evidence for every value."
+    ) -> None:
         super().__init__(title)
-        self.lines += [f"# {title}", "", "Derived from a saved report, which remains the evidence for every value."]
+        self.lines += [f"# {title}", "", note]
         self.top = 1
         """The depth of the outermost list items below the last heading."""
 
@@ -165,7 +173,7 @@ def _identity(lines: _Lines, depth: int, label: str, identity: dict[str, Any] | 
         lines.row(depth, label, _null(_NO_HANDSHAKE))
         return
     lines.row(depth, label)
-    for member in ("name", "version", "revision"):
+    for member in _IDENTITY:
         lines.row(depth + 1, member, _optional(identity, member))
 
 
@@ -255,6 +263,10 @@ def _run(lines: _Lines, document: dict[str, Any]) -> None:
     lines.row(2, "root", _text(corpus["root"]))
     for member in ("collection", "conformance_evidence", "usable"):
         lines.row(2, member, _word(corpus[member]))
+    _corpus_evidence(lines, corpus)
+
+
+def _corpus_evidence(lines: _Lines, corpus: dict[str, Any]) -> None:
     lines.row(2, "files", None if corpus["files"] else "[]")
     for file in corpus["files"]:
         lines.row(3, "path", _text(file["path"]))
@@ -268,12 +280,16 @@ def _run(lines: _Lines, document: dict[str, Any]) -> None:
 
 def _selection(lines: _Lines, selection: dict[str, Any]) -> None:
     lines.section("Selection")
-    lines.row(1, "cases", _text(selection["cases"]))
-    lines.row(1, "include_deprecated", _word(selection["include_deprecated"]))
-    lines.row(1, "checks", _word(selection["checks"]))
-    lines.row(1, "excluded", None if selection["excluded"] else "[]")
+    _selected(lines, 1, selection)
+
+
+def _selected(lines: _Lines, depth: int, selection: dict[str, Any]) -> None:
+    lines.row(depth, "cases", _text(selection["cases"]))
+    lines.row(depth, "include_deprecated", _word(selection["include_deprecated"]))
+    lines.row(depth, "checks", _word(selection["checks"]))
+    lines.row(depth, "excluded", None if selection["excluded"] else "[]")
     for item in selection["excluded"]:
-        lines.row(2, json_text(item["case_id"]), f"{item['reason']}, {json_text(item['detail'])}")
+        lines.row(depth + 1, json_text(item["case_id"]), f"{item['reason']}, {json_text(item['detail'])}")
 
 
 def _known_defects(lines: _Lines, document: dict[str, Any]) -> None:
@@ -545,3 +561,231 @@ def _item(lines: _Lines, depth: int, label: str, item: Item) -> None:
             lines.row(depth + 1, name, _text(value))
     if item.detail:
         lines.row(depth + 1, "detail", json_text(item.detail))
+
+
+# Comparison view -------------------------------------------------------------
+
+_COMPARISON_NOTE = (
+    "Derived from the comparison artifact of saved reports, which remain the evidence for every value. "
+    "A comparison is neither a conformance verdict nor a CI result: runs can agree and all fail."
+)
+_NO_SESSION = "the run has no session"
+_SHARED = ("verdict", "observation", "reason_match", "disposition")
+"""The results that are compared only for a check that every run judged."""
+_NOT_SHARED = "not shared"
+_CHANGES = (
+    "regression",
+    "incomparable",
+    "support-lost",
+    "support-changed",
+    "support-gained",
+    "improvement",
+    "unchanged",
+    "not-judged",
+)
+"""The changes in the order of their table, in which an error is as prominent as a regression."""
+
+
+def comparison_view(document: dict[str, Any]) -> str:
+    """Return the Markdown view of a valid comparison artifact."""
+    runs, entries = document["runs"], document["entries"]
+    names = [run.get("role", f"run {index}") for index, run in enumerate(runs)]
+    lines = _Markdown("Probe comparison", _COMPARISON_NOTE)
+    lines.section("Result")
+    lines.row(1, "schema", document["schema"])
+    lines.row(1, "probe version", _text(document["probe"]["version"]))
+    lines.row(1, "mode", document["mode"])
+    lines.row(1, "result", document["result"]["result"])
+    reasons = document["result"]["reasons"]
+    lines.row(1, "reasons", None if reasons else "[]")
+    for reason in reasons:
+        lines.item(2, reason)
+    lines.row(1, "shared judged checks", _word(document["totals"]["shared_judged"]))
+    _run_tables(lines, names, runs)
+    _totals(lines, document["totals"])
+    if document["mode"] == "baseline":
+        _changes(lines, entries)
+    _entries(lines, names, entries)
+    for name, run in zip(names, runs, strict=True):
+        lines.section(name.capitalize())
+        _compared_run(lines, run)
+    return lines.text()
+
+
+def _run_tables(lines: _Lines, names: Sequence[str], runs: Sequence[dict[str, Any]]) -> None:
+    lines.section("Coverage")
+    identities = []
+    for name, run in zip(names, runs, strict=True):
+        identity = run["implementation"]
+        shown = ["null"] * 3 if identity is None else [_optional(identity, item) for item in _IDENTITY]
+        identities.append((name, *shown, json_text(run["reproduction"]["platform"]), json_text(run["report"]["path"])))
+    lines.table(2, "runs", ("run", *_IDENTITY, "platform", "report"), identities)
+    if any(run["implementation"] is None for run in runs):
+        lines.row(2, "implementation null", _NO_HANDSHAKE)
+    columns = tuple(runs[0]["coverage"])
+    rows = [
+        (name, *(_word(run["coverage"][item]) for item in columns)) for name, run in zip(names, runs, strict=True)
+    ]
+    lines.table(2, "coverage of each run", ("run", *columns), rows)
+    rows = [
+        (name, *("null" if run["counts"] is None else _optional(run["counts"], item) for item in _COUNTS))
+        for name, run in zip(names, runs, strict=True)
+    ]
+    lines.table(2, "counts of each report", ("run", *_COUNTS), rows)
+    if any(run["counts"] is None for run in runs):
+        lines.row(2, "counts null", _NO_SESSION)
+
+
+def _totals(lines: _Lines, totals: dict[str, Any]) -> None:
+    lines.section("Totals")
+    lines.row(1, "entries", _word(totals["entries"]))
+    lines.row(1, "shared_judged", _word(totals["shared_judged"]))
+    groups = {name: value for name, value in totals.items() if isinstance(value, dict) and name != "changes"}
+    groups |= {f"changes.{name}": value for name, value in totals.get("changes", {}).items()}
+    rows = [
+        (name, value, _word(count)) for name, counts in groups.items() for value, count in counts.items()
+    ]
+    lines.table(2, "number of entries", ("compared", "value", "entries"), rows)
+
+
+def _changes(lines: _Lines, entries: Sequence[dict[str, Any]]) -> None:
+    """List the changes from the baseline, except where nothing changed."""
+    changed = [
+        entry
+        for entry in entries
+        if entry["change"]["change"] not in ("unchanged", "not-judged")
+        or entry["change"]["reason_match"] is not None
+        or entry["change"]["disposition"] is not None
+    ]
+    lines.section("Changes")
+    if not changed:
+        lines.row(1, "changes", "[]")
+        return
+    columns = ("change", "cause", "reason_match", "disposition")
+    rows = [
+        (
+            json_text(entry["check_id"]),
+            *(_word(entry["change"][item]) for item in columns),
+            *(_record(run) for run in entry["runs"]),
+        )
+        for entry in sorted(changed, key=lambda entry: _CHANGES.index(entry["change"]["change"]))
+    ]
+    lines.table(2, "changes of the candidate", ("check_id", *columns, "baseline", "candidate"), rows)
+    lines.row(2, "cause null", "the entry is comparable")
+    lines.row(2, "reason_match null and disposition null", "no change")
+
+
+def _record(run: dict[str, Any]) -> str:
+    """Show in one cell whether a run has a check, and its verdict."""
+    if run["state"] == "missing":
+        return f"missing ({run['reason']})"
+    return str(run["verdict"] if run["state"] == "present" else run["state"])
+
+
+def _entries(lines: _Lines, names: Sequence[str], entries: Sequence[dict[str, Any]]) -> None:
+    lines.section("Checks")
+    if not entries:
+        lines.row(1, "checks", "[]")
+        return
+    rows = [
+        (
+            json_text(entry["check_id"]),
+            entry["matching"],
+            _word(entry["support"]),
+            *(_NOT_SHARED if entry["shared"] is None else _word(entry["shared"][item]) for item in _SHARED),
+            *(_record(run) for run in entry["runs"]),
+        )
+        for entry in entries
+    ]
+    lines.table(2, "all checks", ("check_id", "matching", "support", *_SHARED, *names), rows)
+    lines.row(2, _NOT_SHARED, "not every run judged the check with the same definition")
+    if any(entry["support"] is None for entry in entries):
+        lines.row(2, "support null", "the entry is not common")
+    for member, meaning in (
+        ("reason_match", "a run has no reason match"),
+        ("disposition", "the check is not a finding in a run"),
+    ):
+        if any(entry["shared"] is not None and entry["shared"][member] is None for entry in entries):
+            lines.row(2, f"{member} null", meaning)
+
+    detailed = [(index, entry) for index, entry in enumerate(entries) if _has_details(entry)]
+    lines.section("Differences and gaps")
+    if not detailed:
+        lines.row(1, "checks", "[]")
+    for index, entry in detailed:
+        lines.row(1, json_text(entry["check_id"]))
+        _details(lines, names, index, entry)
+
+
+def _has_details(entry: dict[str, Any]) -> bool:
+    """Whether a check is not shared, or anything recorded about it differs between the runs."""
+    shared = entry["shared"]
+    return (
+        shared is None
+        or shared["verdict"] == "mixed"
+        or shared["observation"] != "identical"
+        or "different" in (shared["reason_match"], shared["disposition"])
+        or len({run["lifecycle"] for run in entry["runs"]}) > 1
+    )
+
+
+def _details(lines: _Lines, names: Sequence[str], index: int, entry: dict[str, Any]) -> None:
+    lines.row(2, "entry", f"/entries/{index}")
+    lines.row(2, "digest", json_text(entry["digest"]))
+    lines.row(2, "matching", entry["matching"])
+    if entry["conflicts"]:
+        lines.row(2, "conflicts", ", ".join(entry["conflicts"]))
+    if entry["shared"] is not None and len(entry["shared"]["groups"]) > 1:
+        lines.row(2, "runs with equal observations")
+        for group in entry["shared"]["groups"]:
+            lines.item(3, ", ".join(names[number] for number in group))
+    for name, run in zip(names, entry["runs"], strict=True):
+        lines.row(2, name, _record(run))
+        if run["state"] == "missing" and run["exclusion"] is not None:
+            lines.row(3, "exclusion", run["exclusion"])
+        if run["state"] != "present":
+            continue
+        lines.row(3, "pointer", run["pointer"])
+        lines.row(3, "lifecycle", run["lifecycle"])
+        lines.row(3, "execution", run["execution"])
+        lines.row(3, "reason_match", run["reason_match"] or _null(_NO_REASON_MATCH))
+        lines.row(3, "disposition", run["disposition"] or _null(_NO_DISPOSITION))
+        if "unsupported" in run:
+            unsupported = run["unsupported"]
+            for member in ("cause", "limit"):
+                lines.row(3, member, _text(unsupported[member], "the report records none"))
+            for member in ("undeclared_limit", "support_conflict"):
+                lines.row(3, member, _word(unsupported[member]))
+        if "observation" in run:
+            lines.row(3, "observation", _text(run["observation"]))
+
+
+def _compared_run(lines: _Lines, run: dict[str, Any]) -> None:
+    lines.row(1, "report")
+    lines.row(2, "path", _text(run["report"]["path"]))
+    lines.row(2, "schema", run["report"]["schema"])
+    lines.row(2, "sha256", _text(run["report"]["sha256"]))
+    lines.row(1, "CI result")
+    lines.row(2, "result", run["ci"]["result"])
+    lines.row(2, "exit_code", _word(run["ci"]["exit_code"]))
+    lines.row(2, "reasons", ", ".join(run["ci"]["reasons"]) or "[]")
+    lines.row(1, "known_defects_sha256", _text(run["known_defects_sha256"], "no declarations were applied"))
+    _identity(lines, 1, "adapter", run["adapter"])
+    _identity(lines, 1, "implementation", run["implementation"])
+    session = run["session"]
+    lines.row(1, "session", _null(_NO_SESSION) if session is None else None)
+    if session is not None:
+        lines.row(2, "status", session["status"])
+        for member in _CONTROLS:
+            lines.row(2, member, _word(session["controls"][member]))
+    lines.row(1, "probe version", _text(run["probe"]["version"]))
+    lines.row(1, "reproduction")
+    for member in ("python", "platform", "dependencies"):
+        lines.row(2, member, _text(run["reproduction"][member]))
+    lines.row(1, "selection")
+    _selected(lines, 2, run["selection"])
+    corpus = run["corpus"]
+    lines.row(1, "corpus")
+    for member in ("collection", "conformance_evidence", "usable"):
+        lines.row(2, member, _word(corpus[member]))
+    _corpus_evidence(lines, corpus)

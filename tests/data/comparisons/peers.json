@@ -1,0 +1,708 @@
+{
+  "schema": "urn:opentlv:probe:schema:comparison:1",
+  "probe": {
+    "name": "opentlv-probe",
+    "version": "VERSION"
+  },
+  "mode": "peer",
+  "result": {
+    "result": "no-evidence",
+    "reasons": [
+      "no-shared-judged-checks",
+      "session-incomplete",
+      "definition-changed",
+      "check-missing",
+      "execution-error",
+      "ci-differs"
+    ]
+  },
+  "totals": {
+    "entries": 12,
+    "shared_judged": 0,
+    "matching": {
+      "common": 0,
+      "definition_changed": 2,
+      "definition_conflict": 0,
+      "partial": 10
+    },
+    "support": {
+      "same": 0,
+      "different": 0,
+      "undetermined": 0
+    },
+    "verdict": {
+      "all_pass": 0,
+      "all_fail": 0,
+      "mixed": 0
+    },
+    "observation": {
+      "identical": 0,
+      "reason_only": 0,
+      "different": 0
+    },
+    "reason_match": {
+      "same": 0,
+      "different": 0
+    },
+    "disposition": {
+      "same": 0,
+      "different": 0
+    }
+  },
+  "runs": [
+    {
+      "report": {
+        "path": "report-2.json",
+        "schema": "urn:opentlv:probe:schema:report:2",
+        "sha256": "8aabc182ced6cb0d60928540aa6f6a1a03e2b96eb4127101478d3b471f0e7fc9"
+      },
+      "probe": {
+        "name": "opentlv-probe",
+        "version": "0.1.0"
+      },
+      "reproduction": {
+        "python": "3.11.9",
+        "platform": "linux",
+        "dependencies": {
+          "jsonschema": "4.26.0"
+        }
+      },
+      "corpus": {
+        "collection": "conformance",
+        "conformance_evidence": true,
+        "usable": true,
+        "files": [
+          {
+            "path": "registry.json",
+            "sha256": "af26b322a9388e198d5aa6b1860258f67c8691eba04833181416b91cfb7c9982"
+          },
+          {
+            "path": "lifecycle.json",
+            "sha256": "6843e897f40124b40e30ce4f9cffba87e9334bda33a6cb51a4f93af07d6a661f"
+          }
+        ],
+        "defects": []
+      },
+      "selection": {
+        "cases": [
+          "demo.flat.000002",
+          "demo.flat.000003"
+        ],
+        "include_deprecated": false,
+        "checks": 2,
+        "excluded": []
+      },
+      "adapter": {
+        "name": "stub-adapter",
+        "version": "0"
+      },
+      "implementation": {
+        "name": "stub-implementation",
+        "version": "0"
+      },
+      "session": {
+        "status": "completed",
+        "controls": {
+          "handshake_timeout_ms": 30000,
+          "response_timeout_ms": 30000,
+          "exit_timeout_ms": 10000,
+          "record_limit": 4194304,
+          "stderr_limit": 65536
+        }
+      },
+      "counts": {
+        "selected": 2,
+        "attempted": 2,
+        "judged": 2,
+        "pass": 0,
+        "fail": 2,
+        "unsupported": 0,
+        "not_applicable": 0,
+        "error": 0,
+        "undeclared_limit": 0,
+        "support_conflict": 0,
+        "known": 1,
+        "unresolved": 1
+      },
+      "known_defects_sha256": "1a46d84aae9ad11bb0e20a3bbdb656721a06b78b871cd5512890de1ff8643216",
+      "ci": {
+        "result": "mismatch",
+        "exit_code": 3,
+        "reasons": [
+          "unresolved-mismatch"
+        ]
+      },
+      "coverage": {
+        "selected": 2,
+        "common": 0,
+        "definition_changed": 1,
+        "definition_conflict": 0,
+        "partial": 1,
+        "judged": 2,
+        "shared_judged": 0,
+        "judged_not_by_all": 0,
+        "judged_not_common": 2
+      }
+    },
+    {
+      "report": {
+        "path": "report-3.json",
+        "schema": "urn:opentlv:probe:schema:report:3",
+        "sha256": "c2471887eb8c6be82c3d6f8c48d6d98810d09057d779d73fef84a2986d37fbaf"
+      },
+      "probe": {
+        "name": "opentlv-probe",
+        "version": "0.1.0"
+      },
+      "reproduction": {
+        "python": "3.11.9",
+        "platform": "linux",
+        "dependencies": {
+          "jsonschema": "4.26.0"
+        }
+      },
+      "corpus": {
+        "collection": "conformance",
+        "conformance_evidence": true,
+        "usable": true,
+        "files": [
+          {
+            "path": "registry.json",
+            "sha256": "4f93027f782279e1074a5dd575996f018da1af7021c3e8e45e7e2e21f2f9de45"
+          },
+          {
+            "path": "lifecycle.json",
+            "sha256": "3ac67c25dd41fb959db37176ad3cb682b6ba749c05d8c93cdb02184a7dea3017"
+          }
+        ],
+        "defects": []
+      },
+      "selection": {
+        "cases": [],
+        "include_deprecated": false,
+        "checks": 8,
+        "excluded": []
+      },
+      "adapter": {
+        "name": "stub-adapter",
+        "version": "0"
+      },
+      "implementation": {
+        "name": "stub-implementation",
+        "version": "0"
+      },
+      "session": {
+        "status": "completed",
+        "controls": {
+          "handshake_timeout_ms": 30000,
+          "response_timeout_ms": 30000,
+          "exit_timeout_ms": 10000,
+          "record_limit": 4194304,
+          "stderr_limit": 65536
+        }
+      },
+      "counts": {
+        "selected": 8,
+        "attempted": 4,
+        "judged": 4,
+        "pass": 2,
+        "fail": 2,
+        "unsupported": 4,
+        "not_applicable": 0,
+        "error": 0,
+        "undeclared_limit": 0,
+        "support_conflict": 0,
+        "known": 2,
+        "unresolved": 0
+      },
+      "known_defects_sha256": "d0621cd2253cbd6675e4e5b5904f562406f5d8ac13561da29e3278c6924e805f",
+      "ci": {
+        "result": "success",
+        "exit_code": 0,
+        "reasons": []
+      },
+      "coverage": {
+        "selected": 8,
+        "common": 0,
+        "definition_changed": 1,
+        "definition_conflict": 0,
+        "partial": 7,
+        "judged": 4,
+        "shared_judged": 0,
+        "judged_not_by_all": 0,
+        "judged_not_common": 4
+      }
+    },
+    {
+      "report": {
+        "path": "report-1.json",
+        "schema": "urn:opentlv:probe:schema:report:1",
+        "sha256": "ecb86018b718f1ce430b33a91a437118383173e006a7ed92c29dac446598e755"
+      },
+      "probe": {
+        "name": "opentlv-probe",
+        "version": "0.1.0"
+      },
+      "reproduction": {
+        "python": "3.11.9",
+        "platform": "linux",
+        "dependencies": {
+          "jsonschema": "4.26.0"
+        }
+      },
+      "corpus": {
+        "collection": "conformance",
+        "conformance_evidence": true,
+        "usable": true,
+        "files": [
+          {
+            "path": "registry.json",
+            "sha256": "af26b322a9388e198d5aa6b1860258f67c8691eba04833181416b91cfb7c9982"
+          },
+          {
+            "path": "lifecycle.json",
+            "sha256": "6843e897f40124b40e30ce4f9cffba87e9334bda33a6cb51a4f93af07d6a661f"
+          }
+        ],
+        "defects": []
+      },
+      "selection": {
+        "cases": [
+          "demo.flat.000001",
+          "demo.flat.000002",
+          "demo.flat.000003"
+        ],
+        "include_deprecated": false,
+        "checks": 4,
+        "excluded": []
+      },
+      "adapter": {
+        "name": "stub-adapter",
+        "version": "0"
+      },
+      "implementation": {
+        "name": "stub-implementation",
+        "version": "0"
+      },
+      "session": {
+        "status": "terminated",
+        "controls": {
+          "handshake_timeout_ms": 30000,
+          "response_timeout_ms": 30000,
+          "exit_timeout_ms": 10000,
+          "record_limit": 4194304,
+          "stderr_limit": 65536
+        }
+      },
+      "counts": {
+        "selected": 4,
+        "attempted": 2,
+        "judged": 1,
+        "pass": 0,
+        "fail": 1,
+        "unsupported": 0,
+        "not_applicable": 0,
+        "error": 3,
+        "undeclared_limit": 0,
+        "support_conflict": 0
+      },
+      "known_defects_sha256": null,
+      "ci": {
+        "result": "failure",
+        "exit_code": 1,
+        "reasons": [
+          "session-failed",
+          "execution-error",
+          "unresolved-mismatch"
+        ]
+      },
+      "coverage": {
+        "selected": 4,
+        "common": 0,
+        "definition_changed": 1,
+        "definition_conflict": 0,
+        "partial": 3,
+        "judged": 1,
+        "shared_judged": 0,
+        "judged_not_by_all": 0,
+        "judged_not_common": 1
+      }
+    }
+  ],
+  "entries": [
+    {
+      "check_id": "demo.flat.000001/decode",
+      "digest": "sha256:9b86607e094f96e7d55f007d42478a05cee2581f899bf674acc62afdd2d93e69",
+      "matching": "partial",
+      "conflicts": [],
+      "support": null,
+      "shared": null,
+      "runs": [
+        {
+          "state": "missing",
+          "reason": "case-not-named",
+          "exclusion": null
+        },
+        {
+          "state": "present",
+          "pointer": "/implementations/0/checks/0",
+          "lifecycle": "active",
+          "execution": "unsupported",
+          "verdict": "unsupported",
+          "reason_match": null,
+          "disposition": null,
+          "unsupported": {
+            "cause": null,
+            "limit": null,
+            "undeclared_limit": false,
+            "support_conflict": false
+          }
+        },
+        {
+          "state": "missing",
+          "reason": "case-changed",
+          "exclusion": null
+        }
+      ]
+    },
+    {
+      "check_id": "demo.flat.000001/first",
+      "digest": "sha256:cc2c70cc299189305ecb7573002baaf2a2e089a493c8900822bce5aeba66e701",
+      "matching": "partial",
+      "conflicts": [],
+      "support": null,
+      "shared": null,
+      "runs": [
+        {
+          "state": "missing",
+          "reason": "case-not-named",
+          "exclusion": null
+        },
+        {
+          "state": "missing",
+          "reason": "case-changed",
+          "exclusion": null
+        },
+        {
+          "state": "present",
+          "pointer": "/implementations/0/checks/0",
+          "lifecycle": "active",
+          "execution": "completed",
+          "verdict": "fail",
+          "reason_match": null,
+          "disposition": "unresolved"
+        }
+      ]
+    },
+    {
+      "check_id": "demo.flat.000001/sequence",
+      "digest": "sha256:cc2c70cc299189305ecb7573002baaf2a2e089a493c8900822bce5aeba66e701",
+      "matching": "partial",
+      "conflicts": [],
+      "support": null,
+      "shared": null,
+      "runs": [
+        {
+          "state": "missing",
+          "reason": "case-not-named",
+          "exclusion": null
+        },
+        {
+          "state": "missing",
+          "reason": "case-changed",
+          "exclusion": null
+        },
+        {
+          "state": "present",
+          "pointer": "/implementations/0/checks/1",
+          "lifecycle": "active",
+          "execution": "crashed",
+          "verdict": "error",
+          "reason_match": null,
+          "disposition": null
+        }
+      ]
+    },
+    {
+      "check_id": "demo.flat.000002/decode",
+      "digest": "sha256:b77219a903a830362f51a2ca74e29019cab5a478d96f6b02c6e149dfde92d0e4",
+      "matching": "definition-changed",
+      "conflicts": [],
+      "support": null,
+      "shared": null,
+      "runs": [
+        {
+          "state": "present",
+          "pointer": "/implementations/0/checks/0",
+          "lifecycle": "active",
+          "execution": "completed",
+          "verdict": "fail",
+          "reason_match": null,
+          "disposition": "unresolved"
+        },
+        {
+          "state": "other-definition"
+        },
+        {
+          "state": "present",
+          "pointer": "/implementations/0/checks/2",
+          "lifecycle": "active",
+          "execution": "not-run",
+          "verdict": "error",
+          "reason_match": null,
+          "disposition": null
+        }
+      ]
+    },
+    {
+      "check_id": "demo.flat.000002/decode",
+      "digest": "sha256:bd277b3269e378b273d78970dbccdf64ee7e5e72295ad9ba18b4fa01edf76b96",
+      "matching": "definition-changed",
+      "conflicts": [],
+      "support": null,
+      "shared": null,
+      "runs": [
+        {
+          "state": "other-definition"
+        },
+        {
+          "state": "present",
+          "pointer": "/implementations/0/checks/1",
+          "lifecycle": "active",
+          "execution": "unsupported",
+          "verdict": "unsupported",
+          "reason_match": null,
+          "disposition": null,
+          "unsupported": {
+            "cause": null,
+            "limit": null,
+            "undeclared_limit": false,
+            "support_conflict": false
+          }
+        },
+        {
+          "state": "other-definition"
+        }
+      ]
+    },
+    {
+      "check_id": "demo.flat.000003/decode",
+      "digest": "sha256:514d4c856bdf6216463b0db4f9474d86cd8fe3552861b03975255d0cf0b1b052",
+      "matching": "partial",
+      "conflicts": [],
+      "support": null,
+      "shared": null,
+      "runs": [
+        {
+          "state": "present",
+          "pointer": "/implementations/0/checks/1",
+          "lifecycle": "active",
+          "execution": "completed",
+          "verdict": "fail",
+          "reason_match": null,
+          "disposition": "known"
+        },
+        {
+          "state": "missing",
+          "reason": "case-changed",
+          "exclusion": null
+        },
+        {
+          "state": "present",
+          "pointer": "/implementations/0/checks/3",
+          "lifecycle": "active",
+          "execution": "not-run",
+          "verdict": "error",
+          "reason_match": null,
+          "disposition": null
+        }
+      ]
+    },
+    {
+      "check_id": "demo.flat.000003/find-any",
+      "digest": "sha256:baad7ead4b76c367940e9f33a8694fa02461f6e70b1d7b8198940a34f7b09c36",
+      "matching": "partial",
+      "conflicts": [],
+      "support": null,
+      "shared": null,
+      "runs": [
+        {
+          "state": "missing",
+          "reason": "case-changed",
+          "exclusion": null
+        },
+        {
+          "state": "present",
+          "pointer": "/implementations/0/checks/2",
+          "lifecycle": "active",
+          "execution": "unsupported",
+          "verdict": "unsupported",
+          "reason_match": null,
+          "disposition": null,
+          "unsupported": {
+            "cause": null,
+            "limit": null,
+            "undeclared_limit": false,
+            "support_conflict": false
+          }
+        },
+        {
+          "state": "missing",
+          "reason": "case-changed",
+          "exclusion": null
+        }
+      ]
+    },
+    {
+      "check_id": "demo.flat.000003/find-first",
+      "digest": "sha256:baad7ead4b76c367940e9f33a8694fa02461f6e70b1d7b8198940a34f7b09c36",
+      "matching": "partial",
+      "conflicts": [],
+      "support": null,
+      "shared": null,
+      "runs": [
+        {
+          "state": "missing",
+          "reason": "case-changed",
+          "exclusion": null
+        },
+        {
+          "state": "present",
+          "pointer": "/implementations/0/checks/3",
+          "lifecycle": "active",
+          "execution": "completed",
+          "verdict": "pass",
+          "reason_match": null,
+          "disposition": null
+        },
+        {
+          "state": "missing",
+          "reason": "case-changed",
+          "exclusion": null
+        }
+      ]
+    },
+    {
+      "check_id": "demo.flat.000003/find-last",
+      "digest": "sha256:baad7ead4b76c367940e9f33a8694fa02461f6e70b1d7b8198940a34f7b09c36",
+      "matching": "partial",
+      "conflicts": [],
+      "support": null,
+      "shared": null,
+      "runs": [
+        {
+          "state": "missing",
+          "reason": "case-changed",
+          "exclusion": null
+        },
+        {
+          "state": "present",
+          "pointer": "/implementations/0/checks/4",
+          "lifecycle": "active",
+          "execution": "completed",
+          "verdict": "fail",
+          "reason_match": null,
+          "disposition": "known"
+        },
+        {
+          "state": "missing",
+          "reason": "case-changed",
+          "exclusion": null
+        }
+      ]
+    },
+    {
+      "check_id": "demo.flat.000004/find-any",
+      "digest": "sha256:15e626659373fda4bfd79509b943c277afdc242ade26bacd7a3d706e904b65c3",
+      "matching": "partial",
+      "conflicts": [],
+      "support": null,
+      "shared": null,
+      "runs": [
+        {
+          "state": "missing",
+          "reason": "case-not-named",
+          "exclusion": null
+        },
+        {
+          "state": "present",
+          "pointer": "/implementations/0/checks/5",
+          "lifecycle": "active",
+          "execution": "unsupported",
+          "verdict": "unsupported",
+          "reason_match": null,
+          "disposition": null,
+          "unsupported": {
+            "cause": null,
+            "limit": null,
+            "undeclared_limit": false,
+            "support_conflict": false
+          }
+        },
+        {
+          "state": "missing",
+          "reason": "case-not-named",
+          "exclusion": null
+        }
+      ]
+    },
+    {
+      "check_id": "demo.flat.000004/find-first",
+      "digest": "sha256:15e626659373fda4bfd79509b943c277afdc242ade26bacd7a3d706e904b65c3",
+      "matching": "partial",
+      "conflicts": [],
+      "support": null,
+      "shared": null,
+      "runs": [
+        {
+          "state": "missing",
+          "reason": "case-not-named",
+          "exclusion": null
+        },
+        {
+          "state": "present",
+          "pointer": "/implementations/0/checks/6",
+          "lifecycle": "active",
+          "execution": "completed",
+          "verdict": "pass",
+          "reason_match": null,
+          "disposition": null
+        },
+        {
+          "state": "missing",
+          "reason": "case-not-named",
+          "exclusion": null
+        }
+      ]
+    },
+    {
+      "check_id": "demo.flat.000004/find-last",
+      "digest": "sha256:15e626659373fda4bfd79509b943c277afdc242ade26bacd7a3d706e904b65c3",
+      "matching": "partial",
+      "conflicts": [],
+      "support": null,
+      "shared": null,
+      "runs": [
+        {
+          "state": "missing",
+          "reason": "case-not-named",
+          "exclusion": null
+        },
+        {
+          "state": "present",
+          "pointer": "/implementations/0/checks/7",
+          "lifecycle": "active",
+          "execution": "completed",
+          "verdict": "fail",
+          "reason_match": null,
+          "disposition": "known"
+        },
+        {
+          "state": "missing",
+          "reason": "case-not-named",
+          "exclusion": null
+        }
+      ]
+    }
+  ]
+}

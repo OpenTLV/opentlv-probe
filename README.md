@@ -95,9 +95,8 @@ Probe consumes.
    The [offline report reader](docs/report-reader.md) validates and shows
    a saved report. `preflight` verifies the inputs for a
    [replay](docs/replay.md) of a recorded run, and `replay` runs it again
-   and compares the results. The [comparison](docs/report-comparison.md) of
-   several saved reports is implemented with its JSON artifact, but has no
-   command yet.
+   and compares the results. `compare` [compares](docs/report-comparison.md) several
+   saved reports.
 
 The [adapter protocol] specification, its JSON Schemas, and example
 transcripts are published together, so that an adapter can be written in
@@ -266,6 +265,23 @@ run with the stub adapter.
 | 1 | `unverified`: for example, an input or identity changed, or the execution failed. Also an invalid report and output that cannot be written |
 | 2 | Command-line misuse |
 | 3 | `changed`: with verified inputs and identities, the outcome differs |
+
+`compare` compares saved reports offline: two or more peers without a direction,
+or a candidate with a named baseline. It writes the comparison as JSON, as
+Markdown, or both, and never changes a report:
+
+```sh
+opentlv-probe compare --peers first.json second.json third.json --json comparison.json
+opentlv-probe compare --baseline old.json --candidate new.json --json comparison.json --markdown comparison.md
+```
+
+Checks are compared only when their definitions are the same, and only checks
+that every run judged can agree. Regressions and improvements exist only with a
+named baseline. The result `equal` does not mean that the runs conform. The exit
+code never says what the comparison found: it is 0 when the comparison was
+written, 1 when the reports cannot be compared or an output cannot be written,
+and 2 for command-line misuse. The [report comparison](docs/report-comparison.md#command)
+specification defines the results, the JSON artifact, and the Markdown summary.
 
 ### Snapshot verification
 

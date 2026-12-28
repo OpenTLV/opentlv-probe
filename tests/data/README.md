@@ -54,6 +54,10 @@ a synthetic snapshot and invented observations. Do not edit it by hand.
 When changing the pin, follow the
 [update procedure](../../docs/execution-boundary.md#update-the-baseline).
 
+`comparisons/` holds the JSON and Markdown output of `compare` for the saved
+reports of versions 1 and 2 as baseline and candidate, and for those of versions
+1 to 3 as peers. `VERSION` stands for the version of the Probe that compares.
+
 `reports/` holds one saved report of each version and the output of
 `inspect` for the run and for one check. Versions 1 and 2 are two
 [reference runs](../../docs/execution-boundary.md#reference-runs) with
