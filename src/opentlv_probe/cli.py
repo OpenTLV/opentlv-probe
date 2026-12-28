@@ -49,6 +49,19 @@ whose CI result the output shows:
   error and nothing on standard output, or the output cannot be written.
 - 2: command-line misuse, including a file that cannot be read and a check
   that the report does not contain.
+
+`opentlv-probe preflight` verifies the inputs for a replay of a saved
+report: the supplied snapshot, the known-defect document, and the checks in
+scope. It never starts a process and never uses a recorded command or path.
+It writes each item of evidence with its state to standard output:
+
+- 0: every required input is verified, every check may run again, and the
+  report records the identities that a replay compares.
+- 1: anything else, including an invalid or unsupported report and output
+  that cannot be written.
+- 2: command-line misuse, including a snapshot path that is not a
+  directory, a file that cannot be read, and a check that the report does
+  not contain.
 """
 
 from __future__ import annotations
@@ -67,12 +80,13 @@ from typing import Any, TextIO, cast
 from .execution import SessionResult, execute
 from .known_defects import InvalidKnownDefects, KnownDefects, load_known_defects
 from .model import Collection
-from .reader import json_text, read_report
+from .provenance import preflight
+from .reader import SavedReport, json_text, read_report
 from .reporting import build_report, report_error
 from .selection import Selection, SelectionPolicy, select
 from .session import AdapterCommand, ExecutionControls
 from .snapshot import Snapshot, SnapshotNotFound, is_case_id, load_snapshot
-from .views import check_view, has_check, run_view
+from .views import check_view, has_check, preflight_view, run_view
 
 EXIT_SUCCESS = 0
 EXIT_FAILURE = 1
@@ -236,6 +250,24 @@ def _parser() -> argparse.ArgumentParser:
                 default="text",
                 help="format of the output (default: text)",
             )
+
+    preflight_parser = commands.add_parser(
+        "preflight",
+        help="verify the inputs for a replay of a saved report",
+        description=(
+            "Compare a saved report of version 1, 2, or 3 with a Corpus snapshot and a known-defect document, "
+            "without starting an adapter. Recorded commands and paths are never used. Exit code: 0 every "
+            "required input is verified, 1 anything else, 2 misuse."
+        ),
+    )
+    preflight_parser.add_argument("report", metavar="SOURCE", help="the saved report; it is only read")
+    preflight_parser.add_argument("--corpus", required=True, metavar="DIR", help="directory of the Corpus snapshot")
+    preflight_parser.add_argument(
+        "--known-defects", metavar="FILE", help="the known-defect document of the source run, if it had one"
+    )
+    preflight_parser.add_argument(
+        "--check", type=_check_id, metavar="ID", help="verify only what a replay of this check needs"
+    )
     return parser
 
 
@@ -315,19 +347,28 @@ def _report_path(text: str) -> Path | None:
     return path
 
 
-def _known_defects(text: str) -> KnownDefects:
-    """Read and validate the known-defect document. Raise `ValueError` for misuse."""
+def _known_defects_data(text: str) -> bytes:
+    """Read the bytes of the known-defect document. Raise `ValueError` for misuse."""
     path = Path(text)
     if path.is_dir():
         raise ValueError(f"the known-defect document {text} is a directory")
     try:
-        data = path.read_bytes()
+        return path.read_bytes()
     except OSError as error:
         raise ValueError(f"cannot read the known-defect document {text}: {error.strerror or error}") from None
+
+
+def _invalid_known_defects(text: str, error: InvalidKnownDefects) -> str:
+    return f"the known-defect document {text} is invalid: {error.code}: {error.message}"
+
+
+def _known_defects(text: str) -> KnownDefects:
+    """Read and validate the known-defect document. Raise `ValueError` for misuse."""
+    data = _known_defects_data(text)
     try:
         return load_known_defects(data)
     except InvalidKnownDefects as error:
-        raise ValueError(f"the known-defect document {text} is invalid: {error.code}: {error.message}") from None
+        raise ValueError(_invalid_known_defects(text, error)) from None
 
 
 _OUTCOMES = (
@@ -470,26 +511,37 @@ def _write_text(text: str, out: TextIO | None) -> None:
         raise
 
 
-def _read_saved(arguments: argparse.Namespace, out: TextIO | None, err: TextIO) -> int:
-    """Run `validate` or `inspect`."""
-    name = arguments.report
+def _read_source(name: str, err: TextIO) -> tuple[int, SavedReport | None]:
+    """Read and validate a saved report. Return an exit code, and the report if it is valid."""
     try:
         data = Path(name).read_bytes()
     except OSError as error:
         print(f"{PROGRAM}: error: cannot read the report {name}: {error.strerror or error}", file=err)
-        return EXIT_USAGE
+        return EXIT_USAGE, None
     report = read_report(data)
     if report.document is None:
         for diagnostic in report.diagnostics:
             print(f"{name}: {diagnostic}", file=err)
-        return EXIT_FAILURE
+        return EXIT_FAILURE, None
+    return EXIT_SUCCESS, report
+
+
+def _unknown_check(check_id: str, err: TextIO) -> int:
+    print(f"{PROGRAM}: error: the report has no check {json_text(check_id)}", file=err)
+    return EXIT_USAGE
+
+
+def _read_saved(arguments: argparse.Namespace, out: TextIO | None, err: TextIO) -> int:
+    """Run `validate` or `inspect`."""
+    code, report = _read_source(arguments.report, err)
+    if report is None or report.document is None:
+        return code
 
     if arguments.command == "validate":
         version, ci = report.document["schema"].rsplit(":", 1)[1], report.document["ci"]
         text = f"valid: report version {version}, recorded CI result {ci['result']} (exit code {ci['exit_code']})\n"
     elif arguments.check is not None and not has_check(report, arguments.check):
-        print(f"{PROGRAM}: error: the report has no check {json_text(arguments.check)}", file=err)
-        return EXIT_USAGE
+        return _unknown_check(arguments.check, err)
     try:
         if arguments.command == "inspect":
             markdown = arguments.format == "markdown"
@@ -507,6 +559,37 @@ def _read_saved(arguments: argparse.Namespace, out: TextIO | None, err: TextIO) 
     return EXIT_SUCCESS
 
 
+def _preflight(arguments: argparse.Namespace, out: TextIO | None, err: TextIO) -> int:
+    try:
+        known_defects = None if arguments.known_defects is None else _known_defects_data(arguments.known_defects)
+        if not Path(arguments.corpus).is_dir():
+            raise ValueError(f"{arguments.corpus} is not a directory")
+    except ValueError as error:
+        print(f"{PROGRAM}: error: {error}", file=err)
+        return EXIT_USAGE
+    code, source = _read_source(arguments.report, err)
+    if source is None:
+        return code
+    if arguments.check is not None and not has_check(source, arguments.check):
+        return _unknown_check(arguments.check, err)
+    try:
+        result = preflight(source, arguments.corpus, known_defects, arguments.check)
+        _write_text(preflight_view(result), out)
+    except InvalidKnownDefects as error:
+        print(f"{PROGRAM}: error: {_invalid_known_defects(arguments.known_defects, error)}", file=err)
+        return EXIT_USAGE
+    except SnapshotNotFound as error:
+        print(f"{PROGRAM}: error: {error}", file=err)
+        return EXIT_USAGE
+    except RecursionError:
+        print(f"{PROGRAM}: error: cannot verify the report: a value is nested too deeply", file=err)
+        return EXIT_FAILURE
+    except OSError as error:
+        print(f"{PROGRAM}: error: cannot write the output: {error}", file=err)
+        return EXIT_FAILURE
+    return EXIT_FAILURE if result.reasons else EXIT_SUCCESS
+
+
 def main(argv: Sequence[str] | None = None, out: TextIO | None = None, err: TextIO | None = None) -> int:
     """Run the command line and return its exit code."""
     out = out if out is not None else sys.stdout
@@ -521,6 +604,8 @@ def main(argv: Sequence[str] | None = None, out: TextIO | None = None, err: Text
         return _run(arguments, arguments_list, out, err)
     if arguments.command in ("validate", "inspect"):
         return _read_saved(arguments, out, err)
+    if arguments.command == "preflight":
+        return _preflight(arguments, out, err)
     return _select(arguments, out, err)
 
 

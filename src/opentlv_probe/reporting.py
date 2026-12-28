@@ -54,6 +54,7 @@ from .paths import OutsideSnapshot, snapshot_path
 from .policy import CheckResult, CiReason, CiResult, SessionAssessment, assess
 from .schemas import shorten
 from .selection import Selection, SelectionPolicy
+from .session import ExecutionControls
 from .snapshot import LOG_PATHS, REGISTRY_PATH, Snapshot
 from .strictjson import JsonValue
 
@@ -259,7 +260,8 @@ def group_errors(document: dict[str, Any]) -> Iterator[tuple[tuple[str | int, ..
             yield (*base, "not_judged"), message
 
 
-def _package_version(name: str) -> str:
+def package_version(name: str) -> str:
+    """Return the version of an installed package, or `unknown`."""
     try:
         return version(name)
     except PackageNotFoundError:
@@ -270,7 +272,19 @@ def _milliseconds(seconds: float) -> int:
     return max(1, math.ceil(seconds * 1000))
 
 
-def _identity(identity: Identity | None) -> JsonValue:
+def controls_record(controls: ExecutionControls) -> dict[str, JsonValue]:
+    """Return the execution controls as the report records them."""
+    return {
+        "handshake_timeout_ms": _milliseconds(controls.handshake_timeout),
+        "response_timeout_ms": _milliseconds(controls.response_timeout),
+        "exit_timeout_ms": _milliseconds(controls.exit_timeout),
+        "record_limit": controls.record_limit,
+        "stderr_limit": controls.stderr_limit,
+    }
+
+
+def identity_record(identity: Identity | None) -> JsonValue:
+    """Return an identity as the report records it."""
     if identity is None:
         return None
     document: dict[str, JsonValue] = {"name": identity.name, "version": identity.version}
@@ -286,7 +300,8 @@ def _defect(defect: Defect) -> dict[str, JsonValue]:
     return document
 
 
-def _file(snapshot: Snapshot, relative: str) -> dict[str, JsonValue]:
+def file_record(snapshot: Snapshot, relative: str) -> dict[str, JsonValue]:
+    """Return the hash of a snapshot file as the report records it, `None` when it cannot be read."""
     try:
         data = snapshot_path(snapshot.root, relative).read_bytes()
     except (OSError, OutsideSnapshot):
@@ -345,14 +360,15 @@ def _check(
     return document
 
 
-def _declaration(declaration: KnownDefect) -> dict[str, JsonValue]:
+def declaration_record(declaration: KnownDefect) -> dict[str, JsonValue]:
+    """Return a known-defect declaration as the report records it."""
     review: dict[str, JsonValue] = {"status": declaration.review.status.value}
     if declaration.reviewed:
         review["reviewers"] = list(declaration.review.reviewers)
         review["date"] = declaration.review.date
     return {
         "finding": declaration.finding,
-        "implementation": _identity(declaration.implementation),
+        "implementation": identity_record(declaration.implementation),
         "check_id": declaration.check_id,
         "digest": declaration.digest,
         "observation": declaration.observation,
@@ -366,7 +382,7 @@ def _known_defects(known_defects: KnownDefects, path: str | None) -> dict[str, J
         "path": path,
         "schema": known_defects.schema,
         "sha256": known_defects.sha256,
-        "declarations": [_declaration(declaration) for declaration in known_defects.declarations],
+        "declarations": [declaration_record(declaration) for declaration in known_defects.declarations],
     }
 
 
@@ -405,10 +421,9 @@ def _implementation(
         del counts["known"], counts["unresolved"]
     handshake = session.handshake
     command = session.command
-    controls = session.controls
     document: dict[str, JsonValue] = {
-        "adapter": _identity(handshake.adapter if handshake else None),
-        "implementation": _identity(handshake.implementation if handshake else None),
+        "adapter": identity_record(handshake.adapter if handshake else None),
+        "implementation": identity_record(handshake.implementation if handshake else None),
         "command": {
             "program": command.program,
             "arguments": list(command.arguments),
@@ -423,13 +438,7 @@ def _implementation(
                 "selected": handshake.version if handshake else None,
             },
             "containment": session.containment,
-            "controls": {
-                "handshake_timeout_ms": _milliseconds(controls.handshake_timeout),
-                "response_timeout_ms": _milliseconds(controls.response_timeout),
-                "exit_timeout_ms": _milliseconds(controls.exit_timeout),
-                "record_limit": controls.record_limit,
-                "stderr_limit": controls.stderr_limit,
-            },
+            "controls": controls_record(session.controls),
             "exit_status": session.exit_status,
             "terminated": session.terminated,
             "stderr": {
@@ -508,12 +517,12 @@ def build_report(
 
     document: dict[str, JsonValue] = {
         "schema": schema,
-        "probe": {"name": "opentlv-probe", "version": _package_version("opentlv-probe")},
+        "probe": {"name": "opentlv-probe", "version": package_version("opentlv-probe")},
         "reproduction": {
             "command": None if command is None else list(command),
             "python": platform.python_version(),
             "platform": sys.platform,
-            "dependencies": {"jsonschema": _package_version("jsonschema")},
+            "dependencies": {"jsonschema": package_version("jsonschema")},
         },
         "corpus": {
             "path": corpus_path if corpus_path is not None else str(snapshot.root),
@@ -521,7 +530,7 @@ def build_report(
             "collection": snapshot.collection.value,
             "conformance_evidence": snapshot.collection is Collection.CONFORMANCE,
             "usable": snapshot.usable,
-            "files": [_file(snapshot, REGISTRY_PATH), _file(snapshot, LOG_PATHS[snapshot.collection])],
+            "files": [file_record(snapshot, REGISTRY_PATH), file_record(snapshot, LOG_PATHS[snapshot.collection])],
             "defects": [_defect(defect) for defect in snapshot.defects],
         },
         "selection": {

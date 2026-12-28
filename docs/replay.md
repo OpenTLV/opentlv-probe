@@ -10,9 +10,9 @@ runs its checks again: which evidence a [report](report.md) of version 1, 2,
 or 3 provides, when each part can be verified, how a full or a focused replay
 runs, and what its result means ([#68], part of [#48]).
 
-The commands `preflight` and `replay` are specified but not implemented yet.
-[#69] implements the preflight and the identity verification, [#70] the
-replay and its record, and [#71] verifies and documents the workflows.
+Probe implements `preflight` and the comparison of the identities ([#69]).
+The command `replay` is specified but not implemented yet: [#70] implements
+the replay and its record, and [#71] verifies and documents the workflows.
 
 The key words "must", "must not", "should", and "may" are to be
 interpreted as described in [RFC 2119].
@@ -73,7 +73,7 @@ Each item of [evidence](#evidence) has one state:
 | `changed` | Both values exist and differ |
 | `missing` | The report records the item, but the user did not supply it, or the supplied input does not contain it |
 | `unavailable` | The source report does not record the item, so nothing can verify it |
-| `unchecked` | The replay ended before the stage that verifies the item. A preflight leaves every later item `unchecked` |
+| `unchecked` | Nothing compared the item, because the replay ended before the stage that verifies it or another item prevents the comparison. A preflight leaves every later item `unchecked` that the source report records |
 
 `missing` is a gap of the supplied inputs, which the user can close.
 `unavailable` is a gap of the source report, which nobody can close
@@ -130,6 +130,13 @@ because they can explain a changed observation.
 - **Snapshot files.** Any change to the registry or the lifecycle log makes
   the item `changed`, also when it does not concern a check in scope. The run
   is then not a replay of the same snapshot.
+- **Unusable collection.** The collection is `missing` when the snapshot has
+  no registry or no lifecycle log, and otherwise `changed`. Probe loads no
+  case of such a collection, so the selection and the check definitions stay
+  `unchecked`.
+- **Unrecorded hashes.** The hash of a snapshot file is `unavailable` when the
+  report has `null`, no entry, or contradicting entries for it. Probe reads
+  only its own two paths and never a recorded one.
 - **Missing cases.** A check or case that the snapshot does not contain is
   `missing`. A check whose case the loader refuses as defective or
   unsupported is `changed`.
@@ -296,7 +303,9 @@ opentlv-probe replay SOURCE --corpus DIR [--known-defects FILE] [--check ID] --r
 ```
 
 `preflight` runs stages 1 and 2, writes each item with its state to standard
-output, and never starts a process. `replay` runs all stages, writes the fresh
+output, and never starts a process. It takes no adapter command and no
+timeouts, so these two informational items stay `unchecked`. The layout of
+the output is for people and may change. `replay` runs all stages, writes the fresh
 report to `--report` and the [replay record](#replay-record) to `--record`,
 and writes the CI result and the replay result as separate lines to standard
 error. It also has the timeout options of `run`. The collection, the policy,

@@ -93,8 +93,9 @@ Probe consumes.
    information, and the selected, attempted, and judged counts of each
    implementation. The [report](docs/report.md) specification defines it.
    The [offline report reader](docs/report-reader.md) validates and shows
-   a saved report. [Replay](docs/replay.md) of a recorded run is specified,
-   but not implemented yet.
+   a saved report. `preflight` verifies the inputs for a
+   [replay](docs/replay.md) of a recorded run; the replay itself is
+   specified, but not implemented yet.
 
 The [adapter protocol] specification, its JSON Schemas, and example
 transcripts are published together, so that an adapter can be written in
@@ -222,6 +223,24 @@ recorded run failed, 1 for an invalid or unsupported report, and 2 for command-l
 misuse. The [offline report reader](docs/report-reader.md) specification
 defines the checks, the diagnostics, and the views.
 
+`preflight` verifies whether a saved report can be replayed with the inputs
+that you supply. It compares the snapshot, the known-defect document, and the
+definition of each check with the recorded evidence, and never starts an
+adapter:
+
+```sh
+opentlv-probe preflight report.json --corpus path/to/opentlv-corpus
+opentlv-probe preflight report.json --corpus path/to/opentlv-corpus --check fixed.flat.000001/decode
+opentlv-probe preflight report.json --corpus path/to/opentlv-corpus --known-defects known-defects.json
+```
+
+It shows each item as `verified`, `changed`, `missing` from the inputs,
+`unavailable` in the report, or `unchecked`. Name the known-defect document
+exactly when the source run had one. Recorded commands and paths are only
+shown, never used. The exit code is 0 when every required input is verified,
+1 otherwise, also for an invalid report, and 2 for command-line misuse. The
+[replay](docs/replay.md#evidence) specification defines each item.
+
 ### Snapshot verification
 
 Probe never uses the network. Choosing and pinning the snapshot belongs to
@@ -281,7 +300,7 @@ imports or runs Corpus contributor tools.
 
 | Path | Contents |
 | --- | --- |
-| `src/opentlv_probe/` | The Probe package: command-line interface, snapshot boundary, loader, digest, lifecycle projection, selection, support decisions, adapter protocol records, bounded adapter execution, evaluation, known-defect declarations and their matching, the CI policy, reports, and the offline report reader with its views |
+| `src/opentlv_probe/` | The Probe package: command-line interface, snapshot boundary, loader, digest, lifecycle projection, selection, support decisions, adapter protocol records, bounded adapter execution, evaluation, known-defect declarations and their matching, the CI policy, reports, the offline report reader with its views, and the verification of recorded evidence before a replay |
 | `src/opentlv_probe/protocol/` | The JSON Schemas and example transcripts of the [adapter protocol] |
 | `src/opentlv_probe/report/` | The JSON Schemas of the [report](docs/report.md) versions |
 | `src/opentlv_probe/declarations/` | The JSON Schema and examples of the [known-defect declaration contract] |

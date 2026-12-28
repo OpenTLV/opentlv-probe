@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Marek Cingel
 # SPDX-License-Identifier: MIT
 
-"""Text and Markdown views of a valid saved report, for people.
+"""Text and Markdown views of a valid saved report, and the text view of a preflight, for people.
 
 `run_view` shows a whole report and `check_view` one check in every
 session. A view has no evidence of its own: it shows recorded values, with
@@ -24,6 +24,8 @@ import re
 from collections.abc import Sequence
 from typing import Any
 
+from .evaluation import MISSING
+from .provenance import Item, ItemState, Preflight
 from .reader import SavedReport, json_text, pointer, reason_paths
 
 NOT_RECORDED = "not recorded"
@@ -481,3 +483,65 @@ def _check(lines: _Lines, check: dict[str, Any]) -> None:
             for member in ("expected", "observed"):
                 lines.row(5, member, _optional(change, member))
     lines.row(1, "disposition", check["disposition"] or _null(_NO_DISPOSITION))
+
+
+# Preflight view --------------------------------------------------------------
+
+
+def preflight_view(result: Preflight) -> str:
+    """Return each item of a preflight with its state, and the reasons against a replay.
+
+    Recorded values are data of the source report, so they are never shown
+    in a form that a shell would accept.
+    """
+    document = result.source.document
+    assert document is not None
+    lines = _Lines("Probe preflight")
+    lines.section("Source")
+    lines.row(1, "schema", document["schema"])
+    lines.row(1, "sha256", json_text(result.source.sha256))
+    lines.section("Scope")
+    lines.row(1, "replay", "full" if result.focus is None else "focused")
+    if result.focus is not None:
+        lines.row(1, "check", json_text(result.focus))
+
+    lines.section("Required items")
+    for item in result.items:
+        if item.required and item.check_id is None:
+            _item(lines, 1, item.name, item)
+    lines.section("Checks")
+    ineligible = dict(result.ineligible)
+    previous = None
+    for item in result.items:
+        if item.check_id is None:
+            continue
+        if item.check_id != previous:
+            previous = item.check_id
+            lines.row(1, json_text(item.check_id))
+            if item.check_id in ineligible:
+                lines.row(2, "ineligible", json_text(ineligible[item.check_id]))
+        _item(lines, 2, item.name, item)
+    if previous is None:
+        lines.row(1, "checks", "[]")
+    lines.section("Informational items (never affect the result)")
+    for item in result.items:
+        if not item.required:
+            _item(lines, 1, item.name, item)
+
+    lines.section("Result")
+    lines.row(1, "refused", _word(result.refused))
+    lines.row(1, "reasons", None if result.reasons else "[]")
+    for reason in result.reasons:
+        lines.item(2, reason)
+    return lines.text()
+
+
+def _item(lines: _Lines, depth: int, label: str, item: Item) -> None:
+    lines.row(depth, label, item.state)
+    if item.state is ItemState.VERIFIED:
+        return
+    for name, value in (("recorded", item.recorded), ("found", item.found)):
+        if value is not MISSING:
+            lines.row(depth + 1, name, _text(value))
+    if item.detail:
+        lines.row(depth + 1, "detail", json_text(item.detail))
