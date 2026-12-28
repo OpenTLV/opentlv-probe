@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Specified the offline reader for saved reports of versions 1 and 2 in `docs/report-reader.md`, with its consistency rules, diagnostics, views, and exit codes, which are separate from the recorded CI result; the reader is not implemented yet, and the report contract is unchanged. (#60)
 - Verified the separated execution path against v0.1.0, with reference runs that now also compare the experimental Python API with the baseline and a test that the generic modules import no conformance names, and documented the ownership of execution and conformance, the one diagnostic difference, and the changes of internal helpers in `docs/execution-boundary.md`; the public contracts and exported names are unchanged. (#56)
 - Proposed the boundary between generic adapter execution and Corpus conformance in `docs/execution-boundary.md`, and added reference runs that compare the adapter input, normalized reports, and exit codes of the runner with a v0.1.0 baseline. (#54)
 
