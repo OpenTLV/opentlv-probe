@@ -321,7 +321,7 @@ Each element of `checks` records one check:
 | `state` | The projected lifecycle state, `active` or `deprecated` |
 | `request`, `requires` | The request and the required capabilities of the assertion |
 | `expect` | The `expect` member of the assertion, unchanged |
-| `support` | The support decision, `applicability` and `detail`, or `null` without a valid handshake |
+| `support` | The support decision, `applicability` and `detail`, or `null` for a check that is `not-run`, as every check is without a valid handshake |
 | `request_id` | The opaque ID of the request, or `null` when none was sent |
 | `execution` | The execution `status` and its `detail` |
 | `response` | The valid response record as the adapter wrote it, with the observation and its diagnostics, or `null` |
@@ -409,7 +409,9 @@ that validates a report with the schema alone must check the references
 itself. Neither check evaluates the evidence again: whether an outcome
 follows from the digest, the verdict, and the observation of its check is
 decided by the [matching rules][known-defect declaration contract], which
-only a new test execution applies.
+`report_error` does not apply. The specified
+[offline report reader](report-reader.md) compares the recorded outcomes,
+verdicts, counts, and CI result with the recorded evidence.
 
 ## Reproducibility
 
