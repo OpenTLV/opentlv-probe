@@ -199,10 +199,14 @@ the report:
 opentlv-probe validate report.json
 opentlv-probe inspect report.json
 opentlv-probe inspect report.json --check fixed.flat.000001/decode
+opentlv-probe inspect report.json --format markdown
 ```
 
-Their exit code is 0 for every valid report, also when the recorded run
-failed, 1 for an invalid or unsupported report, and 2 for command-line
+`--format markdown` writes the same view as Markdown, for example for a CI job
+summary, with all text of the report escaped.
+
+The exit code of both commands is 0 for every valid report, also when the
+recorded run failed, 1 for an invalid or unsupported report, and 2 for command-line
 misuse. The [offline report reader](docs/report-reader.md) specification
 defines the checks, the diagnostics, and the views.
 

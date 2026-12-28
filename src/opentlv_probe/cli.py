@@ -37,8 +37,9 @@ empty, and 2 for command-line misuse.
 `opentlv-probe validate` and `opentlv-probe inspect` read a saved report
 offline, without a snapshot or an adapter, and never change it. `validate`
 writes one line for a valid report, and `inspect` a view of the run or,
-with `--check`, of one check. Their exit code describes the command and
-never the recorded run, whose CI result the output shows:
+with `--check`, of one check, as text or, with `--format markdown`, as
+Markdown. Their exit code describes the command and never the recorded run,
+whose CI result the output shows:
 
 - 0: the report is valid, whatever its CI result.
 - 1: the report is invalid or unsupported, with the diagnostics on standard
@@ -216,6 +217,12 @@ def _parser() -> argparse.ArgumentParser:
         if name == "inspect":
             reader_parser.add_argument(
                 "--check", type=_check_id, metavar="ID", help="show only this check, with its complete evidence"
+            )
+            reader_parser.add_argument(
+                "--format",
+                choices=("text", "markdown"),
+                default="text",
+                help="format of the output (default: text)",
             )
     return parser
 
@@ -460,7 +467,11 @@ def _read_saved(arguments: argparse.Namespace, out: TextIO | None, err: TextIO) 
         return EXIT_USAGE
     try:
         if arguments.command == "inspect":
-            text = run_view(report) if arguments.check is None else check_view(report, arguments.check)
+            markdown = arguments.format == "markdown"
+            if arguments.check is None:
+                text = run_view(report, markdown)
+            else:
+                text = check_view(report, arguments.check, markdown)
         _write_text(text, out)
     except RecursionError:
         print(f"{PROGRAM}: error: cannot show the report: a value is nested too deeply", file=err)

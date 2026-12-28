@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Marek Cingel
 # SPDX-License-Identifier: MIT
 
-"""Text views of a valid saved report, for people.
+"""Text and Markdown views of a valid saved report, for people.
 
 `run_view` shows a whole report and `check_view` one check in every
 session. A view has no evidence of its own: it shows recorded values, with
@@ -12,10 +12,15 @@ order. The layout is not a report format; programs must read the report.
 Free text of the report is written as a JSON string. Only enumeration
 values, numbers, Booleans, and the words `null` and `not recorded` have no
 quotation marks, so no text of a report can imitate them.
+
+Both formats come from the same functions, which write to `_Lines` or
+`_Markdown`. Markdown puts every value in a code span, so that no text of a
+report becomes markup.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from typing import Any
 
@@ -42,6 +47,7 @@ _CONTROLS = ("handshake_timeout_ms", "response_timeout_ms", "exit_timeout_ms", "
 _DIAGNOSTIC_MEMBERS = ("detail", "native_code")
 """The members of a response that never affect a result."""
 
+_DIAGNOSTICS = "diagnostics (never affect a result)"
 _NO_HANDSHAKE = "there is no valid handshake"
 _API = "the Python API built the report"
 _NO_REASON_MATCH = "no observed rejection was compared with an expected rejection"
@@ -50,9 +56,9 @@ _NO_DECLARATION = "no declaration is in scope"
 
 
 class _Lines:
-    """Collects the lines of a view."""
+    """Collects the lines of a text view."""
 
-    def __init__(self) -> None:
+    def __init__(self, title: str) -> None:
         self.lines: list[str] = []
 
     def section(self, title: str) -> None:
@@ -63,7 +69,11 @@ class _Lines:
     def row(self, depth: int, label: str, value: str | None = None) -> None:
         self.lines.append("  " * depth + label + (":" if value is None else f": {value}"))
 
-    def table(self, depth: int, header: Sequence[str], rows: Sequence[Sequence[str]]) -> None:
+    def item(self, depth: int, value: str) -> None:
+        self.lines.append("  " * depth + value)
+
+    def table(self, depth: int, label: str, header: Sequence[str], rows: Sequence[Sequence[str]]) -> None:
+        self.row(depth - 1, label)
         widths = [max(len(row[column]) for row in (header, *rows)) for column in range(len(header))]
         for row in (header, *rows):
             cells = (cell.ljust(width) for cell, width in zip(row, widths))
@@ -71,6 +81,60 @@ class _Lines:
 
     def text(self) -> str:
         return "\n".join(self.lines) + "\n"
+
+
+_PLAIN_LABEL = re.compile(r"[A-Za-z0-9_. ()]+")
+
+
+def _code(value: str) -> str:
+    """Return a value as a Markdown code span, in which nothing is markup.
+
+    A value is one line, and only its JSON strings can contain a backtick,
+    which would end the span, or a vertical bar, which would end a table
+    cell. JSON permits an escape for both, which every Markdown renderer
+    shows alike, unlike a backslash before them.
+    """
+    return "`" + value.replace("`", "\\u0060").replace("|", "\\u007c") + "`"
+
+
+class _Markdown(_Lines):
+    """Collects the lines of a Markdown view: headings, nested lists, and tables."""
+
+    def __init__(self, title: str) -> None:
+        super().__init__(title)
+        self.lines += [f"# {title}", "", "Derived from a saved report, which remains the evidence for every value."]
+        self.top = 1
+        """The depth of the outermost list items below the last heading."""
+
+    def _heading(self, text: str, top: int) -> None:
+        if self.lines[-1]:
+            self.lines.append("")
+        self.lines += [text, ""]
+        self.top = top
+
+    def section(self, title: str) -> None:
+        self._heading(f"## {title}", 1)
+
+    def row(self, depth: int, label: str, value: str | None = None) -> None:
+        # Labels are words of this module, except for check IDs, case IDs, and locations.
+        shown = label if _PLAIN_LABEL.fullmatch(label) else _code(label)
+        self._entry(depth, shown + (":" if value is None else f": {_code(value)}"))
+
+    def item(self, depth: int, value: str) -> None:
+        self._entry(depth, _code(value))
+
+    def _entry(self, depth: int, text: str) -> None:
+        self.lines.append("  " * (depth - self.top) + f"- {text}")
+
+    def table(self, depth: int, label: str, header: Sequence[str], rows: Sequence[Sequence[str]]) -> None:
+        self._heading(f"### {label.capitalize()}", depth)
+        self.lines.append("| " + " | ".join(header) + " |")
+        self.lines.append("| " + " | ".join("---" for _ in header) + " |")
+        self.lines += ["| " + " | ".join(_code(cell) for cell in row) + " |" for row in rows]
+        self.lines.append("")
+
+    def text(self) -> str:
+        return "\n".join(self.lines).rstrip("\n") + "\n"
 
 
 def _null(meaning: str) -> str:
@@ -121,12 +185,12 @@ def _outcome(item: dict[str, Any]) -> str:
 # Run view --------------------------------------------------------------------
 
 
-def run_view(report: SavedReport) -> str:
-    """Return the run view of a valid report."""
+def run_view(report: SavedReport, markdown: bool = False) -> str:
+    """Return the run view of a valid report, as text or as Markdown."""
     document = report.document
     if document is None:
         raise ValueError("only a valid report has a view")
-    lines = _Lines()
+    lines = (_Markdown if markdown else _Lines)("Probe report")
     lines.section("Source")
     lines.row(1, "schema", document["schema"])
     lines.row(1, "size", f"{report.size} bytes")
@@ -153,7 +217,7 @@ def _ci(lines: _Lines, document: dict[str, Any]) -> None:
     for reason, paths in reason_paths(document).items():
         lines.row(2, reason)
         for path in paths:
-            lines.lines.append("      " + pointer(path))
+            lines.item(3, pointer(path))
     if "known_defects" not in document:
         lines.row(1, "known findings", NOT_RECORDED)
         return
@@ -258,8 +322,8 @@ def _session(lines: _Lines, number: int, implementation: dict[str, Any]) -> None
             lines.row(2, f"declaration {item['index']}", _outcome(item))
 
     checks = implementation["checks"]
-    lines.row(1, "checks", None if checks else "[]")
     if not checks:
+        lines.row(1, "checks", "[]")
         return
     columns = {"reason_match": _NO_REASON_MATCH, "disposition": _NO_DISPOSITION}
     if outcomes is not None:
@@ -273,10 +337,36 @@ def _session(lines: _Lines, number: int, implementation: dict[str, Any]) -> None
         )
         for check in checks
     ]
-    lines.table(2, ("check_id", "execution", "verdict", *columns), rows)
+    lines.table(2, "checks", ("check_id", "execution", "verdict", *columns), rows)
     for column, meaning in columns.items():
         if any(check[column] is None for check in checks):
             lines.row(2, f"{column} null", meaning)
+    if isinstance(lines, _Markdown):
+        _not_judged(lines, checks)
+
+
+def _not_judged(lines: _Lines, checks: list[dict[str, Any]]) -> None:
+    """Show why the selected checks without the verdict `pass` or `fail` have none."""
+    rows = []
+    for check in checks:
+        if check["verdict"] in ("pass", "fail"):
+            continue
+        support, response = check["support"], check["response"] or {}
+        rows.append(
+            (
+                json_text(check["check_id"]),
+                check["execution"]["status"],
+                "null" if support is None else support["applicability"],
+                _optional(response, "cause"),
+                _optional(response, "limit"),
+            )
+        )
+    if not rows:
+        lines.row(2, "checks not judged", "[]")
+        return
+    lines.table(2, "checks not judged", ("check_id", "execution", "support", "response.cause", "response.limit"), rows)
+    if any(check["support"] is None for check in checks):
+        lines.row(2, "support null", "the check was not run")
 
 
 def _diagnostics(lines: _Lines, implementations: list[dict[str, Any]]) -> None:
@@ -301,12 +391,12 @@ def has_check(report: SavedReport, check_id: str) -> bool:
     return any(check["check_id"] == check_id for item in implementations for check in item["checks"])
 
 
-def check_view(report: SavedReport, check_id: str) -> str:
-    """Return the view of one check of a valid report, in every session."""
+def check_view(report: SavedReport, check_id: str, markdown: bool = False) -> str:
+    """Return the view of one check of a valid report, in every session, as text or as Markdown."""
     if report.document is None or not has_check(report, check_id):
         raise ValueError("only a check of a valid report has a view")
     known_defects = report.document.get("known_defects")
-    lines = _Lines()
+    lines = (_Markdown if markdown else _Lines)("Probe report check")
     for number, implementation in enumerate(report.document["implementations"]):
         # Every session of a valid report has the same checks.
         check = next(item for item in implementation["checks"] if item["check_id"] == check_id)
@@ -321,7 +411,7 @@ def check_view(report: SavedReport, check_id: str) -> str:
             lines.row(1, f"declaration {index}", _outcome(implementation["declarations"][index]))
             _declaration(lines, 2, known_defects["declarations"][index])
         support, response = check["support"], check["response"] or {}
-        lines.row(1, "diagnostics (never affect a result)")
+        lines.row(1, _DIAGNOSTICS)
         lines.row(2, "execution.detail", _text(check["execution"]["detail"]))
         lines.row(2, "support.detail", NOT_RECORDED if support is None else _text(support["detail"]))
         for member in _DIAGNOSTIC_MEMBERS:
