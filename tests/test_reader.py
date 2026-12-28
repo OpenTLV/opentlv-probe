@@ -3,7 +3,7 @@
 
 """The offline report reader: accepted reports, each consistency rule, and the diagnostics.
 
-The tests need no Corpus checkout and no adapter. They read the two
+The tests need no Corpus checkout and no adapter. They read the
 reports in `data/reports/` and the reports of the reference runs, whose
 baseline v0.1.0 wrote, and change single records of them.
 """
@@ -26,6 +26,7 @@ _BASELINE = (DATA / "reference-runs.json").read_text(encoding="utf-8").replace("
 REPORTS: dict[str, dict[str, Any]] = {
     name: run["report"] for name, run in json.loads(_BASELINE)["runs"].items() if run["report"] is not None
 }
+REPORTS["editions-v3"] = json.loads((DATA / "reports" / "report-3.json").read_bytes())
 S = "/implementations/0"
 Found = list[tuple[str, str | None]]
 
@@ -69,7 +70,7 @@ class ReaderTestCase(unittest.TestCase):
 
 class ValidReportTest(ReaderTestCase):
     def test_every_reference_report_is_valid(self) -> None:
-        self.assertEqual({report["schema"][-1] for report in REPORTS.values()}, {"1", "2"})
+        self.assertEqual({report["schema"][-1] for report in REPORTS.values()}, {"1", "2", "3"})
         for name, document in REPORTS.items():
             with self.subTest(name):
                 report = read_report(encode(document))
@@ -78,7 +79,7 @@ class ValidReportTest(ReaderTestCase):
                 self.assertEqual(report.document, document)
 
     def test_saved_reports_are_valid(self) -> None:
-        for version in (1, 2):
+        for version in (1, 2, 3):
             data = (DATA / "reports" / f"report-{version}.json").read_bytes()
             self.assertEqual(read_report(data).diagnostics, ())
 
@@ -152,7 +153,7 @@ class StageTest(ReaderTestCase):
 
     def test_versions(self) -> None:
         document = REPORTS["success-v1"]
-        for identity in ("urn:opentlv:probe:schema:report:3", "x"):
+        for identity in ("urn:opentlv:probe:schema:report:4", "x"):
             data = encode({**document, "schema": identity})
             self.assertEqual(self.one(data, ReadStatus.UNSUPPORTED)[:2], ("report.unsupported", "/schema"))
         for value, location in (([], "(document)"), ({}, "(document)"), ({"schema": 1}, "/schema")):

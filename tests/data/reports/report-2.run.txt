@@ -116,6 +116,8 @@ Session 0
   declarations:
     declaration 0: outcome stale, cause observation-changed
     declaration 1: outcome matched, cause null (the declaration is not stale)
+  groups: not recorded
+  not_judged: not recorded
   checks:
     check_id                   execution  verdict  reason_match  disposition  declaration
     "demo.flat.000002/decode"  completed  fail     null          unresolved   0

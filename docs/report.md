@@ -5,11 +5,12 @@ SPDX-License-Identifier: MIT
 
 # Report
 
-This document specifies versions 1 and 2 of the JSON report that Probe
+This document specifies versions 1, 2, and 3 of the JSON report that Probe
 writes for a test execution, how Probe evaluates each check, and how the
 report decides the exit code. Version 2 adds the
 [known-defect declarations](#known-defect-declarations) that a test
-execution applies. With this document and the
+execution applies, and version 3 the [results of each edition and
+request](#editions-and-requests). With this document and the
 [report schemas](#published-files), a consumer such as TestLab can validate
 and read a report without reading Probe source code.
 
@@ -27,6 +28,7 @@ interpreted as described in [RFC 2119].
 - [Document](#document)
 - [Implementations](#implementations)
 - [Checks](#checks)
+- [Editions and requests](#editions-and-requests)
 - [Known-defect declarations](#known-defect-declarations)
 - [Reproducibility](#reproducibility)
 - [Versioning and compatibility](#versioning-and-compatibility)
@@ -47,16 +49,22 @@ is invalid against its schema.
 
 The report version depends only on the command line:
 
-| `--known-defects` | Report version | Schema identity |
-| --- | --- | --- |
-| Not given | 1 | `urn:opentlv:probe:schema:report:1` |
-| Given, even for a document without declarations | 2 | `urn:opentlv:probe:schema:report:2` |
+| `--report-version` | `--known-defects` | Report version | Schema identity |
+| --- | --- | --- | --- |
+| Not given | Not given | 1 | `urn:opentlv:probe:schema:report:1` |
+| Not given | Given, even for a document without declarations | 2 | `urn:opentlv:probe:schema:report:2` |
+| `3` | Given or not | 3 | `urn:opentlv:probe:schema:report:3` |
 
 Without declarations, a test execution writes exactly the version 1 report
 that it wrote before version 2 existed. Version 2 has every member of
 version 1, with the same meaning and the same evidence, and adds the
 members that [known-defect declarations](#known-defect-declarations)
-describes. Unless a section names a version, it applies to both.
+describes. Version 3 has every member of version 2, with the same meaning
+and the same evidence, and adds the members that
+[editions and requests](#editions-and-requests) describes. It serves both
+cases: without a known-defect document, its `known_defects` is `null`.
+Unless a section names a version, it applies to all of them, and what
+applies to version 2 also applies to version 3.
 
 ## Published files
 
@@ -64,19 +72,21 @@ describes. Unless a section names a version, it applies to both.
 | --- | --- |
 | [`report-1.schema.json`][report schema] | The report without declarations, `urn:opentlv:probe:schema:report:1` |
 | [`report-2.schema.json`][report schema 2] | The report with known-defect declarations, `urn:opentlv:probe:schema:report:2` |
+| [`report-3.schema.json`][report schema 3] | The report with the results of each edition and request, `urn:opentlv:probe:schema:report:3` |
 
 The schemas use JSON Schema Draft 2020-12, refer only within themselves,
 and are part of the Probe package. Every object that they define is
 closed, except the objects that Probe copies unchanged from the Corpus,
 the adapter, or a declaration: `expect`, `handshake`, `response`, and the
 declared `observation`. Probe validates the exact text of each report
-against the schema of its version, and a version 2 report also against the
-[declaration references](#validating-declaration-references), before it
+against the schema of its version, a report of version 2 or 3 also against the
+[declaration references](#validating-declaration-references), and a version 3
+report against the [rules for groups](#validating-groups), before it
 writes it. A report that fails these checks, which only a defect in Probe
 can cause, is not written:
 the command reports the first violation on standard error and exits with
-status 1. The tests validate success and failure reports of both versions
-in CI.
+status 1. The tests validate success and failure reports of every
+version in CI.
 
 ## Writing a report
 
@@ -90,7 +100,8 @@ opentlv-probe run --corpus path/to/opentlv-corpus --report report.json -- path/t
 | `--collection NAME` | `conformance`, the default, or `example`. Example cases are never conformance evidence |
 | `--case ID` | Consider only the named case. Repeat it to name several. The lifecycle rules still apply |
 | `--include-deprecated` | Also select deprecated cases |
-| `--known-defects FILE` | The [known-defect document][known-defect declaration contract] to apply. The report then has version 2 |
+| `--known-defects FILE` | The [known-defect document][known-defect declaration contract] to apply. The report then has version 2, unless `--report-version 3` is given |
+| `--report-version 3` | Write [version 3](#editions-and-requests), with or without `--known-defects`. No other version can be requested |
 | `--report FILE` | The file to write the report to, or `-` for standard output. Required. Its directory must exist |
 | `--handshake-timeout SECONDS` | The handshake timeout, 30 by default |
 | `--response-timeout SECONDS` | The timeout for each response, 30 by default |
@@ -99,8 +110,9 @@ opentlv-probe run --corpus path/to/opentlv-corpus --report report.json -- path/t
 Everything after `--` is the adapter command: the program and its
 arguments. Probe starts it directly, without a shell, with Probe's
 environment and working directory. Standard error lists Corpus defects,
-excluded cases, the session status, a summary of the counts, and the CI
-result. With `--known-defects`, the summary also counts known and
+excluded cases, the session status, a summary of the counts, each selected
+[combination without a judged check](#combinations-without-a-judged-check),
+and the CI result. With `--known-defects`, the summary also counts known and
 unresolved findings, followed by one line for each stale declaration and
 each declaration without evidence, and a summary of the declaration
 outcomes. Standard output is empty unless the report is written to it.
@@ -121,7 +133,7 @@ another:
 | Execution status | `execution.status` | `completed`, `unsupported`, `not-applicable`, `bad-request`, `protocol-error`, `crashed`, `timeout`, `harness-error`, `not-run` | Check |
 | Conformance verdict | `verdict` | `pass`, `fail`, `not-applicable`, `unsupported`, `error` | Check |
 | Reason match | `reason_match` | `exact`, `ancestor`, `mismatch`, `unavailable`, or `null` | Check |
-| Finding disposition | `disposition` | `unresolved`, `known` in version 2 only, or `null` | Check |
+| Finding disposition | `disposition` | `unresolved`, `known` from version 2, or `null` | Check |
 | CI result | `ci.result` | `success`, `failure`, `mismatch` | Report |
 
 The execution statuses are defined by the [adapter protocol] and the
@@ -225,8 +237,8 @@ Probe collects every condition that it finds, in this order, in
 | `execution-error` | A check has the verdict `error` |
 | `support-conflict` | A check has a support conflict |
 | `no-judged-checks` | An implementation has no judged check, or no adapter ran; this includes an empty selection and selections that are all unsupported or not applicable |
-| `stale-declaration` | Version 2 only: a required declaration is `stale` |
-| `missing-evidence` | Version 2 only: a required declaration has the outcome `missing-evidence` |
+| `stale-declaration` | From version 2: a required declaration is `stale` |
+| `missing-evidence` | From version 2: a required declaration has the outcome `missing-evidence` |
 | `unresolved-mismatch` | A check has an unresolved finding |
 
 The CI result follows from the reasons:
@@ -248,6 +260,12 @@ report path whose directory does not exist, or a known-defect document
 that cannot be read or is invalid; then Probe writes no report. Exit code 1 is also used when the report cannot be
 written, or is invalid against its schema and therefore not written.
 
+The CI result does not say which editions or requests were judged. One
+judged check is enough for `success`, also when every check of another
+edition is unsupported. The
+[groups](#editions-and-requests) of version 3 and the summary on standard
+error show that. They never change the CI result.
+
 A deprecated case is still correct and is judged like an active one when
 it is selected. Invalid cases are never selected or executed. A report of
 the example collection has `conformance_evidence` `false`: its CI result
@@ -259,12 +277,12 @@ The top-level members of a report:
 
 | Member | Content |
 | --- | --- |
-| `schema` | `urn:opentlv:probe:schema:report:1`, or `urn:opentlv:probe:schema:report:2` with known-defect declarations |
+| `schema` | The [schema identity](#overview) of the report version |
 | `probe` | `name`, `opentlv-probe`, and the `version` of the Probe package |
 | `reproduction` | `command`, the command line that ran Probe, or `null` when the Python API built the report; `python`, the Python version; `platform`, the value of `sys.platform`; and `dependencies`, the versions of the runtime dependencies |
 | `corpus` | The snapshot: `path` as given, the resolved `root`, the `collection`, `conformance_evidence`, `usable`, `files`, and `defects` |
 | `selection` | The named `cases`, `include_deprecated`, the number of selected `checks`, and the `excluded` cases with their reason |
-| `known_defects` | Version 2 only: the [known-defect document](#document-of-declarations) |
+| `known_defects` | From version 2: the [known-defect document](#document-of-declarations). In version 3, `null` when none was given |
 | `implementations` | One element for each adapter session, empty when the collection is unusable |
 | `ci` | `result`, `exit_code`, and `reasons` |
 
@@ -285,7 +303,8 @@ Each element of `implementations` records one adapter session:
 | `session` | The session `status` and `detail`; the `protocol` versions `offered` and `selected`; the process `containment`; the effective `controls`; the adapter's `exit_status` and whether Probe `terminated` it; and the retained end of standard error |
 | `handshake` | The handshake record as the adapter wrote it, or `null` |
 | `counts` | The counts below |
-| `declarations` | Version 2 only: the [outcome of each declaration](#outcomes-in-each-session) in this session |
+| `groups`, `not_judged` | Version 3 only: the [results of each edition and request](#editions-and-requests) |
+| `declarations` | From version 2: the [outcome of each declaration](#outcomes-in-each-session) in this session |
 | `checks` | One element for each selected check, ordered by check ID |
 
 The session statuses are those of the Python API: `completed`,
@@ -306,9 +325,11 @@ Probe counts the checks of each implementation itself:
 | `judged` | With the verdict `pass` or `fail` |
 | `pass`, `fail`, `unsupported`, `not_applicable`, `error` | With that verdict |
 | `undeclared_limit`, `support_conflict` | With that flag |
-| `known`, `unresolved` | Version 2 only: failed checks with that disposition. Together they equal `fail` |
+| `known`, `unresolved` | From version 2: failed checks with that disposition. Together they equal `fail` |
 
-Probe does not group checks by domain or by any other Corpus metadata.
+Version 3 also has these counts for each
+[edition and request](#editions-and-requests). Probe does not group checks
+by domain or by any other Corpus metadata.
 
 ## Checks
 
@@ -319,6 +340,7 @@ Each element of `checks` records one check:
 | `check_id`, `case_id`, `key` | The identity of the check: the case ID and the assertion key |
 | `digest` | The verified current definition digest of the case |
 | `state` | The projected lifecycle state, `active` or `deprecated` |
+| `standard` | Version 3 only: `normative.standard` of the case, `ref` and `rules`, unchanged |
 | `request`, `requires` | The request and the required capabilities of the assertion |
 | `expect` | The `expect` member of the assertion, unchanged |
 | `support` | The support decision, `applicability` and `detail`, or `null` for a check that is `not-run`, as every check is without a valid handshake |
@@ -327,10 +349,74 @@ Each element of `checks` records one check:
 | `response` | The valid response record as the adapter wrote it, with the observation and its diagnostics, or `null` |
 | `undeclared_limit`, `support_conflict` | See [unsupported checks](#unsupported-checks-limits-and-conflicts) |
 | `verdict`, `reason_match`, `differences`, `disposition` | See [evaluation](#evaluation) |
-| `declaration` | Version 2 only: the index of the declaration in scope for the check, whatever its outcome, or `null` when no declaration is in scope |
+| `declaration` | From version 2: the index of the declaration in scope for the check, whatever its outcome, or `null` when no declaration is in scope |
 
 The check ID and the definition digest keep each result attributable after
 a revision of the case, as the Corpus requires.
+
+## Editions and requests
+
+An implementation can support one edition of a standard and not another, or
+only some requests of an edition. Report version 3 states the results of
+each separately, so that a reader needs no Corpus checkout to tell them
+apart.
+
+A combination is the `ref` and `rules` of `standard` together with the
+`operation`, `strictness`, and `view` of `request`. Probe takes the
+combinations from the selected checks and knows none of them itself.
+
+### Groups
+
+`groups` of each implementation has one element for each combination of its
+checks:
+
+| Member | Content |
+| --- | --- |
+| `standard` | `ref` and `rules` |
+| `request` | `operation`, `strictness`, and `view` |
+| `counts` | Every [count](#implementations) of the session, for the checks of this combination only |
+
+The elements are in ascending order of `ref`, `rules`, `operation`,
+`strictness`, and `view`, compared by code point. Each check belongs to
+exactly one group, so the groups add up to `counts` of the session, whose
+meaning does not change. A session without checks has no groups.
+
+### Combinations without a judged check
+
+`not_judged` lists the `standard` and `request` of every group whose
+`judged` is 0, in the order of `groups`. It is empty when every combination
+has a judged check. The counts of the group tell why: its checks are
+unsupported, not applicable, or errors. A combination that is not listed can
+still have checks that were not judged.
+
+A combination in this list is neither a pass nor a failure, and it does not
+affect the CI result. When no combination has a judged check, the reason
+`no-judged-checks` applies as in every version.
+
+`run` also writes one line for each of these combinations to standard error,
+for every report version. For example, for an adapter that supports only one
+view of a second edition:
+
+```text
+summary: 641 selected, 77 attempted, 77 judged, 77 passed, 0 failed, 564 unsupported, 0 not applicable, 0 errors
+not judged: urn:opentlv:corpus:standard:fixed:1 flat decode strict sequence: 410 selected, 410 unsupported
+not judged: urn:opentlv:corpus:standard:fixed:2 flat lookup strict any: 77 selected, 77 unsupported
+not judged: urn:opentlv:corpus:standard:fixed:2 flat lookup strict first: 77 selected, 77 unsupported
+result: success (exit code 0); reasons: none
+```
+
+### Validating groups
+
+A schema cannot compare the groups with the checks. A version 3 report is
+valid only when these rules hold for each implementation:
+
+1. `groups` has exactly the combinations of `checks`, in ascending order.
+2. The `counts` of each group are those of its checks.
+3. For each count, the groups add up to `counts` of the session.
+4. `not_judged` has exactly the combinations of the groups whose `judged` is
+   0, in the same order.
+
+`report_error` checks these rules too.
 
 ## Known-defect declarations
 
@@ -357,7 +443,10 @@ A declaration is identified by its index, its position in
 `known_defects.declarations`, counted from 0. Probe copies the finding
 reference unchanged and never resolves it. An empty document is valid:
 the report then has version 2 and no declarations, and its CI result is
-the one that version 1 would record.
+the one that version 1 would record. In version 3, `known_defects` is `null`
+when no document was given, which differs from a document without
+declarations. In both cases, `declarations` of each implementation is empty,
+`declaration` of each check is `null`, and `known` is 0.
 
 ### Outcomes in each session
 
@@ -443,6 +532,13 @@ the same, and, for version 2, a known-defect document with the same
   executions do not use `--known-defects`; to read declarations, it must
   accept version 2. Probe writes both versions, and the command line
   decides which one.
+- **Version 3.** Version 3 adds `standard` of each check and the `groups` and
+  `not_judged` of each implementation, and permits `null` for
+  `known_defects`. It changes no other member of version 2. Probe writes it
+  only with `--report-version 3`, or `report_version=3` of `build_report`, so
+  the commands of existing consumers keep writing the versions that they
+  accept. One version serves test executions with and without declarations,
+  because its consumers have to accept only one schema.
 - **Published schemas.** Probe first shipped report versions 1 and 2 in
   `v0.1.0-rc.1`. A consumer can pin both schemas to that tag.
 
@@ -452,3 +548,4 @@ the same, and, for version 2, a known-defect document with the same
 [known-defect declaration contract]: known-defects.md
 [report schema]: ../src/opentlv_probe/report/schemas/report-1.schema.json
 [report schema 2]: ../src/opentlv_probe/report/schemas/report-2.schema.json
+[report schema 3]: ../src/opentlv_probe/report/schemas/report-3.schema.json

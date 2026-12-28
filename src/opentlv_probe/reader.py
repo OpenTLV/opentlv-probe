@@ -3,11 +3,11 @@
 
 """Offline reading and validation of a saved report.
 
-`read_report` takes the bytes of a report of version 1 or 2 and decides
-whether it is valid, unsupported, or invalid. It needs no Corpus snapshot,
-adapter, or network connection, starts no process, and never changes or
-repairs the report. `docs/report-reader.md` specifies the stages, the
-consistency rules, and the diagnostics.
+`read_report` takes the bytes of a report of version 1, 2, or 3 and
+decides whether it is valid, unsupported, or invalid. It needs no Corpus
+snapshot, adapter, or network connection, starts no process, and never
+changes or repairs the report. `docs/report-reader.md` specifies the
+stages, the consistency rules, and the diagnostics.
 
 A valid report agrees with itself. Whether the recorded run succeeded is a
 separate question, which `ci.result` of the report answers.
@@ -34,7 +34,15 @@ from .canonical import canonicalize
 from .evaluation import DIFFERENCE_LIMIT, MISSING, Change, Verdict, difference, expected_results, judge
 from .known_defects import DeclarationOutcome, StaleCause
 from .policy import CiReason, ci_result
-from .reporting import KNOWN_DEFECTS_REPORT_SCHEMA, REPORT_SCHEMAS, reference_errors, schema_violation
+from .reporting import (
+    GROUPED_REPORT_SCHEMA,
+    REPORT_SCHEMA,
+    REPORT_SCHEMAS,
+    group_errors,
+    recorded_declarations,
+    reference_errors,
+    schema_violation,
+)
 from .schemas import shorten
 from .session import ExecutionStatus, SessionStatus
 from .strictjson import JsonValue, StrictJsonError, parse
@@ -82,6 +90,13 @@ def _brief(text: str) -> str:
     if len(text) <= _TEXT_LIMIT:
         return json_text(text)
     return json_text(text[:_TEXT_LIMIT]) + "..."
+
+
+def _brief_value(value: JsonValue) -> str:
+    """Return a text or an object of the report as JSON, with each text shortened for a message."""
+    if isinstance(value, dict):
+        return ", ".join(f"{name} {_brief_value(item)}" for name, item in value.items())
+    return _brief(value) if isinstance(value, str) else json_text(value)
 
 
 def pointer(path: Path) -> str:
@@ -235,7 +250,7 @@ def reason_paths(document: dict[str, Any]) -> dict[CiReason, list[Path]]:
         found[CiReason.CORPUS_DEFECT].append(("corpus", "defects", index))
     if not document["implementations"]:
         found[CiReason.NO_JUDGED_CHECKS].append(("implementations",))
-    declared = document["known_defects"]["declarations"] if "known_defects" in document else []
+    declared = recorded_declarations(document)
     for number, implementation in enumerate(document["implementations"]):
         base: Path = ("implementations", number)
         if implementation["session"]["status"] != SessionStatus.COMPLETED:
@@ -277,7 +292,10 @@ _REQUEST_FAILED = frozenset({ExecutionStatus.PROTOCOL_ERROR, ExecutionStatus.CRA
 
 _NO_HANDSHAKE = (SessionStatus.START_FAILED, SessionStatus.HANDSHAKE_FAILED, SessionStatus.HARNESS_ERROR)
 
-_SHARED_MEMBERS = ("digest", "state", "request", "requires", "expect")
+_CASE_MEMBERS = ("digest", "state", "standard")
+"""The members of a check that come from its case. Only version 3 has `standard`."""
+
+_SHARED_MEMBERS = (*_CASE_MEMBERS, "request", "requires", "expect")
 """The members of a check that come from the Corpus, so that every session has the same."""
 
 
@@ -325,7 +343,8 @@ class _Rules:
 
     def __init__(self, document: dict[str, Any]) -> None:
         self.document = document
-        self.declares = document["schema"] == KNOWN_DEFECTS_REPORT_SCHEMA
+        self.declares = document["schema"] != REPORT_SCHEMA
+        self.groups = document["schema"] == GROUPED_REPORT_SCHEMA
         self.found: list[tuple[str, Path, str]] = []
 
     def run(self) -> list[Diagnostic]:
@@ -333,6 +352,11 @@ class _Rules:
         for number, implementation in enumerate(self.document["implementations"]):
             self._implementation(("implementations", number), implementation)
         self._selected_checks()
+        if self.groups:
+            located = {path for _, path, _ in self.found}
+            for path, message in group_errors(self.document):  # 7 to 10
+                if path not in located:  # Rules 1 to 6 already report a wrong total.
+                    self._add("report.count", path, message)
         if self.declares:
             self._declarations()
         self._ci()
@@ -396,7 +420,7 @@ class _Rules:
             return
         for index, (check, other) in enumerate(zip(checks, first)):
             for member in _SHARED_MEMBERS:
-                if not _same(check[member], other[member]):
+                if member in check and not _same(check[member], other[member]):
                     message = f"differs from the first session for the check {_brief(check['check_id'])}"
                     self._add("report.selection", (*base, "checks", index, member), message)
 
@@ -437,11 +461,11 @@ class _Rules:
                 self._add(code, (*path, "check_id"), f"{name} does not follow {_brief(previous)} in ascending order")
             previous = check_id
             first = cases.setdefault(case_id, check)
-            for member in ("digest", "state"):  # 3
-                if check[member] != first[member]:
+            for member in _CASE_MEMBERS:  # 3
+                if member in check and check[member] != first[member]:
                     message = (
-                        f"recorded {_brief(check[member])} for the check {name}, but the check "
-                        f"{_brief(first['check_id'])} of the same case has {_brief(first[member])}"
+                        f"recorded {_brief_value(check[member])} for the check {name}, but the check "
+                        f"{_brief(first['check_id'])} of the same case has {_brief_value(first[member])}"
                     )
                     self._add(code, (*path, member), message)
             request_id = check["request_id"]
@@ -781,7 +805,7 @@ class _Rules:
             if path not in reported:
                 reported.add(path)
                 self._add(code, path, self._named(path, _escape(message)))
-        declarations = self.document["known_defects"]["declarations"]
+        declarations = recorded_declarations(self.document)
         keys: dict[tuple[str, str], int] = {}
         for index, declared in enumerate(declarations):  # 2
             key = (canonicalize(declared["implementation"]), declared["check_id"])

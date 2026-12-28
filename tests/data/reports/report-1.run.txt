@@ -87,6 +87,8 @@ Session 0
     known: not recorded
     unresolved: not recorded
   declarations: not recorded
+  groups: not recorded
+  not_judged: not recorded
   checks:
     check_id                     execution  verdict  reason_match  disposition
     "demo.flat.000001/first"     completed  fail     null          unresolved

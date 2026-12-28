@@ -57,7 +57,15 @@ from .model import (
     UnusableCase,
 )
 from .policy import Assessment, CheckResult, CiReason, CiResult, SessionAssessment, assess
-from .reporting import KNOWN_DEFECTS_REPORT_SCHEMA, REPORT_SCHEMA, REPORT_SCHEMAS, Report, build_report, report_error
+from .reporting import (
+    GROUPED_REPORT_SCHEMA,
+    KNOWN_DEFECTS_REPORT_SCHEMA,
+    REPORT_SCHEMA,
+    REPORT_SCHEMAS,
+    Report,
+    build_report,
+    report_error,
+)
 from .selection import Excluded, Exclusion, Selection, SelectionPolicy, select
 from .session import AdapterCommand, ExecutionControls, ExecutionStatus, SessionStatus, StreamCapture
 from .snapshot import (
@@ -80,6 +88,7 @@ from .support import (
 
 __all__ = [
     "CASE_SCHEMAS",
+    "GROUPED_REPORT_SCHEMA",
     "KNOWN_DEFECTS_REPORT_SCHEMA",
     "KNOWN_DEFECTS_SCHEMAS",
     "LIFECYCLE_SCHEMAS",
