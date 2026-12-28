@@ -9,9 +9,9 @@ This document specifies how two or more saved [reports](report.md) of version
 1, 2, or 3 are compared offline: which checks can be compared, what counts as
 a difference, and what a comparison must not conclude ([#76], part of [#49]).
 
-Nothing in this document is implemented yet. [#77] implements the comparison
-and its artifact, [#78] the command and the Markdown summary, and [#79]
-verifies the workflows. The report, the existing commands, and their exit
+The module `opentlv_probe.compare` implements the comparison and its artifact
+([#77]). There is no command yet: [#78] adds it with the Markdown summary, and
+[#79] verifies the workflows. The report, the existing commands, and their exit
 codes do not change.
 
 The key words "must", "must not", "should", and "may" are to be
@@ -297,8 +297,10 @@ has no direction and is never a regression or an improvement:
 - **Different scope.** A CI result is about all checks of its own run, also those
   that are not shared.
 - **Policy only.** When all entries are common, no run has an execution error,
-  every session completed, and only dispositions or CI results differ, the
-  implementations gave the same evidence and only the policy differs.
+  a support conflict, or a Corpus defect, every session completed, and only
+  dispositions or CI results differ, the implementations gave the same evidence
+  and only the policy differs. The reasons of the result alone do not show this,
+  because a support conflict or a Corpus defect also changes the CI result.
 - **Exact identities.** A declaration matches one exact
   [implementation identity](known-defects.md#implementation-identity). A new
   version of the implementation puts it out of scope, so the same failure can
@@ -395,8 +397,10 @@ an execution error.
 
 ## Comparison artifact
 
-The machine-readable result is a JSON document of its own. These are the
-requirements for its first version, whose schema [#77] publishes:
+The machine-readable result is a JSON document of its own. Its schema is
+published with the package as
+[`comparison-1.schema.json`](../src/opentlv_probe/comparison/schemas/comparison-1.schema.json).
+These are the requirements for its first version:
 
 1. **Identity.** It has the schema identity
    `urn:opentlv:probe:schema:comparison:1` and closed objects. Any change to its
@@ -426,6 +430,49 @@ requirements for its first version, whose schema [#77] publishes:
 8. **Untrusted text.** Text from the reports is data. Views of the artifact
    [escape](report-reader.md#text-from-the-report) it, and recorded paths and
    commands are never used.
+
+### Members
+
+| Member | Contents |
+| --- | --- |
+| `schema`, `probe`, `mode` | The schema identity, the Probe that made the comparison, and `peer` or `baseline` |
+| `result` | The [result](#result) and its `reasons` |
+| `totals` | The number of entries with each matching, support, and compared value, and in a baseline comparison with each change |
+| `runs` | The runs in their order, or the baseline and then the candidate |
+| `entries` | Every entry |
+
+An entry has these members in addition to its `check_id`, `digest`, and
+`matching`:
+
+| Member | Contents |
+| --- | --- |
+| `conflicts` | The members of the definition that conflict, such as `request`. Empty for every other matching |
+| `support` | `null` for an entry that is not common |
+| `shared` | The [four results](#verdict-observation-reason-match-and-disposition) of a shared judged check, with the `groups` of runs that made the same observation as indexes of `runs`. `null` for every other entry |
+| `change` | Only in a baseline comparison: the change, the `cause` of an `incomparable` entry, and the changes of the reason match and the disposition |
+| `runs` | One record for each run, with the `state` of the entry in it |
+
+The cause of an `incomparable` entry is the reason of the result that applies to
+it: `definition-conflict`, `definition-changed`, `check-missing`, or
+`execution-error`. In the counts, `_` replaces the `-` of a value, as in the
+report.
+
+### Making and checking an artifact
+
+The module is not part of the exported Python API and can change in any release.
+
+- `compare_peers` and `compare_baseline` take reports from the offline reader
+  with their paths and return the artifact. They raise `NotComparable` with the
+  position and the reason of an [input](#inputs) that cannot be compared.
+- `comparison_error` checks an artifact against the schema, and then what a
+  schema cannot express: the order of runs and entries, and that every
+  compared value, count, and reason follows from the records of the runs. It
+  does not read the reports again, so it cannot show that these records are
+  true.
+- `comparison_text` returns the text to write, and refuses an artifact with an
+  error.
+
+### Views and exit codes
 
 A Markdown summary must state nothing that the artifact does not contain. It
 must show the result, all reasons, and the coverage before any difference.
