@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Marek Cingel
 # SPDX-License-Identifier: MIT
 
-"""Compare the runner with the reference runs of the execution boundary.
+"""Compare the CLI and the Python API with the reference runs of the execution boundary.
 
 `reference_runs.py` defines the scenarios and `data/reference-runs.json`
 holds the baseline. The expected exit code and reasons of each scenario are
@@ -29,11 +29,23 @@ class ReferenceRunTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.baseline = load_baseline()
-        cls.captured = Capture(cls).all()
+        cls.capture = Capture(cls)
+        cls.captured = cls.capture.all()
 
     def test_runs_equal_the_baseline(self) -> None:
         self.assertEqual(list(self.captured["runs"]), list(self.baseline["runs"]))
         for name, record in self.captured["runs"].items():
+            with self.subTest(name):
+                changes = difference(self.baseline["runs"][name], record)
+                self.assertFalse(changes, f"\n{changes}")
+
+    def test_python_api_runs_equal_the_baseline(self) -> None:
+        # The CLI and the experimental API share one execution path, so the
+        # same baseline holds for both. Only command-line misuse has no API run.
+        found = self.capture.all_api()
+        misuse = {name for name, record in self.baseline["runs"].items() if record["exit_code"] == 2}
+        self.assertEqual(set(found), set(self.baseline["runs"]) - misuse)
+        for name, record in found.items():
             with self.subTest(name):
                 changes = difference(self.baseline["runs"][name], record)
                 self.assertFalse(changes, f"\n{changes}")

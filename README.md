@@ -82,7 +82,9 @@ Probe consumes.
    implementation limits in a handshake. It receives only the subject and
    the request, never the expectation or the check ID. Probe uses no shell,
    enforces timeouts, bounds the captured output, and cleans up the process
-   tree.
+   tree. Running the adapter is separate from judging conformance; the
+   [execution boundary](docs/execution-boundary.md) defines which side owns
+   each check, decision, and failure.
 5. **Evaluate and report.** Compare observations with expectations
    generically, by structural equality and permitted alternatives, and
    report rejection reason matching separately. Write a JSON report that
@@ -253,7 +255,7 @@ imports or runs Corpus contributor tools.
 | `tests/` | Tests and Probe-owned stub responses for the external Corpus snapshot |
 | `scripts/` | The release asset tool, which builds, verifies, and attaches the release assets; see [releasing](docs/releasing.md) |
 | `pyproject.toml` | Package metadata, the runtime dependency, and the command entry point |
-| `docs/` | The adapter protocol, report, and known-defect declaration specifications, contributor and release documentation, and the governance record |
+| `docs/` | The adapter protocol, report, and known-defect declaration specifications, the execution boundary, contributor and release documentation, and the governance record |
 | `LICENSES/` | License texts referenced by the SPDX metadata |
 | `.github/` | Workflows, including Full CI and the Release workflow, and Dependabot configuration |
 

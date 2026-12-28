@@ -10,6 +10,7 @@ same session through `execute` with checks of the Corpus.
 
 from __future__ import annotations
 
+import ast
 import dataclasses
 import json
 import sys
@@ -18,10 +19,19 @@ import time
 import unittest
 from collections.abc import Sequence
 from pathlib import Path
+from types import ModuleType
 
 from test_execution import CONTROLS, PYTHON, SHORT, STUB, alive
 
-from opentlv_probe import AdapterCommand, ExecutionControls, ExecutionStatus, Handshake, SessionStatus
+from opentlv_probe import (
+    AdapterCommand,
+    ExecutionControls,
+    ExecutionStatus,
+    Handshake,
+    SessionStatus,
+    adapter,
+    session,
+)
 from opentlv_probe.adapter import Subject
 from opentlv_probe.session import HandshakeRejected, Plan, SessionOutcome, run_session
 
@@ -68,6 +78,30 @@ class SessionTestCase(unittest.TestCase):
 
     def statuses(self, outcome: SessionOutcome) -> list[ExecutionStatus]:
         return [item.status for item in outcome.outcomes]
+
+
+def package_imports(module: ModuleType) -> dict[str, set[str]]:
+    """Return the names that a module imports from other modules of the package, wherever the import is."""
+    assert module.__file__ is not None
+    found: dict[str, set[str]] = {}
+    for node in ast.walk(ast.parse(Path(module.__file__).read_bytes())):
+        if isinstance(node, ast.ImportFrom) and (node.level or (node.module or "").startswith("opentlv_probe")):
+            found.setdefault(node.module or "", set()).update(alias.name for alias in node.names)
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name.startswith("opentlv_probe"):
+                    found.setdefault(alias.name, set())
+    return found
+
+
+class ModuleBoundaryTest(unittest.TestCase):
+    def test_generic_modules_import_no_conformance_names(self) -> None:
+        self.assertEqual(set(package_imports(session)), {"adapter"})
+        imports = package_imports(adapter)
+        self.assertEqual(set(imports), {"model", "schemas", "strictjson", "support"})
+        # Protocol data that both sides share, and no case, check, or decision.
+        self.assertEqual(imports["model"], {"Request"})
+        self.assertEqual(imports["support"], {"StandardSupport", "SupportDeclaration"})
 
 
 class RequestTest(SessionTestCase):
