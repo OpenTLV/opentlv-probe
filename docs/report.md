@@ -515,7 +515,9 @@ command with a snapshot whose `corpus.files` hashes and check digests are
 the same, and, for version 2, a known-defect document with the same
 `known_defects.sha256`. The recorded commands and paths are data: check
 them before you use them. The [replay](replay.md) specification defines which
-of this evidence can be verified, and what a report does not record.
+of this evidence can be verified, and what a report does not record. The
+[report comparison](report-comparison.md) specification defines how reports of
+different runs can be compared.
 
 ## Versioning and compatibility
 
