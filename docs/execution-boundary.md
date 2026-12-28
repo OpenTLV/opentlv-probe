@@ -8,11 +8,23 @@ SPDX-License-Identifier: MIT
 This document describes the boundary between running an adapter and judging
 Corpus conformance, and the reference runs that a refactoring must keep
 ([#54], part of [#46]). [#55] implemented the boundary in the `session` and
-`execution` modules, and [#56] verifies it.
+`execution` modules, and [#56] verified it against v0.1.0, see
+[compatibility](#compatibility-with-v010).
 
 The boundary adds no transport, execution mode, or public contract. The
 [adapter protocol](adapter-protocol.md), the [report](report.md), and the
 command-line interface stay as v0.1.0 published them.
+
+In short:
+
+- **Execution** answers "what did the adapter do?". It owns the process, the
+  streams and their bounds, the timeouts, the protocol records, request
+  correlation, cleanup, and every execution failure.
+- **Conformance** answers "what may run, and what does the result mean?". It
+  owns the snapshot, selection, lifecycle safeguards, support decisions,
+  expectations, verdicts, known defects, and the CI result.
+
+The [ownership](#ownership) section lists each responsibility.
 
 ## Runner of v0.1.0
 
@@ -200,6 +212,42 @@ failure of execution takes precedence over a mismatch in `assess` only.
   and are shared.
 - **Cleanup.** The process tree is also killed when the plan raises.
 
+## Compatibility with v0.1.0
+
+[#56] compared the refactored runner with the published v0.1.0 wheel.
+
+| Compared | Result |
+| --- | --- |
+| [Reference runs](#reference-runs) through the installed CLI | Equal to the v0.1.0 baseline: adapter input, whole normalized reports, and exit codes |
+| The same scenarios through the Python API, except the two of command-line misuse | Equal to the same baseline, with v0.1.0 and with the refactored runner |
+| Adapter protocol, report, and known-defect schemas and specifications | Unchanged |
+| Names, signatures, fields, and enumeration values that `opentlv_probe` exports | Unchanged |
+
+The comparison ran on Windows and Linux. Hosted CI covers Linux. Cleanup on
+macOS uses the same process group code as on Linux, but has not been tested
+there.
+
+### Differences
+
+- **Diagnostic detail.** The detail of a `harness-error` for a request that
+  Probe cannot build names the request ID instead of the check ID, see
+  [notes for the refactoring](#notes-for-the-refactoring). Statuses, verdicts,
+  and exit codes do not depend on it.
+
+### Experimental Python API
+
+Code that imports only from `opentlv_probe` needs no change. The submodules
+are internal, but code that imports from them is affected as follows:
+
+| v0.1.0 | Now |
+| --- | --- |
+| `adapter.subject(case, check)` returns a dictionary | `execution.subject(case, check)` returns an `adapter.Subject` |
+| `adapter.request_record(request_id, case, check)` | `adapter.request_record(request_id, subject)` |
+| `execution` defines `AdapterCommand`, `ExecutionControls`, `ExecutionStatus`, `SessionStatus`, and `StreamCapture` | `session` defines them |
+| `execution.containment()` | `session.containment()` |
+
+`session.run_session` is new and also internal.
+
 ## Reference runs
 
 `tests/reference_runs.py` runs the installed `opentlv-probe` with the stub
@@ -235,6 +283,10 @@ v0.1.0 runner. Each run records:
 | `unusable-collection` | 1 | 1 | A report without a session |
 | `misuse-unknown-case`, `misuse-known-defects` | None | 2 | Misuse before an adapter starts |
 
+`tests/test_reference_runs.py` also runs every scenario except the two of
+misuse through `load_snapshot`, `select`, `execute`, and `build_report` of the
+Python API, and compares the result with the same baseline.
+
 The `refusals` member records that `execute` refuses a foreign check, a
 changed check, and a check of an invalid case, without starting the adapter.
 
@@ -250,7 +302,8 @@ python tests/reference_runs.py
 ```
 
 The command prints a diff and exits with 1 when the runs differ. The test
-`tests/test_reference_runs.py` makes the same comparison and is part of the
+`tests/test_reference_runs.py` makes the same comparison for the CLI and the
+Python API and is part of the
 suite, so the hosted [`quality` job](ci.md#quality) repeats it for every
 pull request. The test also compares the baseline with the exit codes and
 reasons that the scenario definitions state.
@@ -277,7 +330,8 @@ and a new jsonschema or referencing version can change the message in
 ### Covered elsewhere
 
 The reference runs do not repeat the suite. `test_session.py` covers generic
-sessions and failed plans. `test_execution.py` covers the stream bounds, the timeouts of the handshake and the exit, the cleanup of
+sessions and failed plans, and checks that the generic modules import nothing
+of the conformance side. `test_execution.py` covers the stream bounds, the timeouts of the handshake and the exit, the cleanup of
 descendant processes, and `harness-error`. `test_phase1.py` and
 `test_known_defect_cli.py` cover the 18 pinned Fixed checks.
 

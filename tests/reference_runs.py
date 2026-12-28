@@ -6,7 +6,9 @@
 Each scenario runs the installed `opentlv-probe` with the stub adapter on a
 small synthetic snapshot and records the exit code, the exact lines that
 the adapter received, and the whole report. The refusals record which
-checks `execute` rejects before it starts an adapter.
+checks `execute` rejects before it starts an adapter. `Capture.all_api`
+repeats the scenarios with the experimental Python API, for the test that
+compares both routes with the same baseline.
 `docs/execution-boundary.md` describes the scenarios and the normalization.
 
 Usage, with Probe installed in the running environment:
@@ -35,7 +37,18 @@ from typing import Any
 from helpers import CONFORMANCE_LOG, DEMO_REF, FIRST, INSTALLED_CLI, REGISTRY, SnapshotCopy, demo_assertion, demo_case
 from stub_adapter import HANDSHAKE as STUB_HANDSHAKE
 
-from opentlv_probe import AdapterCommand, Check, execute, load_snapshot, report_error
+from opentlv_probe import (
+    AdapterCommand,
+    Check,
+    ExecutionControls,
+    SelectionPolicy,
+    build_report,
+    execute,
+    load_known_defects,
+    load_snapshot,
+    report_error,
+    select,
+)
 
 TESTS = Path(__file__).resolve().parent
 STUB = TESTS / "stub_adapter.py"
@@ -290,10 +303,10 @@ class Capture:
             declarations.append(declaration | changes)
         return {"schema": "urn:opentlv:probe:schema:known-defects:1", "declarations": declarations}
 
-    def run(self, scenario: Scenario) -> dict[str, Any]:
-        """Run one scenario and return its normalized record."""
-        work = self.directory / scenario.name
-        work.mkdir()
+    def prepare(self, scenario: Scenario, route: str) -> tuple[Path, list[str], list[str]]:
+        """Write the files of one run and return its directory, CLI arguments, and adapter command line."""
+        work = self.directory / route / scenario.name
+        work.mkdir(parents=True)
         report, record = work / "report.json", work / "stdin.jsonl"
         corpus = self.corpora[scenario.corpus]
         arguments = ["run", "--corpus", str(corpus), "--report", str(report), *scenario.options]
@@ -311,10 +324,52 @@ class Capture:
         adapter = [PYTHON, "-I", str(STUB), scenario.mode, *(f"{name}={value}" for name, value in parameters.items())]
         if scenario.program is not None:
             adapter = [str(work / scenario.program)]
+        return work, arguments, adapter
+
+    def run(self, scenario: Scenario) -> dict[str, Any]:
+        """Run one scenario with the installed CLI and return its normalized record."""
+        work, arguments, adapter = self.prepare(scenario, "cli")
         result = subprocess.run(
             [INSTALLED_CLI, *arguments, "--", *adapter], cwd=work, capture_output=True, text=True, timeout=90
         )
+        report = work / "report.json"
         document = json.loads(report.read_bytes()) if report.exists() else None
+        return self.record(scenario, work, result.returncode, document)
+
+    def run_api(self, scenario: Scenario) -> dict[str, Any]:
+        """Run one scenario with the experimental Python API and return its normalized record.
+
+        The caller of the API passes the paths and the command line that the
+        CLI records, so that the whole report can be compared.
+        """
+        work, arguments, adapter = self.prepare(scenario, "api")
+        corpus = str(self.corpora[scenario.corpus])
+        path = work / "known-defects.json"
+        known_defects = load_known_defects(path.read_bytes()) if scenario.declarations is not None else None
+        snapshot = load_snapshot(corpus)
+        policy = SelectionPolicy.of([case_id(serial) for serial in scenario.cases])
+        selection, sessions = None, []
+        if snapshot.usable:
+            selection = select(snapshot, policy)
+            options = dict(zip(scenario.options[::2], scenario.options[1::2], strict=True))
+            timeouts = {name[2:].replace("-", "_"): float(value) for name, value in options.items()}
+            command = AdapterCommand(adapter[0], tuple(adapter[1:]))
+            sessions.append(execute(command, snapshot, selection.checks, ExecutionControls(**timeouts)))
+        report = build_report(
+            snapshot,
+            policy,
+            selection,
+            sessions,
+            corpus_path=corpus,
+            command=["opentlv-probe", *arguments, "--", *adapter],
+            known_defects=known_defects,
+            known_defects_path=None if known_defects is None else str(path),
+        )
+        return self.record(scenario, work, report.exit_code, json.loads(report.to_json()))
+
+    def record(self, scenario: Scenario, work: Path, code: int, document: dict[str, Any] | None) -> dict[str, Any]:
+        """Check and normalize what one run produced."""
+        corpus, record = self.corpora[scenario.corpus], work / "stdin.jsonl"
         if document is not None:
             error = report_error(document)
             if error is not None:
@@ -322,7 +377,7 @@ class Capture:
         names = {str(work): "<work>", str(corpus.resolve()): "<corpus>", str(corpus): "<corpus>"}
         names |= {str(STUB): "<stub>", str(PYTHON): "<python>"}
         return {
-            "exit_code": result.returncode,
+            "exit_code": code,
             # None means that the adapter never read a line; [] cannot occur.
             "adapter_input": record.read_bytes().decode("utf-8").splitlines() if record.exists() else None,
             "report": None if document is None else normalize(document, names),
@@ -356,6 +411,13 @@ class Capture:
             records = list(pool.map(self.run, SCENARIOS))
         runs = {scenario.name: record for scenario, record in zip(SCENARIOS, records, strict=True)}
         return {"refusals": self.refusals(), "runs": runs}
+
+    def all_api(self) -> dict[str, Any]:
+        """Run every scenario except the misuse of the command line."""
+        scenarios = [scenario for scenario in SCENARIOS if scenario.code != 2]
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            records = list(pool.map(self.run_api, scenarios))
+        return {scenario.name: record for scenario, record in zip(scenarios, records, strict=True)}
 
 
 def replace_strings(value: Any, change: Callable[[str], str]) -> Any:
