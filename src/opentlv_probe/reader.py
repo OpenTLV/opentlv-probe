@@ -1,0 +1,858 @@
+# SPDX-FileCopyrightText: 2026 Marek Cingel
+# SPDX-License-Identifier: MIT
+
+"""Offline reading and validation of a saved report.
+
+`read_report` takes the bytes of a report of version 1 or 2 and decides
+whether it is valid, unsupported, or invalid. It needs no Corpus snapshot,
+adapter, or network connection, starts no process, and never changes or
+repairs the report. `docs/report-reader.md` specifies the stages, the
+consistency rules, and the diagnostics.
+
+A valid report agrees with itself. Whether the recorded run succeeded is a
+separate question, which `ci.result` of the report answers.
+
+Every consistency rule compares recorded values with each other, never with
+a value that another rule derived, so one wrong record does not hide
+another. Text from the report is not trusted: diagnostics write it with
+`json_text`, which escapes everything that could control a terminal.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import sys
+from collections.abc import Iterator
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Any, TypeAlias, cast
+
+from .adapter import PROTOCOL_VERSIONS, Handshake, ProtocolViolation, parse_handshake, parse_response
+from .canonical import canonicalize
+from .evaluation import DIFFERENCE_LIMIT, MISSING, Change, Verdict, difference, expected_results, judge
+from .known_defects import DeclarationOutcome, StaleCause
+from .policy import CiReason, ci_result
+from .reporting import KNOWN_DEFECTS_REPORT_SCHEMA, REPORT_SCHEMAS, reference_errors, schema_violation
+from .schemas import shorten
+from .session import ExecutionStatus, SessionStatus
+from .strictjson import JsonValue, StrictJsonError, parse
+
+Path: TypeAlias = tuple[str | int, ...]
+"""The member names and indexes that lead to a value of the document."""
+
+_CONSISTENCY_CODES = (
+    "report.identity",
+    "report.selection",
+    "report.session",
+    "report.execution",
+    "report.record",
+    "report.evaluation",
+    "report.count",
+    "report.declaration",
+    "report.ci",
+)
+_TEXT_LIMIT = 80
+
+_UNSAFE = re.compile(
+    r"[\x00-\x1f\x7f-\x9f\u061c\u200b-\u200f\u2028-\u202e\u2060-\u206f\ud800-\udfff\ufeff]"
+)
+
+
+# Text ------------------------------------------------------------------------
+
+
+def _escape(text: str) -> str:
+    return _UNSAFE.sub(lambda match: f"\\u{ord(match.group()):04x}", text)
+
+
+def json_text(value: JsonValue) -> str:
+    """Return a value as one line of JSON that is safe to display.
+
+    Members are sorted by name. Control characters, and the invisible
+    characters that change the direction or the layout of text, are escaped.
+    """
+    # Outside of strings, JSON text never contains a character that needs an escape.
+    return _escape(json.dumps(value, ensure_ascii=False, sort_keys=True))
+
+
+def _brief(text: str) -> str:
+    """Return a text of the report as a JSON string, shortened for a message."""
+    if len(text) <= _TEXT_LIMIT:
+        return json_text(text)
+    return json_text(text[:_TEXT_LIMIT]) + "..."
+
+
+def pointer(path: Path) -> str:
+    """Return the RFC 6901 JSON Pointer of a path, or `(document)` for the whole document."""
+    if not path:
+        return "(document)"
+    return _escape("".join("/" + str(part).replace("~", "~0").replace("/", "~1") for part in path))
+
+
+def _word(value: str | int | None) -> str:
+    """Return an enumeration value, a number, a Boolean, or null as the report writes it."""
+    return value if isinstance(value, str) else json.dumps(value)
+
+
+def _count(number: int, one: str, many: str) -> str:
+    return f"{number} {one if number == 1 else many}"
+
+
+# Result ----------------------------------------------------------------------
+
+
+class ReadStatus(StrEnum):
+    """Whether a report can be used.
+
+    An `unsupported` report has a report or protocol version that this
+    reader does not know. It may be valid for a newer Probe.
+    """
+
+    VALID = "valid"
+    UNSUPPORTED = "unsupported"
+    INVALID = "invalid"
+
+
+@dataclass(frozen=True, slots=True)
+class Diagnostic:
+    """One violation, with a stable code and, where one exists, its location.
+
+    `location` is a JSON Pointer, `(document)` for the document as a whole,
+    or the line and column of a syntax error.
+    """
+
+    code: str
+    message: str
+    location: str | None = None
+
+    def __str__(self) -> str:
+        return ": ".join(part for part in (self.code, self.location, self.message) if part is not None)
+
+
+@dataclass(frozen=True, slots=True)
+class SavedReport:
+    """What the reader found in the bytes of a report.
+
+    `size` and `sha256` describe the bytes. `document` is present only for
+    a valid report; treat it as read-only. `diagnostics` is empty exactly
+    when the report is valid.
+    """
+
+    size: int
+    sha256: str
+    status: ReadStatus
+    document: dict[str, Any] | None = None
+    diagnostics: tuple[Diagnostic, ...] = ()
+
+
+def read_report(data: bytes) -> SavedReport:
+    """Validate the bytes of a saved report, in the stages of `docs/report-reader.md`."""
+    document: dict[str, Any] | None = None
+    try:
+        status, document, diagnostics = _read(data)
+    except RecursionError:
+        # A document can pass the parser close to its limit and exceed it here.
+        status, diagnostics = ReadStatus.INVALID, [Diagnostic("json.syntax", "document is nested too deeply")]
+    return SavedReport(len(data), hashlib.sha256(data).hexdigest(), status, document, tuple(diagnostics))
+
+
+def _read(data: bytes) -> tuple[ReadStatus, dict[str, Any] | None, list[Diagnostic]]:
+    try:
+        value = parse(data)
+    except StrictJsonError as error:
+        return ReadStatus.INVALID, None, [_json_diagnostic(error)]
+
+    if not isinstance(value, dict) or "schema" not in value:
+        message = "the document is not an object with a report schema identity in its member schema"
+        return ReadStatus.INVALID, None, [Diagnostic("report.schema", message, pointer(()))]
+    identity = value["schema"]
+    if not isinstance(identity, str):
+        return ReadStatus.INVALID, None, [Diagnostic("report.schema", "the identity is not a string", "/schema")]
+    if identity not in REPORT_SCHEMAS:
+        message = f"unsupported report schema identity {_brief(identity)}"
+        return ReadStatus.UNSUPPORTED, None, [Diagnostic("report.unsupported", message, "/schema")]
+
+    violation = schema_violation(identity, value)
+    if violation is not None:
+        location = pointer(tuple(violation.absolute_path))
+        return ReadStatus.INVALID, None, [Diagnostic("report.schema", _escape(shorten(violation.message)), location)]
+
+    document = cast(dict[str, Any], value)
+    unsupported = [
+        Diagnostic(
+            "report.unsupported",
+            f"the handshake has protocol version {version}, which this reader does not support",
+            pointer(("implementations", number, "session", "protocol", "selected")),
+        )
+        for number, version in _unsupported_protocols(document)
+    ]
+    if unsupported:
+        return ReadStatus.UNSUPPORTED, None, unsupported
+
+    diagnostics = _Rules(document).run()
+    if diagnostics:
+        return ReadStatus.INVALID, None, diagnostics
+    return ReadStatus.VALID, document, []
+
+
+def _json_diagnostic(error: StrictJsonError) -> Diagnostic:
+    message = error.message
+    location = None
+    if error.position is not None:
+        line, column = error.position
+        location = f"line {line} column {column}"
+        message = message.removesuffix(f" at {location}")
+    elif error.member is not None:
+        message = f"duplicate member name {_brief(error.member)}"
+    elif error.code == "json.encoding":
+        message += "; a report is UTF-8, so a shell may have converted the file when it redirected the output"
+    return Diagnostic(error.code, _escape(shorten(message)), location)
+
+
+def _unsupported_protocols(document: dict[str, Any]) -> Iterator[tuple[int, int]]:
+    for number, implementation in enumerate(document["implementations"]):
+        version = (implementation["handshake"] or {}).get("version")
+        # Any other value is no protocol version, so the record is invalid.
+        if type(version) is int and version >= 1 and version not in PROTOCOL_VERSIONS:
+            yield number, version
+
+
+# CI conditions ---------------------------------------------------------------
+
+
+def reason_paths(document: dict[str, Any]) -> dict[CiReason, list[Path]]:
+    """Return each CI condition that the records meet, with the paths of those records.
+
+    The conditions are in the order of `CiReason`, and the paths in the
+    order of the document. `document` must be valid against its schema.
+    """
+    found: dict[CiReason, list[Path]] = {reason: [] for reason in CiReason}
+    if not document["corpus"]["usable"]:
+        found[CiReason.CORPUS_UNUSABLE].append(("corpus", "usable"))
+    for index in range(len(document["corpus"]["defects"])):
+        found[CiReason.CORPUS_DEFECT].append(("corpus", "defects", index))
+    if not document["implementations"]:
+        found[CiReason.NO_JUDGED_CHECKS].append(("implementations",))
+    declared = document["known_defects"]["declarations"] if "known_defects" in document else []
+    for number, implementation in enumerate(document["implementations"]):
+        base: Path = ("implementations", number)
+        if implementation["session"]["status"] != SessionStatus.COMPLETED:
+            found[CiReason.SESSION_FAILED].append((*base, "session", "status"))
+        if not any(_judged(check) for check in implementation["checks"]):
+            found[CiReason.NO_JUDGED_CHECKS].append((*base, "checks"))
+        for index, (item, declaration) in enumerate(zip(implementation.get("declarations", ()), declared)):
+            if not declaration["required"]:
+                continue
+            if item["outcome"] == DeclarationOutcome.STALE:
+                found[CiReason.STALE_DECLARATION].append((*base, "declarations", index, "outcome"))
+            elif item["outcome"] == DeclarationOutcome.MISSING_EVIDENCE:
+                found[CiReason.MISSING_EVIDENCE].append((*base, "declarations", index, "outcome"))
+        for index, check in enumerate(implementation["checks"]):
+            path: Path = (*base, "checks", index)
+            if check["verdict"] == Verdict.ERROR:
+                found[CiReason.EXECUTION_ERROR].append((*path, "verdict"))
+            if check["support_conflict"]:
+                found[CiReason.SUPPORT_CONFLICT].append((*path, "support_conflict"))
+            if check["disposition"] == "unresolved":
+                found[CiReason.UNRESOLVED_MISMATCH].append((*path, "disposition"))
+    return {reason: paths for reason, paths in found.items() if paths}
+
+
+def _judged(check: dict[str, Any]) -> bool:
+    return Verdict(check["verdict"]).judged
+
+
+# Consistency rules -----------------------------------------------------------
+
+_ANSWERED = frozenset({ExecutionStatus.COMPLETED, ExecutionStatus.UNSUPPORTED, ExecutionStatus.BAD_REQUEST})
+"""The execution statuses that a response can give, and the statuses of a response."""
+
+_REGULAR = _ANSWERED | {ExecutionStatus.NOT_APPLICABLE}
+"""The execution statuses of a session in which every planned request was answered."""
+
+_REQUEST_FAILED = frozenset({ExecutionStatus.PROTOCOL_ERROR, ExecutionStatus.CRASHED, ExecutionStatus.TIMEOUT})
+"""The execution statuses that terminate a session."""
+
+_NO_HANDSHAKE = (SessionStatus.START_FAILED, SessionStatus.HANDSHAKE_FAILED, SessionStatus.HARNESS_ERROR)
+
+_SHARED_MEMBERS = ("digest", "state", "request", "requires", "expect")
+"""The members of a check that come from the Corpus, so that every session has the same."""
+
+
+def _same(first: JsonValue, second: JsonValue) -> bool:
+    return canonicalize(first) == canonicalize(second)
+
+
+def _expected(expect: dict[str, JsonValue]) -> list[dict[str, JsonValue]] | None:
+    """Return the expected results, or `None` when `expect` has none that can be compared."""
+    if "result" in expect:
+        items: JsonValue = [expect["result"]]
+    else:
+        items = expect.get("one_of")
+    if not isinstance(items, list) or not items:
+        return None
+    for item in items:
+        if not isinstance(item, dict) or (item.get("outcome") == "reject" and not isinstance(item.get("reason"), str)):
+            return None
+    return expected_results(expect)
+
+
+def _observation(check: dict[str, Any]) -> dict[str, JsonValue] | None:
+    """Return the recorded observation, or `None` when there is none that can be compared."""
+    observation = (check["response"] or {}).get("observation")
+    if isinstance(observation, dict) and observation.get("outcome") in ("accept", "reject"):
+        return observation
+    return None
+
+
+def _change(change: Change) -> dict[str, JsonValue]:
+    item: dict[str, Any] = {"pointer": change.pointer}
+    if change.expected is not MISSING:
+        item["expected"] = change.expected
+    if change.observed is not MISSING:
+        item["observed"] = change.observed
+    return item
+
+
+class _Rules:
+    """Applies the consistency rules to a document that is valid against its schema.
+
+    Each method applies the rules of one or more sections of the
+    specification, whose numbers the comments give.
+    """
+
+    def __init__(self, document: dict[str, Any]) -> None:
+        self.document = document
+        self.declares = document["schema"] == KNOWN_DEFECTS_REPORT_SCHEMA
+        self.found: list[tuple[str, Path, str]] = []
+
+    def run(self) -> list[Diagnostic]:
+        self._selection()
+        for number, implementation in enumerate(self.document["implementations"]):
+            self._implementation(("implementations", number), implementation)
+        self._selected_checks()
+        if self.declares:
+            self._declarations()
+        self._ci()
+        self.found.sort(key=lambda item: (self._position(item[1]), _CONSISTENCY_CODES.index(item[0])))
+        return [Diagnostic(code, message, pointer(path)) for code, path, message in self.found]
+
+    def _add(self, code: str, path: Path, message: str) -> None:
+        self.found.append((code, path, message))
+
+    def _position(self, path: Path) -> tuple[int, ...]:
+        """Return the position of a value in the file, as its index at each level."""
+        value: Any = self.document
+        position = []
+        for part in path:
+            position.append(part if isinstance(part, int) else list(value).index(part))
+            value = value[part]
+        return tuple(position)
+
+    # Selection
+
+    def _selection(self) -> None:
+        code = "report.selection"
+        corpus, selection = self.document["corpus"], self.document["selection"]
+        members: dict[str, str] = {}
+        for implementation in self.document["implementations"]:
+            for check in implementation["checks"]:
+                members.setdefault(check["case_id"], check["check_id"])
+        named = set(selection["cases"])
+        excluded: set[str] = set()
+        for index, item in enumerate(selection["excluded"]):
+            path: Path = ("selection", "excluded", index)
+            case_id = item["case_id"]
+            if case_id in excluded:  # 1
+                self._add(code, (*path, "case_id"), f"{_brief(case_id)} is already excluded")
+            elif case_id in members:  # 1
+                message = f"{_brief(case_id)} is excluded, but the check {_brief(members[case_id])} belongs to it"
+                self._add(code, (*path, "case_id"), message)
+            excluded.add(case_id)
+            if named and case_id not in named:  # 2
+                self._add(code, (*path, "case_id"), f"{_brief(case_id)} is not one of the named cases")
+            if item["reason"] == "deprecated" and selection["include_deprecated"]:  # 3
+                self._add(code, (*path, "reason"), "recorded deprecated, but the selection includes deprecated cases")
+        if not corpus["usable"]:  # 4
+            if not corpus["defects"]:
+                self._add(code, ("corpus", "defects"), "recorded no defect, but the collection is not usable")
+            if selection["checks"]:
+                message = f"recorded {selection['checks']}, but the collection is not usable, which requires 0"
+                self._add(code, ("selection", "checks"), message)
+            if selection["excluded"]:
+                message = "recorded excluded cases, but the collection is not usable, which permits none"
+                self._add(code, ("selection", "excluded"), message)
+            if self.document["implementations"]:
+                message = "recorded sessions, but the collection is not usable, which permits none"
+                self._add(code, ("implementations",), message)
+
+    def _same_checks(self, base: Path, checks: list[dict[str, Any]]) -> None:
+        # Selection 5
+        first = self.document["implementations"][0]["checks"]
+        if [check["check_id"] for check in checks] != [check["check_id"] for check in first]:
+            self._add("report.selection", (*base, "checks"), "the check IDs differ from those of the first session")
+            return
+        for index, (check, other) in enumerate(zip(checks, first)):
+            for member in _SHARED_MEMBERS:
+                if not _same(check[member], other[member]):
+                    message = f"differs from the first session for the check {_brief(check['check_id'])}"
+                    self._add("report.selection", (*base, "checks", index, member), message)
+
+    # One session
+
+    def _implementation(self, base: Path, implementation: dict[str, Any]) -> None:
+        checks = implementation["checks"]
+        self._identities(base, checks)
+        if base[1] != 0:
+            self._same_checks(base, checks)
+        self._session(base, implementation)
+        handshake = self._handshake(base, implementation)
+        for index, check in enumerate(checks):
+            path = (*base, "checks", index)
+            self._execution(path, check)
+            self._response(path, check, handshake)
+            self._evaluation(path, check)
+        self._counts(base, implementation)
+
+    def _identities(self, base: Path, checks: list[dict[str, Any]]) -> None:
+        code = "report.identity"
+        selection = self.document["selection"]
+        cases: dict[str, dict[str, Any]] = {}
+        requests: dict[str, str] = {}
+        previous: str | None = None
+        for index, check in enumerate(checks):
+            path = (*base, "checks", index)
+            check_id, case_id = check["check_id"], check["case_id"]
+            name = _brief(check_id)
+            composed = f"{case_id}/{check['key']}"
+            if check_id != composed:  # 1
+                message = (
+                    f"recorded {name}, "
+                    f"but the case and the key give {_brief(composed)}"
+                )
+                self._add(code, (*path, "check_id"), message)
+            if previous is not None and check_id <= previous:  # 2
+                self._add(code, (*path, "check_id"), f"{name} does not follow {_brief(previous)} in ascending order")
+            previous = check_id
+            first = cases.setdefault(case_id, check)
+            for member in ("digest", "state"):  # 3
+                if check[member] != first[member]:
+                    message = (
+                        f"recorded {_brief(check[member])} for the check {name}, but the check "
+                        f"{_brief(first['check_id'])} of the same case has {_brief(first[member])}"
+                    )
+                    self._add(code, (*path, member), message)
+            request_id = check["request_id"]
+            if request_id is not None:  # 4
+                if request_id in requests:
+                    message = (
+                        f"{_brief(request_id)} of the check {name} "
+                        f"is also the request of {_brief(requests[request_id])}"
+                    )
+                    self._add(code, (*path, "request_id"), message)
+                requests.setdefault(request_id, check_id)
+            if selection["cases"] and case_id not in selection["cases"]:  # Selection 2
+                message = f"{_brief(case_id)} of the check {name} is not one of the named cases"
+                self._add("report.selection", (*path, "case_id"), message)
+            if check["state"] == "deprecated" and not selection["include_deprecated"]:  # Selection 3
+                message = (
+                    f"recorded deprecated for the check {name}, "
+                    f"but the selection does not include deprecated cases"
+                )
+                self._add("report.selection", (*path, "state"), message)
+
+    def _session(self, base: Path, implementation: dict[str, Any]) -> None:
+        code = "report.session"
+        session, record = implementation["session"], implementation["handshake"]
+        status, exit_status, terminated = session["status"], session["exit_status"], session["terminated"]
+        path = (*base, "session")
+        for member, copied, value in (  # 1
+            ((*base, "adapter"), "adapter", implementation["adapter"]),
+            ((*base, "implementation"), "implementation", implementation["implementation"]),
+            ((*path, "protocol", "selected"), "version", session["protocol"]["selected"]),
+        ):
+            if record is None:
+                if value is not None:
+                    self._add(code, member, "recorded a value, but there is no handshake, which requires null")
+            elif value is None:
+                self._add(code, member, "recorded null, but there is a handshake")
+            elif not _same(value, record.get(copied)):
+                self._add(code, member, f"differs from the member {copied} of the handshake")
+
+        if record is None and status not in _NO_HANDSHAKE:  # 2
+            self._add(code, (*path, "status"), f"recorded {status}, which requires a handshake")
+        elif record is not None and status == SessionStatus.START_FAILED:
+            self._add(code, (*path, "status"), f"recorded {status}, but there is a handshake")
+
+        if status == SessionStatus.START_FAILED:  # 3
+            if exit_status is not None:
+                message = f"recorded {exit_status}, but the adapter did not start, which requires null"
+                self._add(code, (*path, "exit_status"), message)
+            if terminated:
+                self._add(code, (*path, "terminated"), "recorded true, but the adapter did not start")
+        else:
+            if status == SessionStatus.COMPLETED and exit_status != 0:
+                message = f"recorded {_word(exit_status)}, but a completed session requires 0"
+                self._add(code, (*path, "exit_status"), message)
+            if terminated != (exit_status is None):
+                message = f"recorded {_word(terminated)}, but the exit status is {_word(exit_status)}"
+                self._add(code, (*path, "terminated"), message)
+
+        stderr, limit = session["stderr"], session["controls"]["stderr_limit"]
+        if stderr["truncated"] != (stderr["size"] > limit):  # 4
+            message = f"recorded {_word(stderr['truncated'])}, but the size is {stderr['size']} and the limit {limit}"
+            self._add(code, (*path, "stderr", "truncated"), message)
+
+        self._session_checks(base, status, record is not None, implementation["checks"])
+
+    def _session_checks(self, base: Path, session: str, handshake: bool, checks: list[dict[str, Any]]) -> None:
+        # Session 5
+        not_run = ExecutionStatus.NOT_RUN
+        failures: frozenset[str] = frozenset()
+        before: frozenset[str] = _REGULAR
+        after: frozenset[str] = _REGULAR
+        if session in (SessionStatus.START_FAILED, SessionStatus.HANDSHAKE_FAILED):
+            before = frozenset({not_run})
+        elif session == SessionStatus.TERMINATED:
+            failures = _REQUEST_FAILED
+            after = frozenset({ExecutionStatus.UNSUPPORTED, ExecutionStatus.NOT_APPLICABLE, not_run})
+        elif session == SessionStatus.HARNESS_ERROR:
+            if handshake:
+                failures = frozenset({ExecutionStatus.HARNESS_ERROR})
+                before = after = _REGULAR | {not_run}
+            else:
+                before = frozenset({not_run})
+
+        failed = next((index for index, check in enumerate(checks) if check["execution"]["status"] in failures), None)
+        if failed is None and session == SessionStatus.TERMINATED:
+            message = "recorded terminated, but no check has the status protocol-error, crashed, or timeout"
+            self._add("report.session", (*base, "session", "status"), message)
+            before |= {not_run}  # Without the failed request, nothing shows which check it precedes.
+        for index, check in enumerate(checks):
+            if index == failed:
+                continue
+            path, name = (*base, "checks", index), _brief(check["check_id"])
+            status = check["execution"]["status"]
+            follows = failed is not None and index > failed
+            if status not in (after if follows else before):
+                where = f" {'after' if follows else 'before'} the failed request" if failed is not None else ""
+                message = (
+                    f"recorded {status} for the check {name}, "
+                    f"which a session with the status {session} does not permit{where}"
+                )
+                self._add("report.session", (*path, "execution", "status"), message)
+            elif follows and check["request_id"] is not None:
+                message = f"recorded a request for the check {name}, but the session had failed before it"
+                self._add("report.session", (*path, "request_id"), message)
+
+    def _handshake(self, base: Path, implementation: dict[str, Any]) -> Handshake | None:
+        # Record 1
+        record = implementation["handshake"]
+        if record is None:
+            return None
+        try:
+            return parse_handshake(record, implementation["session"]["protocol"]["offered"])
+        except ProtocolViolation as error:
+            self._add("report.record", (*base, "handshake"), f"not a valid handshake: {_message(error)}")
+            return None
+
+    # One check
+
+    def _execution(self, path: Path, check: dict[str, Any]) -> None:
+        code = "report.execution"
+        name = _brief(check["check_id"])
+        status, support = check["execution"]["status"], check["support"]
+        request_id, response = check["request_id"], check["response"]
+        applicability = None if support is None else support["applicability"]
+
+        # 1
+        sent, permitted = True, ("applicable",)
+        if status == ExecutionStatus.NOT_RUN:
+            sent, permitted = False, (None, "applicable")
+        elif status == ExecutionStatus.NOT_APPLICABLE:
+            sent, permitted = False, ("not-applicable",)
+        elif status == ExecutionStatus.UNSUPPORTED:
+            permitted = ("applicable", "unsupported")
+            # Without either decision, only the request shows who refused the check.
+            sent = applicability == "applicable" or (applicability != "unsupported" and request_id is not None)
+        if applicability not in permitted:
+            location = (*path, "support") if support is None else (*path, "support", "applicability")
+            required = " or ".join(_word(item) for item in permitted)
+            message = (
+                f"recorded {_word(applicability)}, "
+                f"but the status {status} of the check {name} requires {required}"
+            )
+            self._add(code, location, message)
+        if sent and request_id is None:
+            message = (
+                f"recorded null, "
+                f"but the status {status} of the check {name} requires a request"
+            )
+            self._add(code, (*path, "request_id"), message)
+        elif not sent and request_id is not None:
+            self._add(code, (*path, "request_id"), f"recorded a request, but the check {name} was {status} without one")
+        answered = sent and status in _ANSWERED
+        if answered and response is None:
+            message = (
+                f"recorded null, "
+                f"but the status {status} of the check {name} requires a response"
+            )
+            self._add(code, (*path, "response"), message)
+        elif not answered and response is not None:
+            message = (
+                f"recorded a response, "
+                f"but the status {status} of the check {name} permits none"
+            )
+            self._add(code, (*path, "response"), message)
+        elif response is not None and "status" in response and response["status"] != status:
+            message = f"differs from the status {status} of the check {name}"
+            self._add(code, (*path, "response", "status"), message)
+
+        response = response or {}
+        if "id" in response and response["id"] != request_id:  # 2
+            recorded = _brief(response["id"]) if isinstance(response["id"], str) else "a value that is no string"
+            required = "null" if request_id is None else _brief(request_id)
+            message = f"recorded {recorded}, but the request of the check {name} is {required}"
+            self._add(code, (*path, "response", "id"), message)
+        unsupported = response.get("status") == "unsupported"
+        limit = response.get("cause") == "limit"
+        for member, required_flag in (  # 3 and 4
+            ("undeclared_limit", unsupported and limit and response.get("limit") is None),
+            ("support_conflict", unsupported and not limit),
+        ):
+            if check[member] != required_flag:
+                message = (
+                    f"recorded {_word(check[member])}, "
+                    f"but the response of the check {name} requires {_word(required_flag)}"
+                )
+                self._add(code, (*path, member), message)
+
+    def _response(self, path: Path, check: dict[str, Any], handshake: Handshake | None) -> None:
+        # Record 2. Without a valid handshake, no version and no limits are known.
+        response = check["response"]
+        if response is None or handshake is None:
+            return
+        try:
+            # Its own ID, because another rule compares the ID with the request.
+            parse_response(response, response.get("id"), handshake)
+        except ProtocolViolation as error:
+            message = f"not a valid response for the check {_brief(check['check_id'])}: {_message(error)}"
+            self._add("report.record", (*path, "response"), message)
+
+    def _evaluation(self, path: Path, check: dict[str, Any]) -> None:
+        # The schema gives the verdict of every other execution status.
+        if check["execution"]["status"] != ExecutionStatus.COMPLETED:
+            return
+        code = "report.evaluation"
+        name, verdict = _brief(check["check_id"]), check["verdict"]
+        if not _judged(check):
+            message = f"recorded {verdict}, but the check {name} is completed, which requires pass or fail"
+            self._add(code, (*path, "verdict"), message)
+        observation = _observation(check)
+        if observation is None:
+            return  # The rules for executions and protocol records report it.
+        results = _expected(check["expect"])
+        if results is None:
+            message = f"recorded {verdict}, but the check {name} has no expected result to compare with"
+            self._add(code, (*path, "verdict"), message)
+            return
+        evaluation = judge(check["expect"], observation)
+        if _judged(check) and verdict != evaluation.verdict:  # 1
+            message = (
+                f"recorded {verdict}, "
+                f"but the expectation and the observation of the check {name} give {evaluation.verdict}"
+            )
+            self._add(code, (*path, "verdict"), message)
+        if check["reason_match"] != evaluation.reason_match:  # 2
+            message = (
+                f"recorded {_word(check['reason_match'])}, but the expectation and the observation of the check "
+                f"{name} give {_word(evaluation.reason_match)}"
+            )
+            self._add(code, (*path, "reason_match"), message)
+        if verdict == Verdict.FAIL:  # 3
+            self._differences(path, check, results, observation)
+
+    def _differences(
+        self,
+        path: Path,
+        check: dict[str, Any],
+        results: list[dict[str, JsonValue]],
+        observation: dict[str, JsonValue],
+    ) -> None:
+        code, name = "report.evaluation", _brief(check["check_id"])
+        recorded = check["differences"]
+        if len(recorded) != len(results):
+            message = (
+                f"recorded {len(recorded)}, "
+                f"but the check {name} has {_count(len(results), 'expected result', 'expected results')}"
+            )
+            self._add(code, (*path, "differences"), message)
+        for index, item in enumerate(recorded):
+            base = (*path, "differences", index)
+            expected, changes = item["expected"], item["changes"]
+            if expected != index:
+                message = (
+                    f"recorded {expected} for the check {name}, "
+                    f"but the position is {index}"
+                )
+                self._add(code, (*base, "expected"), message)
+            if expected >= len(results):
+                continue
+            complete = {
+                change.pointer: canonicalize(_change(change))
+                for change in difference(expected, results[expected], observation, limit=sys.maxsize).changes
+            }
+            seen: set[str] = set()
+            for number, change in enumerate(changes):
+                location = (*base, "changes", number)
+                where = f"{_brief(change['pointer'])} of the check {name}"
+                if change["pointer"] in seen:
+                    self._add(code, location, f"the change at {where} is recorded twice")
+                elif complete.get(change["pointer"]) != canonicalize(change):
+                    message = (
+                        f"the change at {where} "
+                        f"contradicts the expected result or the observation"
+                    )
+                    self._add(code, location, message)
+                seen.add(change["pointer"])
+            required = min(len(complete), DIFFERENCE_LIMIT)
+            if len(changes) != required:
+                message = (
+                    f"recorded {_count(len(changes), 'change', 'changes')} for the check {name}, "
+                    f"but {required} are required"
+                )
+                self._add(code, (*base, "changes"), message)
+            if item["truncated"] != (len(complete) > DIFFERENCE_LIMIT):
+                message = (
+                    f"recorded {_word(item['truncated'])}, "
+                    f"but the check {name} has {_count(len(complete), 'change', 'changes')}"
+                )
+                self._add(code, (*base, "truncated"), message)
+
+    # Derived records
+
+    def _counts(self, base: Path, implementation: dict[str, Any]) -> None:
+        checks, counts = implementation["checks"], implementation["counts"]
+        verdicts = [check["verdict"] for check in checks]
+        dispositions = [check["disposition"] for check in checks]
+        required = {
+            "selected": (len(checks), "is selected for the session", "are selected for the session"),  # 1
+            "attempted": (  # 2
+                sum(check["request_id"] is not None for check in checks),
+                "has a request",
+                "have a request",
+            ),
+            "judged": (  # 3
+                sum(_judged(check) for check in checks),
+                "has the verdict pass or fail",
+                "have the verdict pass or fail",
+            ),
+        }
+        for verdict in Verdict:  # 4
+            words = f"the verdict {verdict}"
+            required[verdict.replace("-", "_")] = (verdicts.count(verdict), f"has {words}", f"have {words}")
+        for flag in ("undeclared_limit", "support_conflict"):  # 5
+            required[flag] = (sum(check[flag] for check in checks), f"has {flag} true", f"have {flag} true")
+        if self.declares:  # 6
+            for disposition in ("known", "unresolved"):
+                words = f"the disposition {disposition}"
+                required[disposition] = (dispositions.count(disposition), f"has {words}", f"have {words}")
+        for member, (number, one, many) in required.items():
+            if counts[member] != number:
+                message = f"recorded {counts[member]}, but {_count(number, f'check {one}', f'checks {many}')}"
+                self._add("report.count", (*base, "counts", member), message)
+
+    def _selected_checks(self) -> None:
+        # Count 1, once for the report
+        recorded = self.document["selection"]["checks"]
+        for number, implementation in enumerate(self.document["implementations"]):
+            found = len(implementation["checks"])
+            if recorded != found:
+                message = f"recorded {recorded}, but session {number} has {_count(found, 'check', 'checks')}"
+                self._add("report.count", ("selection", "checks"), message)
+                return
+
+    def _declarations(self) -> None:
+        code = "report.declaration"
+        reported: set[Path] = set()
+        for path, message in reference_errors(self.document):  # 1
+            if path not in reported:
+                reported.add(path)
+                self._add(code, path, self._named(path, _escape(message)))
+        declarations = self.document["known_defects"]["declarations"]
+        keys: dict[tuple[str, str], int] = {}
+        for index, declared in enumerate(declarations):  # 2
+            key = (canonicalize(declared["implementation"]), declared["check_id"])
+            if key in keys:
+                message = (
+                    f"declaration {keys[key]} has the same implementation "
+                    f"and check {_brief(declared['check_id'])}"
+                )
+                self._add(code, ("known_defects", "declarations", index), message)
+            keys.setdefault(key, index)
+        for number, implementation in enumerate(self.document["implementations"]):  # 3
+            checks = {check["check_id"]: check for check in implementation["checks"]}
+            for index, (item, declared) in enumerate(zip(implementation["declarations"], declarations)):
+                path = ("implementations", number, "declarations", index)
+                self._outcome(path, item, declared, implementation, checks)
+
+    def _named(self, path: Path, message: str) -> str:
+        """Add the check ID to a message about a member of a check."""
+        if len(path) > 3 and path[2] == "checks":
+            check = self.document["implementations"][path[1]]["checks"][path[3]]
+            return f"{message}, for the check {_brief(check['check_id'])}"
+        return message
+
+    def _outcome(
+        self,
+        path: Path,
+        item: dict[str, Any],
+        declared: dict[str, Any],
+        implementation: dict[str, Any],
+        checks: dict[str, dict[str, Any]],
+    ) -> None:
+        check = checks.get(declared["check_id"])
+        outcome, cause = DeclarationOutcome.STALE, None
+        if check is None or not _same(implementation["implementation"], declared["implementation"]):
+            outcome = DeclarationOutcome.OUT_OF_SCOPE
+        elif declared["digest"] != check["digest"]:
+            cause = StaleCause.DIGEST_CHANGED
+        elif not _judged(check):
+            outcome = DeclarationOutcome.MISSING_EVIDENCE
+        elif check["verdict"] == Verdict.PASS:
+            cause = StaleCause.PASSED
+        else:
+            observation = _observation(check)
+            if observation is None:
+                return  # The rules for executions and protocol records report it.
+            if _same(observation, declared["observation"]):
+                outcome = DeclarationOutcome.MATCHED
+            else:
+                cause = StaleCause.OBSERVATION_CHANGED
+        subject = f"the declared check {_brief(declared['check_id'])}"
+        if item["outcome"] != outcome:
+            message = f"recorded {item['outcome']}, but the records of {subject} give {outcome}"
+            self._add("report.declaration", (*path, "outcome"), message)
+        elif item["cause"] != cause:
+            message = f"recorded {_word(item['cause'])}, but the records of {subject} give {_word(cause)}"
+            self._add("report.declaration", (*path, "cause"), message)
+
+    def _ci(self) -> None:
+        ci = self.document["ci"]
+        reasons = list(reason_paths(self.document))
+        listed = ", ".join(reasons) or "none"
+        if ci["reasons"] != reasons:  # 1
+            recorded = ", ".join(ci["reasons"]) or "none"
+            self._add("report.ci", ("ci", "reasons"), f"recorded {recorded}, but the records give {listed}")
+        result = ci_result(reasons)
+        if ci["result"] != result:  # 2
+            why = "the records give no reason, which requires"
+            if reasons:
+                why = f"the reason {listed} requires" if len(reasons) == 1 else f"the reasons {listed} require"
+            self._add("report.ci", ("ci", "result"), f"recorded {ci['result']}, but {why} {result}")
+
+
+def _message(error: ProtocolViolation) -> str:
+    return json_text(shorten(error.message))

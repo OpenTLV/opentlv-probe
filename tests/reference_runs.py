@@ -49,6 +49,7 @@ from opentlv_probe import (
     report_error,
     select,
 )
+from opentlv_probe.reader import read_report
 
 TESTS = Path(__file__).resolve().parent
 STUB = TESTS / "stub_adapter.py"
@@ -333,8 +334,8 @@ class Capture:
             [INSTALLED_CLI, *arguments, "--", *adapter], cwd=work, capture_output=True, text=True, timeout=90
         )
         report = work / "report.json"
-        document = json.loads(report.read_bytes()) if report.exists() else None
-        return self.record(scenario, work, result.returncode, document)
+        data = report.read_bytes() if report.exists() else None
+        return self.record(scenario, work, result.returncode, data)
 
     def run_api(self, scenario: Scenario) -> dict[str, Any]:
         """Run one scenario with the experimental Python API and return its normalized record.
@@ -365,15 +366,19 @@ class Capture:
             known_defects=known_defects,
             known_defects_path=None if known_defects is None else str(path),
         )
-        return self.record(scenario, work, report.exit_code, json.loads(report.to_json()))
+        return self.record(scenario, work, report.exit_code, report.to_json().encode("utf-8"))
 
-    def record(self, scenario: Scenario, work: Path, code: int, document: dict[str, Any] | None) -> dict[str, Any]:
+    def record(self, scenario: Scenario, work: Path, code: int, data: bytes | None) -> dict[str, Any]:
         """Check and normalize what one run produced."""
+        document = None if data is None else json.loads(data)
         corpus, record = self.corpora[scenario.corpus], work / "stdin.jsonl"
-        if document is not None:
+        if data is not None:
             error = report_error(document)
             if error is not None:
                 raise AssertionError(f"{scenario.name}: invalid report: {error}")
+            # The offline reader accepts every report that a run writes.
+            for diagnostic in read_report(data).diagnostics:
+                raise AssertionError(f"{scenario.name}: the reader refuses the report: {diagnostic}")
         names = {str(work): "<work>", str(corpus.resolve()): "<corpus>", str(corpus): "<corpus>"}
         names |= {str(STUB): "<stub>", str(PYTHON): "<python>"}
         return {

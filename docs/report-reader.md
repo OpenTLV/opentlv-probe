@@ -9,9 +9,9 @@ This document specifies how Probe reads a saved [report](report.md) of
 version 1 or 2: when it accepts the report, how it describes an invalid
 one, what it shows, and how its commands exit ([#60], part of [#47]).
 
-The reader is not implemented yet. [#61] implements validation and
-inspection as specified here, and [#62] adds Markdown rendering on the same
-reader. The report contract, both report schemas, and `opentlv-probe run`
+`opentlv-probe validate` and `opentlv-probe inspect` implement validation
+and inspection as specified here ([#61]). [#62] adds Markdown rendering on
+the same reader. The report contract, both report schemas, and `opentlv-probe run`
 do not change.
 
 The key words "must", "must not", "should", and "may" are to be
@@ -46,7 +46,7 @@ interpreted as described in [RFC 2119].
 
 ## Existing validation
 
-Probe already has these checks. The reader reuses them:
+The reader reuses these checks, which `run` applies too:
 
 | Check | Function | Covers |
 | --- | --- | --- |
@@ -331,6 +331,21 @@ report takes precedence over an unknown check ID.
 
 [#62] should use the same exit codes for rendering.
 
+For example, with the saved reports of the tests:
+
+```sh
+opentlv-probe validate tests/data/reports/report-1.json
+opentlv-probe inspect tests/data/reports/report-1.json
+opentlv-probe inspect tests/data/reports/report-1.json --check demo.flat.000001/first
+```
+
+The first command writes this line and exits with 0, although the recorded
+run failed:
+
+```text
+valid: report version 1, recorded CI result failure (exit code 1)
+```
+
 ## Views
 
 A view is derived from a valid report and has no evidence of its own. The
@@ -338,9 +353,14 @@ same report bytes and options must yield the same output on every platform:
 UTF-8 with LF line endings, without a time, a locale, the file name, or
 anything else from the environment.
 
-This document defines the content and the order of the views. [#61] defines
-their text layout. The layout is for people and is not a report format:
-programs must read the report itself.
+This document defines the content and the order of the views. The layout is
+for people and is not a report format: it may change in any release, and
+programs must read the report itself. Each line has a label, which is the
+member name of the report where there is one, and a value. The run view
+shows the checks of a session as a table; below it, one line for each
+column that contains `null` explains that `null`.
+[`report-1.run.txt`][run example] and [`report-1.check.txt`][check example]
+show both views of one report.
 
 ### Run view
 
@@ -460,7 +480,7 @@ The names are the [reference runs](execution-boundary.md#reference-runs).
   `completed` session with `not-run` checks. `tests/test_report.py` and
   `tests/test_policy.py` build a few such reports.
 - **Writer.** `run` and `report_error` keep their behavior. The tests of
-  [#61] must read every report that the reference runs write.
+  the reader read every report that the reference runs write.
 - **New versions.** A new report version needs its own rules. Until the
   reader has them, the report is unsupported, never invalid.
 
@@ -472,6 +492,8 @@ and strict JSON refuses with `json.number`.
 [#60]: https://github.com/OpenTLV/opentlv-probe/issues/60
 [#61]: https://github.com/OpenTLV/opentlv-probe/issues/61
 [#62]: https://github.com/OpenTLV/opentlv-probe/issues/62
+[run example]: ../tests/data/reports/report-1.run.txt
+[check example]: ../tests/data/reports/report-1.check.txt
 [RFC 2119]: https://www.rfc-editor.org/rfc/rfc2119
 [adapter protocol]: adapter-protocol.md
 [known-defect declaration contract]: known-defects.md

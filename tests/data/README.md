@@ -54,6 +54,14 @@ a synthetic snapshot and invented observations. Do not edit it by hand.
 When changing the pin, follow the
 [update procedure](../../docs/execution-boundary.md#update-the-baseline).
 
+`reports/` holds one saved report of each version and the output of
+`inspect` for the run and for one check. The reports are two
+[reference runs](../../docs/execution-boundary.md#reference-runs) with
+invented paths and versions; version 1 also has invented diagnostics that
+imitate a result and contain a control character. They need no Corpus
+checkout. When a view changes on purpose, write the `.run.txt` and
+`.check.txt` files again with `opentlv-probe inspect`, and review the diff.
+
 Tests of invalid documents, lifecycle transitions, empty selections and
 additional domains use temporary snapshots with the pinned schemas,
 registry, lifecycle logs and examples. Synthetic conformance cases are
