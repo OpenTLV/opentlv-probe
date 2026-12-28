@@ -29,12 +29,19 @@ class StrictJsonError(ValueError):
 
     `code` is a stable identifier of the violated rule: `json.encoding`,
     `json.syntax`, `json.duplicate-member`, `json.number`, or `json.string`.
+    `position` is the line and column of a syntax error, counted from 1, and
+    `member` the name of a duplicate member, where they are known. `message`
+    contains both.
     """
 
-    def __init__(self, code: str, message: str) -> None:
+    def __init__(
+        self, code: str, message: str, *, position: tuple[int, int] | None = None, member: str | None = None
+    ) -> None:
         super().__init__(message)
         self.code = code
         self.message = message
+        self.position = position
+        self.member = member
 
 
 def _reject_float(text: str) -> NoReturn:
@@ -62,7 +69,7 @@ def _object(pairs: list[tuple[str, JsonValue]]) -> dict[str, JsonValue]:
     result: dict[str, JsonValue] = {}
     for name, value in pairs:
         if name in result:
-            raise StrictJsonError("json.duplicate-member", f"duplicate member name {name!r}")
+            raise StrictJsonError("json.duplicate-member", f"duplicate member name {name!r}", member=name)
         result[name] = value
     return result
 
@@ -115,7 +122,9 @@ def parse(data: bytes) -> JsonValue:
         raise
     except json.JSONDecodeError as error:
         raise StrictJsonError(
-            "json.syntax", f"{error.msg} at line {error.lineno} column {error.colno}"
+            "json.syntax",
+            f"{error.msg} at line {error.lineno} column {error.colno}",
+            position=(error.lineno, error.colno),
         ) from None
     except RecursionError:
         raise StrictJsonError("json.syntax", "document is nested too deeply") from None

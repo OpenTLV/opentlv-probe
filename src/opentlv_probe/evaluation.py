@@ -226,9 +226,16 @@ def evaluate(case: Case, execution: CheckExecution) -> Evaluation:
         return Evaluation(_NOT_JUDGED.get(status, Verdict.ERROR))
     response = execution.response
     assert response is not None and response.observation is not None
-    observation = response.observation
-    results = expected_results(expectation(case, execution.check.key))
+    return judge(expectation(case, execution.check.key), response.observation)
 
+
+def judge(expect: dict[str, JsonValue], observation: dict[str, JsonValue]) -> Evaluation:
+    """Compare an observation with the `expect` member of an assertion.
+
+    The verdict is always `pass` or `fail`. The offline report reader uses
+    this comparison to check a recorded evaluation.
+    """
+    results = expected_results(expect)
     match: ReasonMatch | None = None
     if observation.get("outcome") == "accept":
         observed = canonicalize(observation)

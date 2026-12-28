@@ -27,7 +27,7 @@ import json
 import math
 import platform
 import sys
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from importlib.metadata import PackageNotFoundError, version
@@ -35,7 +35,7 @@ from importlib.resources import files
 from typing import Any, cast
 
 from jsonschema import Draft202012Validator
-from jsonschema.exceptions import best_match
+from jsonschema.exceptions import ValidationError, best_match
 from referencing import Registry
 
 from .adapter import Identity
@@ -91,6 +91,11 @@ def _validator(identity: str) -> Draft202012Validator:
     return Draft202012Validator(schema, registry=Registry(), format_checker=Draft202012Validator.FORMAT_CHECKER)
 
 
+def schema_violation(identity: str, document: JsonValue) -> ValidationError | None:
+    """Return the most relevant violation of the report schema `identity`, if any."""
+    return best_match(_validator(identity).iter_errors(document))
+
+
 def report_error(document: JsonValue) -> str | None:
     """Return the first violation of the report contract, or `None` for a valid report.
 
@@ -103,57 +108,61 @@ def report_error(document: JsonValue) -> str | None:
     identity = document.get("schema") if isinstance(document, dict) else None
     if not isinstance(identity, str) or identity not in REPORT_SCHEMAS:
         return f"/schema: unsupported report schema identity {identity!r}"
-    error = best_match(_validator(identity).iter_errors(document))
+    error = schema_violation(identity, document)
     if error is not None:
         pointer = "".join(f"/{part}" for part in error.absolute_path) or "/"
         return f"{pointer}: {shorten(error.message)}"
     if identity == KNOWN_DEFECTS_REPORT_SCHEMA:
         assert isinstance(document, dict)
-        return _reference_error(cast(dict[str, Any], document))
+        for path, message in reference_errors(cast(dict[str, Any], document)):
+            return "".join(f"/{part}" for part in path) + f": {message}"
     return None
 
 
-def _reference_error(document: dict[str, Any]) -> str | None:
-    """Return the first broken declaration reference of a schema-valid version 2 report."""
+def reference_errors(document: dict[str, Any]) -> Iterator[tuple[tuple[str | int, ...], str]]:
+    """Yield each broken declaration reference of a schema-valid version 2 report.
+
+    Each item has the path of the record in the document and a message.
+    """
     declarations = document["known_defects"]["declarations"]
     for number, implementation in enumerate(document["implementations"]):
-        base = f"/implementations/{number}"
+        base = ("implementations", number)
         outcomes = implementation["declarations"]
         if len(outcomes) != len(declarations):
-            return f"{base}/declarations: {len(outcomes)} outcomes for {len(declarations)} declarations"
+            yield (*base, "declarations"), f"{len(outcomes)} outcomes for {len(declarations)} declarations"
         # The declaration in scope for each check ID, from the outcomes.
         in_scope: dict[str, int] = {}
-        for index, item in enumerate(outcomes):
-            pointer = f"{base}/declarations/{index}"
+        for index, (item, declared) in enumerate(zip(outcomes, declarations)):
+            path = (*base, "declarations", index)
             if item["index"] != index:
-                return f"{pointer}/index: {item['index']} is not the position {index}"
+                yield (*path, "index"), f"{item['index']} is not the position {index}"
             if item["outcome"] == "out-of-scope":
                 continue
-            declared = declarations[index]
             if implementation["implementation"] != declared["implementation"]:
-                return f"{pointer}: declaration {index} is in scope, but it names another implementation"
-            if declared["check_id"] in in_scope:
+                yield path, f"declaration {index} is in scope, but it names another implementation"
+            elif declared["check_id"] in in_scope:
                 other = in_scope[declared["check_id"]]
-                return f"{pointer}: declarations {other} and {index} are both in scope for {declared['check_id']}"
-            in_scope[declared["check_id"]] = index
+                yield path, f"declarations {other} and {index} are both in scope for {declared['check_id']}"
+            else:
+                in_scope[declared["check_id"]] = index
         for position, check in enumerate(implementation["checks"]):
-            pointer = f"{base}/checks/{position}"
+            path = (*base, "checks", position)
+            recorded = check["declaration"]
             expected = in_scope.pop(check["check_id"], None)
-            if check["declaration"] != expected:
-                return f"{pointer}/declaration: {check['declaration']} is not the declaration in scope, {expected}"
+            if recorded != expected:
+                yield (*path, "declaration"), f"{recorded} is not the declaration in scope, {expected}"
             known = (
-                expected is not None
-                and outcomes[expected]["outcome"] == "matched"
-                and declarations[expected]["review"]["status"] == "reviewed"
+                recorded is not None
+                and recorded < min(len(outcomes), len(declarations))
+                and outcomes[recorded]["outcome"] == "matched"
+                and declarations[recorded]["review"]["status"] == "reviewed"
             )
             # The schema permits `known` only for a failed check, so a check
             # that does not fail must not have a matched, reviewed declaration.
             if (check["disposition"] == "known") != known:
-                return f"{pointer}/disposition: {check['disposition']} contradicts declaration {expected}"
-        if in_scope:
-            check_id, index = next(iter(in_scope.items()))
-            return f"{base}/declarations/{index}: declaration {index} is in scope, but {check_id} is not a check"
-    return None
+                yield (*path, "disposition"), f"{check['disposition']} contradicts declaration {recorded}"
+        for check_id, index in in_scope.items():
+            yield (*base, "declarations", index), f"declaration {index} is in scope, but {check_id} is not a check"
 
 
 def _package_version(name: str) -> str:

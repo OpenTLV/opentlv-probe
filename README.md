@@ -92,8 +92,8 @@ Probe consumes.
    definition digests, observations, differences, versions, reproduction
    information, and the selected, attempted, and judged counts of each
    implementation. The [report](docs/report.md) specification defines it.
-   The [offline report reader](docs/report-reader.md), which validates and
-   shows a saved report, is specified but not implemented yet.
+   The [offline report reader](docs/report-reader.md) validates and shows
+   a saved report.
 
 The [adapter protocol] specification, its JSON Schemas, and example
 transcripts are published together, so that an adapter can be written in
@@ -191,6 +191,21 @@ The exit codes of `select`:
 | 1 | The collection has a Corpus defect, or the selection is empty |
 | 2 | Command-line misuse, including a case ID that the collection does not contain and a snapshot path that is not a directory |
 
+`validate` checks a saved report offline, without a Corpus snapshot or an
+adapter, and `inspect` shows the run or one of its checks. Neither changes
+the report:
+
+```sh
+opentlv-probe validate report.json
+opentlv-probe inspect report.json
+opentlv-probe inspect report.json --check fixed.flat.000001/decode
+```
+
+Their exit code is 0 for every valid report, also when the recorded run
+failed, 1 for an invalid or unsupported report, and 2 for command-line
+misuse. The [offline report reader](docs/report-reader.md) specification
+defines the checks, the diagnostics, and the views.
+
 ### Snapshot verification
 
 Probe never uses the network. Choosing and pinning the snapshot belongs to
@@ -250,7 +265,7 @@ imports or runs Corpus contributor tools.
 
 | Path | Contents |
 | --- | --- |
-| `src/opentlv_probe/` | The Probe package: command-line interface, snapshot boundary, loader, digest, lifecycle projection, selection, support decisions, adapter protocol records, bounded adapter execution, evaluation, known-defect declarations and their matching, the CI policy, and reports |
+| `src/opentlv_probe/` | The Probe package: command-line interface, snapshot boundary, loader, digest, lifecycle projection, selection, support decisions, adapter protocol records, bounded adapter execution, evaluation, known-defect declarations and their matching, the CI policy, reports, and the offline report reader with its views |
 | `src/opentlv_probe/protocol/` | The JSON Schemas and example transcripts of the [adapter protocol] |
 | `src/opentlv_probe/report/` | The JSON Schemas of the [report](docs/report.md) versions |
 | `src/opentlv_probe/declarations/` | The JSON Schema and examples of the [known-defect declaration contract] |

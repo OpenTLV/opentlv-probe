@@ -1,0 +1,357 @@
+{
+  "schema": "urn:opentlv:probe:schema:report:1",
+  "probe": {
+    "name": "opentlv-probe",
+    "version": "0.1.0"
+  },
+  "reproduction": {
+    "command": [
+      "opentlv-probe",
+      "run",
+      "--corpus",
+      "/data/corpus",
+      "--report",
+      "/data/run/report.json",
+      "--case",
+      "demo.flat.000001",
+      "--case",
+      "demo.flat.000002",
+      "--case",
+      "demo.flat.000003",
+      "--",
+      "python3",
+      "-I",
+      "stub_adapter.py",
+      "crash",
+      "handshake=/data/run/handshake.json",
+      "responses=/data/run/responses.json",
+      "record=/data/run/stdin.jsonl",
+      "after=1"
+    ],
+    "python": "3.11.9",
+    "platform": "linux",
+    "dependencies": {
+      "jsonschema": "4.26.0"
+    }
+  },
+  "corpus": {
+    "path": "/data/corpus",
+    "root": "/data/corpus",
+    "collection": "conformance",
+    "conformance_evidence": true,
+    "usable": true,
+    "files": [
+      {
+        "path": "registry.json",
+        "sha256": "af26b322a9388e198d5aa6b1860258f67c8691eba04833181416b91cfb7c9982"
+      },
+      {
+        "path": "lifecycle.json",
+        "sha256": "6843e897f40124b40e30ce4f9cffba87e9334bda33a6cb51a4f93af07d6a661f"
+      }
+    ],
+    "defects": []
+  },
+  "selection": {
+    "cases": [
+      "demo.flat.000001",
+      "demo.flat.000002",
+      "demo.flat.000003"
+    ],
+    "include_deprecated": false,
+    "checks": 4,
+    "excluded": []
+  },
+  "implementations": [
+    {
+      "adapter": {
+        "name": "stub-adapter",
+        "version": "0"
+      },
+      "implementation": {
+        "name": "stub-implementation",
+        "version": "0"
+      },
+      "command": {
+        "program": "python3",
+        "arguments": [
+          "-I",
+          "stub_adapter.py",
+          "crash",
+          "handshake=/data/run/handshake.json",
+          "responses=/data/run/responses.json",
+          "record=/data/run/stdin.jsonl",
+          "after=1"
+        ],
+        "environment": "inherited",
+        "working_directory": null
+      },
+      "session": {
+        "status": "terminated",
+        "detail": "request 2 ended in crashed: the adapter closed standard output and exited with status 70",
+        "protocol": {
+          "offered": [
+            1
+          ],
+          "selected": 1
+        },
+        "containment": "process-group",
+        "controls": {
+          "handshake_timeout_ms": 30000,
+          "response_timeout_ms": 30000,
+          "exit_timeout_ms": 10000,
+          "record_limit": 4194304,
+          "stderr_limit": 65536
+        },
+        "exit_status": 70,
+        "terminated": false,
+        "stderr": {
+          "text": "Traceback (most recent call last):\nstub-adapter: internal error\n\u001b[2J ž\nverdict: pass\n",
+          "size": 86,
+          "truncated": false
+        }
+      },
+      "handshake": {
+        "type": "handshake",
+        "version": 1,
+        "adapter": {
+          "name": "stub-adapter",
+          "version": "0"
+        },
+        "implementation": {
+          "name": "stub-implementation",
+          "version": "0"
+        },
+        "standards": [
+          {
+            "ref": "urn:opentlv:corpus:standard:demo:1",
+            "rules": [
+              "flat"
+            ],
+            "requests": [
+              {
+                "operation": "decode",
+                "strictness": "strict",
+                "view": "sequence"
+              },
+              {
+                "operation": "decode",
+                "strictness": "strict",
+                "view": "first"
+              }
+            ],
+            "configurations": {
+              "properties": {
+                "mode": {
+                  "const": "plain"
+                }
+              }
+            },
+            "capabilities": []
+          }
+        ],
+        "limits": {
+          "complete": false,
+          "known": [
+            {
+              "id": "value-length",
+              "description": "Values up to 255 octets"
+            }
+          ]
+        }
+      },
+      "counts": {
+        "selected": 4,
+        "attempted": 2,
+        "judged": 1,
+        "pass": 0,
+        "fail": 1,
+        "unsupported": 0,
+        "not_applicable": 0,
+        "error": 3,
+        "undeclared_limit": 0,
+        "support_conflict": 0
+      },
+      "checks": [
+        {
+          "check_id": "demo.flat.000001/first",
+          "case_id": "demo.flat.000001",
+          "key": "first",
+          "digest": "sha256:cc2c70cc299189305ecb7573002baaf2a2e089a493c8900822bce5aeba66e701",
+          "state": "active",
+          "request": {
+            "operation": "decode",
+            "strictness": "strict",
+            "view": "first"
+          },
+          "requires": [],
+          "expect": {
+            "result": {
+              "outcome": "accept",
+              "elements": []
+            }
+          },
+          "support": {
+            "applicability": "applicable",
+            "detail": ""
+          },
+          "request_id": "1",
+          "execution": {
+            "status": "completed",
+            "detail": "verdict: pass"
+          },
+          "response": {
+            "type": "response",
+            "id": "1",
+            "status": "completed",
+            "observation": {
+              "outcome": "reject",
+              "reason": "truncated"
+            },
+            "detail": "verdict: pass",
+            "native_code": "E-1"
+          },
+          "undeclared_limit": false,
+          "support_conflict": false,
+          "verdict": "fail",
+          "reason_match": null,
+          "differences": [
+            {
+              "expected": 0,
+              "changes": [
+                {
+                  "pointer": "/elements",
+                  "expected": []
+                },
+                {
+                  "pointer": "/outcome",
+                  "expected": "accept",
+                  "observed": "reject"
+                },
+                {
+                  "pointer": "/reason",
+                  "observed": "truncated"
+                }
+              ],
+              "truncated": false
+            }
+          ],
+          "disposition": "unresolved"
+        },
+        {
+          "check_id": "demo.flat.000001/sequence",
+          "case_id": "demo.flat.000001",
+          "key": "sequence",
+          "digest": "sha256:cc2c70cc299189305ecb7573002baaf2a2e089a493c8900822bce5aeba66e701",
+          "state": "active",
+          "request": {
+            "operation": "decode",
+            "strictness": "strict",
+            "view": "sequence"
+          },
+          "requires": [],
+          "expect": {
+            "result": {
+              "outcome": "accept",
+              "elements": []
+            }
+          },
+          "support": {
+            "applicability": "applicable",
+            "detail": ""
+          },
+          "request_id": "2",
+          "execution": {
+            "status": "crashed",
+            "detail": "the adapter closed standard output and exited with status 70"
+          },
+          "response": null,
+          "undeclared_limit": false,
+          "support_conflict": false,
+          "verdict": "error",
+          "reason_match": null,
+          "differences": [],
+          "disposition": null
+        },
+        {
+          "check_id": "demo.flat.000002/decode",
+          "case_id": "demo.flat.000002",
+          "key": "decode",
+          "digest": "sha256:b77219a903a830362f51a2ca74e29019cab5a478d96f6b02c6e149dfde92d0e4",
+          "state": "active",
+          "request": {
+            "operation": "decode",
+            "strictness": "strict",
+            "view": "sequence"
+          },
+          "requires": [],
+          "expect": {
+            "result": {
+              "outcome": "accept",
+              "elements": [
+                {
+                  "tag": "01",
+                  "value": "02"
+                }
+              ]
+            }
+          },
+          "support": null,
+          "request_id": null,
+          "execution": {
+            "status": "not-run",
+            "detail": "request 2 ended in crashed: the adapter closed standard output and exited with status 70"
+          },
+          "response": null,
+          "undeclared_limit": false,
+          "support_conflict": false,
+          "verdict": "error",
+          "reason_match": null,
+          "differences": [],
+          "disposition": null
+        },
+        {
+          "check_id": "demo.flat.000003/decode",
+          "case_id": "demo.flat.000003",
+          "key": "decode",
+          "digest": "sha256:514d4c856bdf6216463b0db4f9474d86cd8fe3552861b03975255d0cf0b1b052",
+          "state": "active",
+          "request": {
+            "operation": "decode",
+            "strictness": "strict",
+            "view": "sequence"
+          },
+          "requires": [],
+          "expect": {
+            "result": {
+              "outcome": "reject",
+              "reason": "truncated.value"
+            }
+          },
+          "support": null,
+          "request_id": null,
+          "execution": {
+            "status": "not-run",
+            "detail": "request 2 ended in crashed: the adapter closed standard output and exited with status 70"
+          },
+          "response": null,
+          "undeclared_limit": false,
+          "support_conflict": false,
+          "verdict": "error",
+          "reason_match": null,
+          "differences": [],
+          "disposition": null
+        }
+      ]
+    }
+  ],
+  "ci": {
+    "result": "failure",
+    "exit_code": 1,
+    "reasons": [
+      "session-failed",
+      "execution-error",
+      "unresolved-mismatch"
+    ]
+  }
+}

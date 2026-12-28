@@ -41,6 +41,7 @@ from stub_adapter import HANDSHAKE as STUB_HANDSHAKE
 
 from opentlv_probe import KNOWN_DEFECTS_REPORT_SCHEMA, REPORT_SCHEMA, build_report, report_error
 from opentlv_probe.cli import main
+from opentlv_probe.reader import read_report
 
 STUB = Path(__file__).resolve().parent / "stub_adapter.py"
 # See test_execution: the stub runs on the base interpreter.
@@ -133,6 +134,7 @@ class RunTestCase(unittest.TestCase):
     def read_report(self, schema: str = REPORT_SCHEMA) -> dict[str, Any]:
         document = json.loads(self.report.read_text(encoding="utf-8"))
         self.assertIsNone(report_error(document))
+        self.assertEqual(read_report(self.report.read_bytes()).diagnostics, ())
         self.assertEqual(document["schema"], schema)
         return document
 

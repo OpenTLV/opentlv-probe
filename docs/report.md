@@ -409,7 +409,7 @@ that validates a report with the schema alone must check the references
 itself. Neither check evaluates the evidence again: whether an outcome
 follows from the digest, the verdict, and the observation of its check is
 decided by the [matching rules][known-defect declaration contract], which
-`report_error` does not apply. The specified
+`report_error` does not apply. The
 [offline report reader](report-reader.md) compares the recorded outcomes,
 verdicts, counts, and CI result with the recorded evidence.
 

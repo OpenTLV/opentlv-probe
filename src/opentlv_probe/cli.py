@@ -33,6 +33,18 @@ and not a report format:
 Its exit code is 0 when the snapshot has no Corpus defects and the
 selection is not empty, 1 when it has a Corpus defect or the selection is
 empty, and 2 for command-line misuse.
+
+`opentlv-probe validate` and `opentlv-probe inspect` read a saved report
+offline, without a snapshot or an adapter, and never change it. `validate`
+writes one line for a valid report, and `inspect` a view of the run or,
+with `--check`, of one check. Their exit code describes the command and
+never the recorded run, whose CI result the output shows:
+
+- 0: the report is valid, whatever its CI result.
+- 1: the report is invalid or unsupported, with the diagnostics on standard
+  error and nothing on standard output, or the output cannot be written.
+- 2: command-line misuse, including a file that cannot be read and a check
+  that the report does not contain.
 """
 
 from __future__ import annotations
@@ -40,6 +52,8 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
+import re
 import sys
 from collections.abc import Sequence
 from importlib.metadata import version
@@ -49,10 +63,12 @@ from typing import Any, TextIO, cast
 from .execution import SessionResult, execute
 from .known_defects import InvalidKnownDefects, KnownDefects, load_known_defects
 from .model import Collection
+from .reader import json_text, read_report
 from .reporting import build_report, report_error
 from .selection import Selection, SelectionPolicy, select
 from .session import AdapterCommand, ExecutionControls
 from .snapshot import Snapshot, SnapshotNotFound, is_case_id, load_snapshot
+from .views import check_view, has_check, run_view
 
 EXIT_SUCCESS = 0
 EXIT_FAILURE = 1
@@ -60,6 +76,8 @@ EXIT_USAGE = 2
 EXIT_MISMATCH = 3
 
 PROGRAM = "opentlv-probe"
+
+_KEY = re.compile(r"(?=.{1,32}\Z)[a-z][a-z0-9]*(-[a-z0-9]+)*", re.ASCII)
 
 
 def _count(number: int, noun: str) -> str:
@@ -69,6 +87,13 @@ def _count(number: int, noun: str) -> str:
 def _case_id(text: str) -> str:
     if not is_case_id(text):
         raise argparse.ArgumentTypeError(f"{text!r} is not a case ID")
+    return text
+
+
+def _check_id(text: str) -> str:
+    case_id, _, key = text.partition("/")
+    if not is_case_id(case_id) or _KEY.fullmatch(key) is None:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a check ID")
     return text
 
 
@@ -166,6 +191,32 @@ def _parser() -> argparse.ArgumentParser:
         ),
     )
     _add_selection(select_parser)
+
+    for name, summary, description in (
+        (
+            "validate",
+            "check that a saved report is valid and consistent",
+            "Read a saved report of version 1 or 2 offline and check its schema and its consistency.",
+        ),
+        (
+            "inspect",
+            "show a saved report, or one of its checks",
+            "Read and validate a saved report of version 1 or 2 offline, and show the run or one check.",
+        ),
+    ):
+        reader_parser = commands.add_parser(
+            name,
+            help=summary,
+            description=(
+                f"{description} The exit code never repeats the recorded CI result: 0 valid report, "
+                "1 invalid or unsupported report, 2 misuse."
+            ),
+        )
+        reader_parser.add_argument("report", metavar="REPORT", help="the report file; it is only read")
+        if name == "inspect":
+            reader_parser.add_argument(
+                "--check", type=_check_id, metavar="ID", help="show only this check, with its complete evidence"
+            )
     return parser
 
 
@@ -365,6 +416,61 @@ def _run(arguments: argparse.Namespace, argv: Sequence[str], out: TextIO, err: T
     return report.exit_code
 
 
+def _write_text(text: str, out: TextIO | None) -> None:
+    """Write text as UTF-8 with LF line endings, whatever the platform. Raise `OSError` on failure."""
+    if out is None:
+        raise OSError("standard output is closed")
+    buffer = getattr(out, "buffer", None)
+    if buffer is None:
+        out.write(text)
+        out.flush()
+        return
+    try:
+        out.flush()
+        buffer.write(text.encode("utf-8"))
+        buffer.flush()
+    except OSError:
+        if out is sys.stdout:
+            # The interpreter flushes standard output again when it exits,
+            # which would fail again and replace the exit code.
+            with open(os.devnull, "wb") as null:
+                os.dup2(null.fileno(), out.fileno())
+        raise
+
+
+def _read_saved(arguments: argparse.Namespace, out: TextIO | None, err: TextIO) -> int:
+    """Run `validate` or `inspect`."""
+    name = arguments.report
+    try:
+        data = Path(name).read_bytes()
+    except OSError as error:
+        print(f"{PROGRAM}: error: cannot read the report {name}: {error.strerror or error}", file=err)
+        return EXIT_USAGE
+    report = read_report(data)
+    if report.document is None:
+        for diagnostic in report.diagnostics:
+            print(f"{name}: {diagnostic}", file=err)
+        return EXIT_FAILURE
+
+    if arguments.command == "validate":
+        version, ci = report.document["schema"].rsplit(":", 1)[1], report.document["ci"]
+        text = f"valid: report version {version}, recorded CI result {ci['result']} (exit code {ci['exit_code']})\n"
+    elif arguments.check is not None and not has_check(report, arguments.check):
+        print(f"{PROGRAM}: error: the report has no check {json_text(arguments.check)}", file=err)
+        return EXIT_USAGE
+    try:
+        if arguments.command == "inspect":
+            text = run_view(report) if arguments.check is None else check_view(report, arguments.check)
+        _write_text(text, out)
+    except RecursionError:
+        print(f"{PROGRAM}: error: cannot show the report: a value is nested too deeply", file=err)
+        return EXIT_FAILURE
+    except OSError as error:
+        print(f"{PROGRAM}: error: cannot write the output: {error}", file=err)
+        return EXIT_FAILURE
+    return EXIT_SUCCESS
+
+
 def main(argv: Sequence[str] | None = None, out: TextIO | None = None, err: TextIO | None = None) -> int:
     """Run the command line and return its exit code."""
     out = out if out is not None else sys.stdout
@@ -377,6 +483,8 @@ def main(argv: Sequence[str] | None = None, out: TextIO | None = None, err: Text
         return exit_.code if isinstance(exit_.code, int) else EXIT_USAGE
     if arguments.command == "run":
         return _run(arguments, arguments_list, out, err)
+    if arguments.command in ("validate", "inspect"):
+        return _read_saved(arguments, out, err)
     return _select(arguments, out, err)
 
 

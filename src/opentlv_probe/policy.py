@@ -30,7 +30,7 @@ error or zero judged checks.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
 from enum import StrEnum
 
@@ -78,6 +78,13 @@ class CiReason(StrEnum):
 
 
 _FAILURES = frozenset(CiReason) - {CiReason.UNRESOLVED_MISMATCH}
+
+
+def ci_result(reasons: Collection[CiReason]) -> CiResult:
+    """Return the CI result that the conditions found give."""
+    if any(reason in _FAILURES for reason in reasons):
+        return CiResult.FAILURE
+    return CiResult.MISMATCH if reasons else CiResult.SUCCESS
 
 
 @dataclass(frozen=True, slots=True)
@@ -209,10 +216,4 @@ def assess(
     require_unique(known_defects)
     assessed = tuple(_session(snapshot, session, known_defects) for session in sessions)
     reasons = _reasons(snapshot, assessed)
-    if any(reason in _FAILURES for reason in reasons):
-        result = CiResult.FAILURE
-    elif CiReason.UNRESOLVED_MISMATCH in reasons:
-        result = CiResult.MISMATCH
-    else:
-        result = CiResult.SUCCESS
-    return Assessment(assessed, result, reasons)
+    return Assessment(assessed, ci_result(reasons), reasons)
