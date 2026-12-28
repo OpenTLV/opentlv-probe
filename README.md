@@ -96,7 +96,8 @@ Probe consumes.
    a saved report. `preflight` verifies the inputs for a
    [replay](docs/replay.md) of a recorded run, and `replay` runs it again
    and compares the results. The [comparison](docs/report-comparison.md) of
-   several saved reports is specified, but not implemented yet.
+   several saved reports is implemented with its JSON artifact, but has no
+   command yet.
 
 The [adapter protocol] specification, its JSON Schemas, and example
 transcripts are published together, so that an adapter can be written in
@@ -325,9 +326,10 @@ imports or runs Corpus contributor tools.
 
 | Path | Contents |
 | --- | --- |
-| `src/opentlv_probe/` | The Probe package: command-line interface, snapshot boundary, loader, digest, lifecycle projection, selection, support decisions, adapter protocol records, bounded adapter execution, evaluation, known-defect declarations and their matching, the CI policy, reports, the offline report reader with its views, the verification of recorded evidence, and the replay of a recorded run |
+| `src/opentlv_probe/` | The Probe package: command-line interface, snapshot boundary, loader, digest, lifecycle projection, selection, support decisions, adapter protocol records, bounded adapter execution, evaluation, known-defect declarations and their matching, the CI policy, reports, the offline report reader with its views, the verification of recorded evidence, the replay of a recorded run, and the comparison of saved reports |
 | `src/opentlv_probe/protocol/` | The JSON Schemas and example transcripts of the [adapter protocol] |
 | `src/opentlv_probe/report/` | The JSON Schemas of the [report](docs/report.md) versions |
+| `src/opentlv_probe/comparison/` | The JSON Schema of the [report comparison](docs/report-comparison.md#comparison-artifact) |
 | `src/opentlv_probe/declarations/` | The JSON Schema and examples of the [known-defect declaration contract] |
 | `tests/` | Tests and Probe-owned stub responses for the external Corpus snapshot |
 | `scripts/` | The release asset tool, which builds, verifies, and attaches the release assets; see [releasing](docs/releasing.md) |

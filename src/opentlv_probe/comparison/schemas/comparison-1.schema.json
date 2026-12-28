@@ -1,0 +1,1721 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:opentlv:probe:schema:comparison:1",
+  "title": "OpenTLV Probe report comparison, version 1",
+  "description": "The offline comparison of two or more saved reports: the evidence of each run, every check with its matching, and what differs. It changes no verdict and is no conformance evidence of its own. See docs/report-comparison.md.",
+  "type": "object",
+  "required": [
+    "schema",
+    "probe",
+    "mode",
+    "result",
+    "totals",
+    "runs",
+    "entries"
+  ],
+  "properties": {
+    "schema": {
+      "const": "urn:opentlv:probe:schema:comparison:1"
+    },
+    "probe": {
+      "description": "The Probe that made the comparison.",
+      "$ref": "#/$defs/probe"
+    },
+    "mode": {
+      "enum": [
+        "peer",
+        "baseline"
+      ]
+    },
+    "result": {
+      "description": "What the comparison found. It is neither a conformance verdict nor a CI result.",
+      "type": "object",
+      "required": [
+        "result",
+        "reasons"
+      ],
+      "properties": {
+        "result": {
+          "enum": [
+            "no-evidence",
+            "different",
+            "incomplete",
+            "equal"
+          ]
+        },
+        "reasons": {
+          "description": "Every reason that applies, in the order of docs/report-comparison.md.",
+          "type": "array",
+          "items": {
+            "enum": [
+              "no-shared-judged-checks",
+              "session-incomplete",
+              "definition-conflict",
+              "definition-changed",
+              "check-missing",
+              "execution-error",
+              "support-differs",
+              "verdict-differs",
+              "observation-differs",
+              "reason-match-differs",
+              "disposition-differs",
+              "ci-differs"
+            ]
+          },
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "result": {
+              "const": "no-evidence"
+            },
+            "reasons": {
+              "contains": {
+                "const": "no-shared-judged-checks"
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "result": {
+              "const": "different"
+            },
+            "reasons": {
+              "contains": {
+                "enum": [
+                  "support-differs",
+                  "verdict-differs",
+                  "observation-differs",
+                  "reason-match-differs",
+                  "disposition-differs",
+                  "ci-differs"
+                ]
+              },
+              "not": {
+                "contains": {
+                  "const": "no-shared-judged-checks"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "result": {
+              "const": "incomplete"
+            },
+            "reasons": {
+              "minItems": 1,
+              "items": {
+                "enum": [
+                  "session-incomplete",
+                  "definition-conflict",
+                  "definition-changed",
+                  "check-missing",
+                  "execution-error"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "result": {
+              "const": "equal"
+            },
+            "reasons": {
+              "maxItems": 0
+            }
+          }
+        }
+      ]
+    },
+    "totals": {
+      "description": "The number of entries with each value.",
+      "type": "object",
+      "required": [
+        "entries",
+        "shared_judged",
+        "matching",
+        "support",
+        "verdict",
+        "observation",
+        "reason_match",
+        "disposition"
+      ],
+      "properties": {
+        "entries": {
+          "$ref": "#/$defs/count"
+        },
+        "shared_judged": {
+          "description": "The entries that every run judged: the only denominator for agreement.",
+          "$ref": "#/$defs/count"
+        },
+        "matching": {
+          "type": "object",
+          "required": [
+            "common",
+            "definition_changed",
+            "definition_conflict",
+            "partial"
+          ],
+          "properties": {
+            "common": {
+              "$ref": "#/$defs/count"
+            },
+            "definition_changed": {
+              "$ref": "#/$defs/count"
+            },
+            "definition_conflict": {
+              "$ref": "#/$defs/count"
+            },
+            "partial": {
+              "$ref": "#/$defs/count"
+            }
+          },
+          "additionalProperties": false
+        },
+        "support": {
+          "description": "Of the common entries.",
+          "type": "object",
+          "required": [
+            "same",
+            "different",
+            "undetermined"
+          ],
+          "properties": {
+            "same": {
+              "$ref": "#/$defs/count"
+            },
+            "different": {
+              "$ref": "#/$defs/count"
+            },
+            "undetermined": {
+              "$ref": "#/$defs/count"
+            }
+          },
+          "additionalProperties": false
+        },
+        "verdict": {
+          "description": "Of the shared judged checks, as are the following totals.",
+          "type": "object",
+          "required": [
+            "all_pass",
+            "all_fail",
+            "mixed"
+          ],
+          "properties": {
+            "all_pass": {
+              "$ref": "#/$defs/count"
+            },
+            "all_fail": {
+              "$ref": "#/$defs/count"
+            },
+            "mixed": {
+              "$ref": "#/$defs/count"
+            }
+          },
+          "additionalProperties": false
+        },
+        "observation": {
+          "type": "object",
+          "required": [
+            "identical",
+            "reason_only",
+            "different"
+          ],
+          "properties": {
+            "identical": {
+              "$ref": "#/$defs/count"
+            },
+            "reason_only": {
+              "$ref": "#/$defs/count"
+            },
+            "different": {
+              "$ref": "#/$defs/count"
+            }
+          },
+          "additionalProperties": false
+        },
+        "reason_match": {
+          "type": "object",
+          "required": [
+            "same",
+            "different"
+          ],
+          "properties": {
+            "same": {
+              "$ref": "#/$defs/count"
+            },
+            "different": {
+              "$ref": "#/$defs/count"
+            }
+          },
+          "additionalProperties": false
+        },
+        "disposition": {
+          "type": "object",
+          "required": [
+            "same",
+            "different"
+          ],
+          "properties": {
+            "same": {
+              "$ref": "#/$defs/count"
+            },
+            "different": {
+              "$ref": "#/$defs/count"
+            }
+          },
+          "additionalProperties": false
+        },
+        "changes": {
+          "description": "Only in a baseline comparison.",
+          "type": "object",
+          "required": [
+            "change",
+            "reason_match",
+            "disposition"
+          ],
+          "properties": {
+            "change": {
+              "type": "object",
+              "required": [
+                "regression",
+                "improvement",
+                "unchanged",
+                "support_lost",
+                "support_gained",
+                "support_changed",
+                "not_judged",
+                "incomparable"
+              ],
+              "properties": {
+                "regression": {
+                  "$ref": "#/$defs/count"
+                },
+                "improvement": {
+                  "$ref": "#/$defs/count"
+                },
+                "unchanged": {
+                  "$ref": "#/$defs/count"
+                },
+                "support_lost": {
+                  "$ref": "#/$defs/count"
+                },
+                "support_gained": {
+                  "$ref": "#/$defs/count"
+                },
+                "support_changed": {
+                  "$ref": "#/$defs/count"
+                },
+                "not_judged": {
+                  "$ref": "#/$defs/count"
+                },
+                "incomparable": {
+                  "$ref": "#/$defs/count"
+                }
+              },
+              "additionalProperties": false
+            },
+            "reason_match": {
+              "type": "object",
+              "required": [
+                "more_specific",
+                "less_specific",
+                "changed"
+              ],
+              "properties": {
+                "more_specific": {
+                  "$ref": "#/$defs/count"
+                },
+                "less_specific": {
+                  "$ref": "#/$defs/count"
+                },
+                "changed": {
+                  "$ref": "#/$defs/count"
+                }
+              },
+              "additionalProperties": false
+            },
+            "disposition": {
+              "type": "object",
+              "required": [
+                "now_known",
+                "no_longer_known"
+              ],
+              "properties": {
+                "now_known": {
+                  "$ref": "#/$defs/count"
+                },
+                "no_longer_known": {
+                  "$ref": "#/$defs/count"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "runs": {
+      "description": "The peers in the order of docs/report-comparison.md, or the baseline and the candidate.",
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "$ref": "#/$defs/run"
+      }
+    },
+    "entries": {
+      "description": "Every entry, ordered by check ID and digest.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/entry"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "mode": {
+        "const": "baseline"
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "totals": {
+        "required": [
+          "changes"
+        ]
+      },
+      "runs": {
+        "maxItems": 2,
+        "prefixItems": [
+          {
+            "required": [
+              "role"
+            ],
+            "properties": {
+              "role": {
+                "const": "baseline"
+              }
+            }
+          },
+          {
+            "required": [
+              "role"
+            ],
+            "properties": {
+              "role": {
+                "const": "candidate"
+              }
+            }
+          }
+        ]
+      },
+      "entries": {
+        "items": {
+          "required": [
+            "change"
+          ]
+        }
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "totals": {
+        "properties": {
+          "changes": false
+        }
+      },
+      "runs": {
+        "items": {
+          "properties": {
+            "role": false
+          }
+        }
+      },
+      "entries": {
+        "items": {
+          "properties": {
+            "change": false
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "nonempty": {
+      "type": "string",
+      "minLength": 1
+    },
+    "case_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]{0,15}\\.[a-z][a-z0-9]{0,15}\\.[0-9]{6}$"
+    },
+    "key": {
+      "type": "string",
+      "maxLength": 32,
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "defect": {
+      "type": "object",
+      "required": [
+        "path",
+        "code",
+        "message"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "code": {
+          "$ref": "#/$defs/nonempty"
+        },
+        "message": {
+          "type": "string"
+        },
+        "case_id": {
+          "$ref": "#/$defs/case_id"
+        }
+      },
+      "additionalProperties": false
+    },
+    "identity": {
+      "type": "object",
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/nonempty"
+        },
+        "version": {
+          "$ref": "#/$defs/nonempty"
+        },
+        "revision": {
+          "$ref": "#/$defs/nonempty"
+        }
+      },
+      "additionalProperties": false
+    },
+    "probe": {
+      "type": "object",
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "const": "opentlv-probe"
+        },
+        "version": {
+          "$ref": "#/$defs/nonempty"
+        }
+      },
+      "additionalProperties": false
+    },
+    "counts": {
+      "type": "object",
+      "required": [
+        "selected",
+        "attempted",
+        "judged",
+        "pass",
+        "fail",
+        "unsupported",
+        "not_applicable",
+        "error",
+        "undeclared_limit",
+        "support_conflict"
+      ],
+      "properties": {
+        "selected": {
+          "description": "Selected checks.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "attempted": {
+          "description": "Checks whose request Probe sent.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "judged": {
+          "description": "Checks with the verdict pass or fail.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "pass": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "fail": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unsupported": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "not_applicable": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "error": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "undeclared_limit": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "support_conflict": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "known": {
+          "description": "Failed checks whose finding a reviewed declaration matches.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "unresolved": {
+          "description": "Failed checks whose finding is unresolved.",
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "description": "The counts of the report, unchanged. Reports of version 1 do not record known and unresolved."
+    },
+    "run": {
+      "description": "One input report with its session.",
+      "type": "object",
+      "required": [
+        "report",
+        "probe",
+        "reproduction",
+        "corpus",
+        "selection",
+        "adapter",
+        "implementation",
+        "session",
+        "counts",
+        "known_defects_sha256",
+        "ci",
+        "coverage"
+      ],
+      "properties": {
+        "role": {
+          "description": "Only in a baseline comparison.",
+          "enum": [
+            "baseline",
+            "candidate"
+          ]
+        },
+        "report": {
+          "type": "object",
+          "required": [
+            "path",
+            "schema",
+            "sha256"
+          ],
+          "properties": {
+            "path": {
+              "description": "The path as given.",
+              "type": "string"
+            },
+            "schema": {
+              "type": "string",
+              "pattern": "^urn:opentlv:probe:schema:report:[123]$"
+            },
+            "sha256": {
+              "description": "The SHA-256 of the bytes of the report.",
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "probe": {
+          "description": "The Probe that wrote the report.",
+          "$ref": "#/$defs/probe"
+        },
+        "reproduction": {
+          "type": "object",
+          "required": [
+            "python",
+            "platform",
+            "dependencies"
+          ],
+          "properties": {
+            "python": {
+              "$ref": "#/$defs/nonempty"
+            },
+            "platform": {
+              "description": "The value of sys.platform, such as linux, darwin, or win32.",
+              "$ref": "#/$defs/nonempty"
+            },
+            "dependencies": {
+              "description": "The versions of Probe's runtime dependencies.",
+              "type": "object",
+              "required": [
+                "jsonschema"
+              ],
+              "additionalProperties": {
+                "$ref": "#/$defs/nonempty"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "description": "The reproduction information of the report without the command line."
+        },
+        "corpus": {
+          "type": "object",
+          "required": [
+            "collection",
+            "conformance_evidence",
+            "usable",
+            "files",
+            "defects"
+          ],
+          "properties": {
+            "collection": {
+              "enum": [
+                "conformance",
+                "example"
+              ]
+            },
+            "conformance_evidence": {
+              "description": "Whether results of this collection can be conformance evidence. Examples never are.",
+              "type": "boolean"
+            },
+            "usable": {
+              "description": "False when the registry or the lifecycle log is invalid, so that no case was executed.",
+              "type": "boolean"
+            },
+            "files": {
+              "description": "The SHA-256 of the raw bytes of the registry and of the collection's lifecycle log, null when a file cannot be read.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "path",
+                  "sha256"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "sha256": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "defects": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/defect"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "collection": {
+                    "const": "example"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "conformance_evidence": {
+                    "const": false
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "conformance_evidence": {
+                    "const": true
+                  }
+                }
+              }
+            }
+          ],
+          "description": "The Corpus collection of the run without its paths on the machine."
+        },
+        "selection": {
+          "type": "object",
+          "required": [
+            "cases",
+            "include_deprecated",
+            "checks",
+            "excluded"
+          ],
+          "properties": {
+            "cases": {
+              "description": "The case IDs named on the command line; empty for the whole collection.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/case_id"
+              },
+              "uniqueItems": true
+            },
+            "include_deprecated": {
+              "type": "boolean"
+            },
+            "checks": {
+              "description": "The number of selected checks.",
+              "type": "integer",
+              "minimum": 0
+            },
+            "excluded": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "case_id",
+                  "reason",
+                  "detail"
+                ],
+                "properties": {
+                  "case_id": {
+                    "$ref": "#/$defs/case_id"
+                  },
+                  "reason": {
+                    "enum": [
+                      "deprecated",
+                      "invalid",
+                      "corpus-defect",
+                      "unsupported"
+                    ]
+                  },
+                  "detail": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "adapter": {
+          "description": "Null without a session or a valid handshake.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/identity"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "implementation": {
+          "description": "Null without a session or a valid handshake.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/identity"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "session": {
+          "description": "Null when the report has no session.",
+          "anyOf": [
+            {
+              "type": "object",
+              "required": [
+                "status",
+                "controls"
+              ],
+              "properties": {
+                "status": {
+                  "enum": [
+                    "completed",
+                    "start-failed",
+                    "handshake-failed",
+                    "terminated",
+                    "exit-failed",
+                    "harness-error"
+                  ]
+                },
+                "controls": {
+                  "type": "object",
+                  "required": [
+                    "handshake_timeout_ms",
+                    "response_timeout_ms",
+                    "exit_timeout_ms",
+                    "record_limit",
+                    "stderr_limit"
+                  ],
+                  "properties": {
+                    "handshake_timeout_ms": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "response_timeout_ms": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "exit_timeout_ms": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "record_limit": {
+                      "description": "Bytes.",
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "stderr_limit": {
+                      "description": "Bytes.",
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "counts": {
+          "description": "Null when the report has no session.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/counts"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "known_defects_sha256": {
+          "description": "The SHA-256 of the known-defect document, or null when none was applied.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ci": {
+          "type": "object",
+          "required": [
+            "result",
+            "exit_code",
+            "reasons"
+          ],
+          "properties": {
+            "result": {
+              "enum": [
+                "success",
+                "failure",
+                "mismatch"
+              ]
+            },
+            "exit_code": {
+              "enum": [
+                0,
+                1,
+                3
+              ]
+            },
+            "reasons": {
+              "description": "Every condition found, in this order, including those that the precedence of the result hides.",
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "corpus-unusable",
+                  "corpus-defect",
+                  "session-failed",
+                  "execution-error",
+                  "support-conflict",
+                  "no-judged-checks",
+                  "stale-declaration",
+                  "missing-evidence",
+                  "unresolved-mismatch"
+                ]
+              }
+            }
+          },
+          "additionalProperties": false,
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "result": {
+                    "const": "success"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "exit_code": {
+                    "const": 0
+                  },
+                  "reasons": {
+                    "maxItems": 0
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "result": {
+                    "const": "failure"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "exit_code": {
+                    "const": 1
+                  },
+                  "reasons": {
+                    "minItems": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "result": {
+                    "const": "mismatch"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "exit_code": {
+                    "const": 3
+                  },
+                  "reasons": {
+                    "items": {
+                      "const": "unresolved-mismatch"
+                    },
+                    "minItems": 1
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "coverage": {
+          "description": "The checks of the run. selected is the sum of the next four, and judged the sum of the last three.",
+          "type": "object",
+          "required": [
+            "selected",
+            "common",
+            "definition_changed",
+            "definition_conflict",
+            "partial",
+            "judged",
+            "shared_judged",
+            "judged_not_by_all",
+            "judged_not_common"
+          ],
+          "properties": {
+            "selected": {
+              "$ref": "#/$defs/count"
+            },
+            "common": {
+              "$ref": "#/$defs/count"
+            },
+            "definition_changed": {
+              "$ref": "#/$defs/count"
+            },
+            "definition_conflict": {
+              "$ref": "#/$defs/count"
+            },
+            "partial": {
+              "$ref": "#/$defs/count"
+            },
+            "judged": {
+              "$ref": "#/$defs/count"
+            },
+            "shared_judged": {
+              "$ref": "#/$defs/count"
+            },
+            "judged_not_by_all": {
+              "description": "Judged by this run, in common entries that another run did not judge.",
+              "$ref": "#/$defs/count"
+            },
+            "judged_not_common": {
+              "description": "Judged by this run, in entries that are not common.",
+              "$ref": "#/$defs/count"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "session": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "counts": {
+            "type": "null"
+          },
+          "adapter": {
+            "type": "null"
+          },
+          "implementation": {
+            "type": "null"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "counts": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "entry": {
+      "description": "One pair of check ID and definition digest.",
+      "type": "object",
+      "required": [
+        "check_id",
+        "digest",
+        "matching",
+        "conflicts",
+        "support",
+        "shared",
+        "runs"
+      ],
+      "properties": {
+        "check_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]{0,15}\\.[a-z][a-z0-9]{0,15}\\.[0-9]{6}/[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+        },
+        "digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "matching": {
+          "enum": [
+            "common",
+            "definition-changed",
+            "definition-conflict",
+            "partial"
+          ]
+        },
+        "conflicts": {
+          "description": "The members of the definition that differ although the digests are equal.",
+          "type": "array",
+          "items": {
+            "enum": [
+              "standard",
+              "request",
+              "requires",
+              "expect"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "support": {
+          "description": "Null for an entry that is not common.",
+          "enum": [
+            "same",
+            "different",
+            "undetermined",
+            null
+          ]
+        },
+        "shared": {
+          "description": "Null unless every run judged the check.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/shared"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "change": {
+          "$ref": "#/$defs/change"
+        },
+        "runs": {
+          "description": "One record for each run, in the order of runs.",
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/$defs/record"
+          },
+          "contains": {
+            "properties": {
+              "state": {
+                "const": "present"
+              }
+            }
+          }
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "matching": {
+                "const": "common"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "support": {
+                "type": "string"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "support": {
+                "type": "null"
+              },
+              "shared": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "matching": {
+                "const": "definition-conflict"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "conflicts": {
+                "minItems": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "conflicts": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "record": {
+      "type": "object",
+      "required": [
+        "state"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "present",
+            "other-definition",
+            "missing"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "present"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/present"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "other-definition"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/other_definition"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "missing"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/missing"
+          }
+        }
+      ]
+    },
+    "present": {
+      "description": "The run has the check with this digest.",
+      "type": "object",
+      "required": [
+        "state",
+        "pointer",
+        "lifecycle",
+        "execution",
+        "verdict",
+        "reason_match",
+        "disposition"
+      ],
+      "properties": {
+        "state": {
+          "const": "present"
+        },
+        "pointer": {
+          "description": "The RFC 6901 JSON Pointer of the check in the report.",
+          "type": "string",
+          "pattern": "^/implementations/0/checks/(0|[1-9][0-9]*)$"
+        },
+        "lifecycle": {
+          "enum": [
+            "active",
+            "deprecated"
+          ]
+        },
+        "execution": {
+          "enum": [
+            "completed",
+            "unsupported",
+            "not-applicable",
+            "bad-request",
+            "protocol-error",
+            "crashed",
+            "timeout",
+            "harness-error",
+            "not-run"
+          ]
+        },
+        "verdict": {
+          "enum": [
+            "pass",
+            "fail",
+            "not-applicable",
+            "unsupported",
+            "error"
+          ]
+        },
+        "reason_match": {
+          "enum": [
+            "exact",
+            "ancestor",
+            "mismatch",
+            "unavailable",
+            null
+          ]
+        },
+        "disposition": {
+          "description": "Null unless the verdict is fail.",
+          "enum": [
+            "known",
+            "unresolved",
+            null
+          ]
+        },
+        "unsupported": {
+          "description": "Only for the verdict unsupported.",
+          "type": "object",
+          "required": [
+            "cause",
+            "limit",
+            "undeclared_limit",
+            "support_conflict"
+          ],
+          "properties": {
+            "cause": {
+              "description": "The cause that the adapter reported, or null when Probe decided it from the handshake.",
+              "enum": [
+                "standard",
+                "configuration",
+                "request",
+                "limit",
+                null
+              ]
+            },
+            "limit": {
+              "description": "The declared limit that the adapter named, or null.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/key"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "undeclared_limit": {
+              "type": "boolean"
+            },
+            "support_conflict": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "observation": {
+          "description": "The observation as the report records it. Present only for a shared judged check whose observations are not identical.",
+          "type": "object",
+          "required": [
+            "outcome"
+          ],
+          "properties": {
+            "outcome": {
+              "enum": [
+                "accept",
+                "reject"
+              ]
+            }
+          }
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "verdict": {
+                "const": "unsupported"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "unsupported"
+            ]
+          },
+          "else": {
+            "properties": {
+              "unsupported": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "verdict": {
+                "const": "fail"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "disposition": {
+                "type": "string"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "disposition": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "verdict": {
+                "const": "pass"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "reason_match": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "verdict": {
+                "enum": [
+                  "pass",
+                  "fail"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "execution": {
+                "const": "completed"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "execution": {
+                "not": {
+                  "const": "completed"
+                }
+              },
+              "observation": false
+            }
+          }
+        }
+      ]
+    },
+    "other_definition": {
+      "description": "The run has the check with another digest, which is an entry of its own.",
+      "type": "object",
+      "required": [
+        "state"
+      ],
+      "properties": {
+        "state": {
+          "const": "other-definition"
+        }
+      },
+      "additionalProperties": false
+    },
+    "missing": {
+      "description": "The run does not have the check.",
+      "type": "object",
+      "required": [
+        "state",
+        "reason",
+        "exclusion"
+      ],
+      "properties": {
+        "state": {
+          "const": "missing"
+        },
+        "reason": {
+          "enum": [
+            "collection-unusable",
+            "case-excluded",
+            "case-not-named",
+            "case-changed",
+            "assertion-left-out",
+            "not-recorded"
+          ]
+        },
+        "exclusion": {
+          "description": "Why the run excluded the case, null for every other reason.",
+          "enum": [
+            "deprecated",
+            "invalid",
+            "corpus-defect",
+            "unsupported",
+            null
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "reason": {
+            "const": "case-excluded"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "exclusion": {
+            "type": "string"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "exclusion": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    "shared": {
+      "description": "The comparison of a check that every run judged.",
+      "type": "object",
+      "required": [
+        "verdict",
+        "observation",
+        "reason_match",
+        "disposition",
+        "groups"
+      ],
+      "properties": {
+        "verdict": {
+          "enum": [
+            "all-pass",
+            "all-fail",
+            "mixed"
+          ]
+        },
+        "observation": {
+          "enum": [
+            "identical",
+            "reason-only",
+            "different"
+          ]
+        },
+        "reason_match": {
+          "description": "Null when a run has none.",
+          "enum": [
+            "same",
+            "different",
+            null
+          ]
+        },
+        "disposition": {
+          "description": "Null when a run passed.",
+          "enum": [
+            "same",
+            "different",
+            null
+          ]
+        },
+        "groups": {
+          "description": "The runs, as indexes of runs, that made the same observation. None of the groups is marked as correct or as a majority.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/$defs/count"
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "change": {
+      "description": "The change from the baseline to the candidate. Only in a baseline comparison.",
+      "type": "object",
+      "required": [
+        "change",
+        "cause",
+        "reason_match",
+        "disposition"
+      ],
+      "properties": {
+        "change": {
+          "enum": [
+            "regression",
+            "improvement",
+            "unchanged",
+            "support-lost",
+            "support-gained",
+            "support-changed",
+            "not-judged",
+            "incomparable"
+          ]
+        },
+        "cause": {
+          "description": "Why the entry is incomparable, null for every other change.",
+          "enum": [
+            "definition-conflict",
+            "definition-changed",
+            "check-missing",
+            "execution-error",
+            null
+          ]
+        },
+        "reason_match": {
+          "description": "Null without a difference.",
+          "enum": [
+            "more-specific",
+            "less-specific",
+            "changed",
+            null
+          ]
+        },
+        "disposition": {
+          "description": "Null without a difference.",
+          "enum": [
+            "now-known",
+            "no-longer-known",
+            null
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "change": {
+            "const": "incomparable"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cause": {
+            "type": "string"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "cause": {
+            "type": "null"
+          }
+        }
+      }
+    }
+  }
+}

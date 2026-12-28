@@ -517,7 +517,7 @@ the same, and, for version 2, a known-defect document with the same
 them before you use them. The [replay](replay.md) specification defines which
 of this evidence can be verified, and what a report does not record. The
 [report comparison](report-comparison.md) specification defines how reports of
-different runs can be compared.
+different runs are compared.
 
 ## Versioning and compatibility
 
