@@ -1,0 +1,41 @@
+{
+  "schema": "urn:opentlv:probe:schema:workload:1",
+  "name": "synthetic messages mix",
+  "digest": "sha256:4320b44ac5cb8458755664badb6bcbb4f232f325fa8506eb729e26db1fa1b746",
+  "definition": {
+    "operation": {
+      "standard": null,
+      "request": {
+        "operation": "decode",
+        "strictness": "strict",
+        "view": "sequence"
+      },
+      "semantics": "Decode one message and visit every element in order. The tag and the value of each element are read and not copied."
+    },
+    "outcome": "accept",
+    "inputs": [
+      {
+        "sha256": "6d49aa954e32f5ae364d1d2771432c288ae6dd1561970d25aa4791895200ec5e",
+        "bytes": 4096,
+        "configuration": null,
+        "check": null
+      },
+      {
+        "sha256": "8666ac31abc89e381348d00d0d0ebdaab4779736c16cc7614cb516011416ca19",
+        "bytes": 2048,
+        "configuration": null,
+        "check": null
+      }
+    ],
+    "warm_up": 1,
+    "repetitions": 250000,
+    "operations": 500000,
+    "bytes": 1536000000,
+    "region": {
+      "loop": true,
+      "setup": true,
+      "result_read": false,
+      "release": true
+    }
+  }
+}

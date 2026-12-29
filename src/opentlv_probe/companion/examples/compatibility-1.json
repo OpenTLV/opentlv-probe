@@ -1,0 +1,499 @@
+{
+  "estimates": [
+    {
+      "name": "supported",
+      "profile": "all-events.json",
+      "calibration": "two-events.json",
+      "patch": [],
+      "reasons": [],
+      "nj_per_operation": "4000"
+    },
+    {
+      "name": "unused-event-not-recorded",
+      "profile": "not-recorded.json",
+      "calibration": "two-events.json",
+      "patch": [],
+      "reasons": [],
+      "nj_per_operation": "5300"
+    },
+    {
+      "name": "insufficient-calibration",
+      "profile": "all-events.json",
+      "calibration": "minimal.json",
+      "patch": [],
+      "reasons": [
+        "calibration-insufficient",
+        "workload-range"
+      ],
+      "nj_per_operation": null
+    },
+    {
+      "name": "other-architecture",
+      "profile": "all-events.json",
+      "calibration": "two-events.json",
+      "patch": [
+        {
+          "op": "replace",
+          "path": "/platform/architecture",
+          "value": "aarch64"
+        }
+      ],
+      "reasons": [
+        "platform"
+      ],
+      "nj_per_operation": null
+    },
+    {
+      "name": "other-valgrind",
+      "profile": "all-events.json",
+      "calibration": "two-events.json",
+      "patch": [
+        {
+          "op": "replace",
+          "path": "/valgrind/version",
+          "value": "3.26.0"
+        }
+      ],
+      "reasons": [
+        "valgrind-version"
+      ],
+      "nj_per_operation": null
+    },
+    {
+      "name": "other-cache",
+      "profile": "all-events.json",
+      "calibration": "two-events.json",
+      "patch": [
+        {
+          "op": "replace",
+          "path": "/valgrind/cache_simulation/ll/size",
+          "value": 16777216
+        }
+      ],
+      "reasons": [
+        "simulation-settings"
+      ],
+      "nj_per_operation": null
+    },
+    {
+      "name": "required-event-not-recorded",
+      "profile": "all-events.json",
+      "calibration": "two-events.json",
+      "patch": [
+        {
+          "op": "replace",
+          "path": "/events/Dr",
+          "value": {
+            "status": "not-recorded"
+          }
+        }
+      ],
+      "reasons": [
+        "event-unavailable"
+      ],
+      "nj_per_operation": null
+    },
+    {
+      "name": "counted-zero-is-no-gap",
+      "profile": "all-events.json",
+      "calibration": "two-events.json",
+      "patch": [
+        {
+          "op": "replace",
+          "path": "/events/Dr/count",
+          "value": 0
+        },
+        {
+          "op": "replace",
+          "path": "/events/D1mr/count",
+          "value": 0
+        },
+        {
+          "op": "replace",
+          "path": "/events/DLmr/count",
+          "value": 0
+        }
+      ],
+      "reasons": [
+        "workload-range"
+      ],
+      "nj_per_operation": null
+    },
+    {
+      "name": "other-outcome",
+      "profile": "all-events.json",
+      "calibration": "two-events.json",
+      "patch": [
+        {
+          "op": "replace",
+          "path": "/workload",
+          "value": {
+            "schema": "urn:opentlv:probe:schema:workload:1",
+            "name": "synthetic messages mix",
+            "digest": "sha256:aa946c452c0a72562a78484d4ffc5da365aba413fe9a952cc87c42d89fff9ee0",
+            "definition": {
+              "operation": {
+                "standard": null,
+                "request": {
+                  "operation": "decode",
+                  "strictness": "strict",
+                  "view": "sequence"
+                },
+                "semantics": "Decode one message and visit every element in order. The tag and the value of each element are read and not copied."
+              },
+              "outcome": "reject",
+              "inputs": [
+                {
+                  "sha256": "6d49aa954e32f5ae364d1d2771432c288ae6dd1561970d25aa4791895200ec5e",
+                  "bytes": 4096,
+                  "configuration": null,
+                  "check": null
+                },
+                {
+                  "sha256": "8666ac31abc89e381348d00d0d0ebdaab4779736c16cc7614cb516011416ca19",
+                  "bytes": 2048,
+                  "configuration": null,
+                  "check": null
+                }
+              ],
+              "warm_up": 1,
+              "repetitions": 250000,
+              "operations": 500000,
+              "bytes": 1536000000,
+              "region": {
+                "loop": true,
+                "setup": true,
+                "result_read": false,
+                "release": true
+              }
+            }
+          }
+        }
+      ],
+      "reasons": [
+        "workload-domain"
+      ],
+      "nj_per_operation": null
+    },
+    {
+      "name": "other-semantics",
+      "profile": "all-events.json",
+      "calibration": "two-events.json",
+      "patch": [
+        {
+          "op": "replace",
+          "path": "/workload",
+          "value": {
+            "schema": "urn:opentlv:probe:schema:workload:1",
+            "name": "synthetic messages mix",
+            "digest": "sha256:1cc9cf52ce3191034cf4a3f2f454916b87efb550aea9b1ddf4a9b7d7cd9509a5",
+            "definition": {
+              "operation": {
+                "standard": null,
+                "request": {
+                  "operation": "decode",
+                  "strictness": "strict",
+                  "view": "sequence"
+                },
+                "semantics": "Decode one message and copy every value."
+              },
+              "outcome": "accept",
+              "inputs": [
+                {
+                  "sha256": "6d49aa954e32f5ae364d1d2771432c288ae6dd1561970d25aa4791895200ec5e",
+                  "bytes": 4096,
+                  "configuration": null,
+                  "check": null
+                },
+                {
+                  "sha256": "8666ac31abc89e381348d00d0d0ebdaab4779736c16cc7614cb516011416ca19",
+                  "bytes": 2048,
+                  "configuration": null,
+                  "check": null
+                }
+              ],
+              "warm_up": 1,
+              "repetitions": 250000,
+              "operations": 500000,
+              "bytes": 1536000000,
+              "region": {
+                "loop": true,
+                "setup": true,
+                "result_read": false,
+                "release": true
+              }
+            }
+          }
+        }
+      ],
+      "reasons": [
+        "workload-domain"
+      ],
+      "nj_per_operation": null
+    },
+    {
+      "name": "other-region",
+      "profile": "all-events.json",
+      "calibration": "two-events.json",
+      "patch": [
+        {
+          "op": "replace",
+          "path": "/workload",
+          "value": {
+            "schema": "urn:opentlv:probe:schema:workload:1",
+            "name": "synthetic messages mix",
+            "digest": "sha256:1b9ae7662ca5aa0abe0910d6df3dec1272c74d46ac9424dead550cf1a69cf74f",
+            "definition": {
+              "operation": {
+                "standard": null,
+                "request": {
+                  "operation": "decode",
+                  "strictness": "strict",
+                  "view": "sequence"
+                },
+                "semantics": "Decode one message and visit every element in order. The tag and the value of each element are read and not copied."
+              },
+              "outcome": "accept",
+              "inputs": [
+                {
+                  "sha256": "6d49aa954e32f5ae364d1d2771432c288ae6dd1561970d25aa4791895200ec5e",
+                  "bytes": 4096,
+                  "configuration": null,
+                  "check": null
+                },
+                {
+                  "sha256": "8666ac31abc89e381348d00d0d0ebdaab4779736c16cc7614cb516011416ca19",
+                  "bytes": 2048,
+                  "configuration": null,
+                  "check": null
+                }
+              ],
+              "warm_up": 1,
+              "repetitions": 250000,
+              "operations": 500000,
+              "bytes": 1536000000,
+              "region": {
+                "loop": true,
+                "setup": false,
+                "result_read": false,
+                "release": true
+              }
+            }
+          }
+        }
+      ],
+      "reasons": [
+        "workload-domain"
+      ],
+      "nj_per_operation": null
+    },
+    {
+      "name": "too-many-instructions",
+      "profile": "all-events.json",
+      "calibration": "two-events.json",
+      "patch": [
+        {
+          "op": "replace",
+          "path": "/events/Ir/count",
+          "value": 14000500000
+        },
+        {
+          "op": "replace",
+          "path": "/events/Dr/count",
+          "value": 3500500000
+        }
+      ],
+      "reasons": [
+        "workload-range"
+      ],
+      "nj_per_operation": null
+    },
+    {
+      "name": "several-reasons",
+      "profile": "ir-only.json",
+      "calibration": "two-events.json",
+      "patch": [],
+      "reasons": [
+        "simulation-settings",
+        "event-unavailable",
+        "workload-domain"
+      ],
+      "nj_per_operation": null
+    }
+  ],
+  "comparisons": [
+    {
+      "name": "implementations",
+      "first": "all-events.json",
+      "second": "not-recorded.json",
+      "patch": [],
+      "reasons": []
+    },
+    {
+      "name": "other-compiler",
+      "first": "all-events.json",
+      "second": "all-events.json",
+      "patch": [
+        {
+          "op": "replace",
+          "path": "/build/compiler/version",
+          "value": "14.2.0"
+        },
+        {
+          "op": "replace",
+          "path": "/build/sha256",
+          "value": "caa557f5c5916c9dfe1713ee3495117ec31bd617d13be1405b676dbe3fbac043"
+        }
+      ],
+      "reasons": []
+    },
+    {
+      "name": "renamed-workload",
+      "first": "all-events.json",
+      "second": "all-events.json",
+      "patch": [
+        {
+          "op": "replace",
+          "path": "/workload/name",
+          "value": "another name"
+        }
+      ],
+      "reasons": []
+    },
+    {
+      "name": "other-warm-up",
+      "first": "all-events.json",
+      "second": "all-events.json",
+      "patch": [
+        {
+          "op": "replace",
+          "path": "/workload",
+          "value": {
+            "schema": "urn:opentlv:probe:schema:workload:1",
+            "name": "synthetic messages mix",
+            "digest": "sha256:db2b56b39eb7832151b36f510a25d4e8a47d74f25d42f8393ef22efbffe88caa",
+            "definition": {
+              "operation": {
+                "standard": null,
+                "request": {
+                  "operation": "decode",
+                  "strictness": "strict",
+                  "view": "sequence"
+                },
+                "semantics": "Decode one message and visit every element in order. The tag and the value of each element are read and not copied."
+              },
+              "outcome": "accept",
+              "inputs": [
+                {
+                  "sha256": "6d49aa954e32f5ae364d1d2771432c288ae6dd1561970d25aa4791895200ec5e",
+                  "bytes": 4096,
+                  "configuration": null,
+                  "check": null
+                },
+                {
+                  "sha256": "8666ac31abc89e381348d00d0d0ebdaab4779736c16cc7614cb516011416ca19",
+                  "bytes": 2048,
+                  "configuration": null,
+                  "check": null
+                }
+              ],
+              "warm_up": 0,
+              "repetitions": 250000,
+              "operations": 500000,
+              "bytes": 1536000000,
+              "region": {
+                "loop": true,
+                "setup": true,
+                "result_read": false,
+                "release": true
+              }
+            }
+          }
+        }
+      ],
+      "reasons": [
+        "workload"
+      ]
+    },
+    {
+      "name": "other-order",
+      "first": "all-events.json",
+      "second": "all-events.json",
+      "patch": [
+        {
+          "op": "replace",
+          "path": "/workload",
+          "value": {
+            "schema": "urn:opentlv:probe:schema:workload:1",
+            "name": "synthetic messages mix",
+            "digest": "sha256:113f7ae53f9effe426e4b85079787dd3f022a9cee039ccbb706775ec62b3fa8f",
+            "definition": {
+              "operation": {
+                "standard": null,
+                "request": {
+                  "operation": "decode",
+                  "strictness": "strict",
+                  "view": "sequence"
+                },
+                "semantics": "Decode one message and visit every element in order. The tag and the value of each element are read and not copied."
+              },
+              "outcome": "accept",
+              "inputs": [
+                {
+                  "sha256": "8666ac31abc89e381348d00d0d0ebdaab4779736c16cc7614cb516011416ca19",
+                  "bytes": 2048,
+                  "configuration": null,
+                  "check": null
+                },
+                {
+                  "sha256": "6d49aa954e32f5ae364d1d2771432c288ae6dd1561970d25aa4791895200ec5e",
+                  "bytes": 4096,
+                  "configuration": null,
+                  "check": null
+                }
+              ],
+              "warm_up": 1,
+              "repetitions": 250000,
+              "operations": 500000,
+              "bytes": 1536000000,
+              "region": {
+                "loop": true,
+                "setup": true,
+                "result_read": false,
+                "release": true
+              }
+            }
+          }
+        }
+      ],
+      "reasons": [
+        "workload"
+      ]
+    },
+    {
+      "name": "other-system",
+      "first": "all-events.json",
+      "second": "all-events.json",
+      "patch": [
+        {
+          "op": "replace",
+          "path": "/platform/system",
+          "value": "freebsd"
+        }
+      ],
+      "reasons": [
+        "platform"
+      ]
+    },
+    {
+      "name": "without-simulation",
+      "first": "all-events.json",
+      "second": "ir-only.json",
+      "patch": [],
+      "reasons": [
+        "workload",
+        "simulation-settings"
+      ]
+    }
+  ]
+}

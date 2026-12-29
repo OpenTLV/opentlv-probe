@@ -1,0 +1,663 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:opentlv:probe:schema:callgrind-profile:1",
+  "title": "OpenTLV Probe Callgrind profile, version 1",
+  "description": "Event counts that Callgrind made for one workload and one build, as a companion of a run. It is no conformance report and has no energy. Rules that a schema cannot express are in docs/energy-evidence.md.",
+  "$ref": "#/$defs/profile",
+  "$defs": {
+    "profile": {
+      "description": "The event counts of one implementation for one execution of the measured region of one workload.",
+      "type": "object",
+      "required": [
+        "schema",
+        "workload",
+        "source",
+        "implementation",
+        "build",
+        "platform",
+        "valgrind",
+        "events"
+      ],
+      "properties": {
+        "schema": {
+          "const": "urn:opentlv:probe:schema:callgrind-profile:1"
+        },
+        "workload": {
+          "$ref": "#/$defs/workload"
+        },
+        "source": {
+          "description": "Where the counts come from.",
+          "type": "object",
+          "required": [
+            "run",
+            "collector",
+            "raw_sha256",
+            "report"
+          ],
+          "properties": {
+            "run": {
+              "description": "The run of the collector, as an opaque reference.",
+              "$ref": "#/$defs/label"
+            },
+            "collector": {
+              "description": "The program that ran Callgrind and wrote this document.",
+              "$ref": "#/$defs/identity"
+            },
+            "raw_sha256": {
+              "description": "The SHA-256 of the Callgrind output file with the counts.",
+              "$ref": "#/$defs/sha256"
+            },
+            "report": {
+              "description": "The conformance report of the same implementation, or null when there is none.",
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "description": "A saved report.",
+                  "type": "object",
+                  "required": [
+                    "schema",
+                    "sha256"
+                  ],
+                  "properties": {
+                    "schema": {
+                      "type": "string",
+                      "pattern": "^urn:opentlv:probe:schema:report:[1-9][0-9]*$"
+                    },
+                    "sha256": {
+                      "$ref": "#/$defs/sha256"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "implementation": {
+          "description": "The implementation, as its adapter handshake identifies it.",
+          "$ref": "#/$defs/identity"
+        },
+        "build": {
+          "description": "The measured build.",
+          "type": "object",
+          "required": [
+            "sha256",
+            "compiler",
+            "options"
+          ],
+          "properties": {
+            "sha256": {
+              "description": "The SHA-256 of the executable or library file with the measured code.",
+              "$ref": "#/$defs/sha256"
+            },
+            "compiler": {
+              "description": "The compiler.",
+              "type": "object",
+              "required": [
+                "name",
+                "version"
+              ],
+              "properties": {
+                "name": {
+                  "$ref": "#/$defs/label"
+                },
+                "version": {
+                  "$ref": "#/$defs/label"
+                }
+              },
+              "additionalProperties": false
+            },
+            "options": {
+              "description": "The options that affect the generated code, in command-line order.",
+              "type": "array",
+              "maxItems": 256,
+              "items": {
+                "$ref": "#/$defs/label"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "platform": {
+          "description": "The platform that the build is for and that Callgrind ran on.",
+          "$ref": "#/$defs/platform"
+        },
+        "valgrind": {
+          "$ref": "#/$defs/valgrind"
+        },
+        "events": {
+          "$ref": "#/$defs/events"
+        }
+      },
+      "additionalProperties": false
+    },
+    "platform": {
+      "description": "A platform.",
+      "type": "object",
+      "required": [
+        "architecture",
+        "system"
+      ],
+      "properties": {
+        "architecture": {
+          "description": "The machine name in lowercase, as uname -m prints it, such as x86_64 or aarch64.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$"
+        },
+        "system": {
+          "description": "The system name in lowercase, as uname -s prints it, such as linux.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "valgrind": {
+      "description": "The version of Valgrind and the settings that affect which events Callgrind counts and how.",
+      "type": "object",
+      "required": [
+        "version",
+        "cache_simulation",
+        "branch_simulation"
+      ],
+      "properties": {
+        "version": {
+          "description": "The version without the prefix, such as 3.22.0.",
+          "type": "string",
+          "pattern": "^[0-9]+(\\.[0-9]+){1,2}([.-][A-Za-z0-9.-]{1,32})?$"
+        },
+        "cache_simulation": {
+          "description": "null without --cache-sim=yes, otherwise the simulated caches.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "description": "The simulated caches.",
+              "type": "object",
+              "required": [
+                "i1",
+                "d1",
+                "ll",
+                "hardware_prefetch"
+              ],
+              "properties": {
+                "i1": {
+                  "$ref": "#/$defs/cache"
+                },
+                "d1": {
+                  "$ref": "#/$defs/cache"
+                },
+                "ll": {
+                  "$ref": "#/$defs/cache"
+                },
+                "hardware_prefetch": {
+                  "description": "Whether --simulate-hwpref=yes was given.",
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "branch_simulation": {
+          "description": "Whether --branch-sim=yes was given.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "cache": {
+      "description": "One simulated cache.",
+      "type": "object",
+      "required": [
+        "size",
+        "associativity",
+        "line_size"
+      ],
+      "properties": {
+        "size": {
+          "description": "The size in bytes.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "associativity": {
+          "description": "The number of ways.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "line_size": {
+          "description": "The line size in bytes.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "additionalProperties": false
+    },
+    "events": {
+      "description": "Every event that this version knows. An event is never left out.",
+      "type": "object",
+      "required": [
+        "Ir",
+        "Dr",
+        "Dw",
+        "I1mr",
+        "D1mr",
+        "D1mw",
+        "ILmr",
+        "DLmr",
+        "DLmw",
+        "Bc",
+        "Bcm",
+        "Bi",
+        "Bim"
+      ],
+      "properties": {
+        "Ir": {
+          "$ref": "#/$defs/counted_ir"
+        },
+        "Dr": {
+          "$ref": "#/$defs/event"
+        },
+        "Dw": {
+          "$ref": "#/$defs/event"
+        },
+        "I1mr": {
+          "$ref": "#/$defs/event"
+        },
+        "D1mr": {
+          "$ref": "#/$defs/event"
+        },
+        "D1mw": {
+          "$ref": "#/$defs/event"
+        },
+        "ILmr": {
+          "$ref": "#/$defs/event"
+        },
+        "DLmr": {
+          "$ref": "#/$defs/event"
+        },
+        "DLmw": {
+          "$ref": "#/$defs/event"
+        },
+        "Bc": {
+          "$ref": "#/$defs/event"
+        },
+        "Bcm": {
+          "$ref": "#/$defs/event"
+        },
+        "Bi": {
+          "$ref": "#/$defs/event"
+        },
+        "Bim": {
+          "$ref": "#/$defs/event"
+        }
+      },
+      "additionalProperties": false
+    },
+    "counted_ir": {
+      "description": "The executed instructions. Callgrind always counts them, and a measured region is never empty.",
+      "type": "object",
+      "required": [
+        "status",
+        "count"
+      ],
+      "properties": {
+        "status": {
+          "const": "counted"
+        },
+        "count": {
+          "description": "The count.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "additionalProperties": false
+    },
+    "event": {
+      "description": "A count, including a count of zero, or the reason why there is none.",
+      "oneOf": [
+        {
+          "description": "Callgrind counted the event.",
+          "type": "object",
+          "required": [
+            "status",
+            "count"
+          ],
+          "properties": {
+            "status": {
+              "const": "counted"
+            },
+            "count": {
+              "description": "The count.",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "description": "disabled: the settings do not count the event. not-recorded: the settings count it, but the Callgrind output does not have it.",
+          "type": "object",
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "disabled",
+                "not-recorded"
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "workload": {
+      "description": "What is measured, independent of who measures it and how.",
+      "type": "object",
+      "required": [
+        "schema",
+        "name",
+        "digest",
+        "definition"
+      ],
+      "properties": {
+        "schema": {
+          "const": "urn:opentlv:probe:schema:workload:1"
+        },
+        "name": {
+          "description": "A name for people. It is not part of the identity.",
+          "$ref": "#/$defs/label"
+        },
+        "digest": {
+          "description": "The identity: the SHA-256 of the canonical JSON of the object with the members schema and definition.",
+          "$ref": "#/$defs/digest"
+        },
+        "definition": {
+          "$ref": "#/$defs/definition"
+        }
+      },
+      "additionalProperties": false
+    },
+    "definition": {
+      "description": "Everything that the digest covers, fixed before anything is measured.",
+      "type": "object",
+      "required": [
+        "operation",
+        "outcome",
+        "inputs",
+        "warm_up",
+        "repetitions",
+        "operations",
+        "bytes",
+        "region"
+      ],
+      "properties": {
+        "operation": {
+          "$ref": "#/$defs/operation"
+        },
+        "outcome": {
+          "$ref": "#/$defs/outcome"
+        },
+        "inputs": {
+          "description": "The ordered input mix. An input that occurs several times is listed several times.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10000,
+          "items": {
+            "$ref": "#/$defs/input"
+          }
+        },
+        "warm_up": {
+          "description": "How often the whole input mix is processed directly before the measured region.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "repetitions": {
+          "description": "How often the whole input mix is processed in the measured region.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "operations": {
+          "description": "The operations in the measured region: the number of inputs times the repetitions.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "bytes": {
+          "description": "The message bytes in the measured region: the bytes of all inputs times the repetitions.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "region": {
+          "$ref": "#/$defs/region"
+        }
+      },
+      "additionalProperties": false
+    },
+    "operation": {
+      "description": "One counted operation: one call of the library operation with one input.",
+      "type": "object",
+      "required": [
+        "standard",
+        "request",
+        "semantics"
+      ],
+      "properties": {
+        "standard": {
+          "description": "normative.standard of the Corpus cases, or null for an operation without a Corpus standard.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/standard"
+            }
+          ]
+        },
+        "request": {
+          "$ref": "#/$defs/request"
+        },
+        "semantics": {
+          "description": "What one operation does and which result it makes available, as one line of text. Any change of the text changes the identity.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "standard": {
+      "description": "The standard, as in the adapter protocol.",
+      "type": "object",
+      "required": [
+        "ref",
+        "rules"
+      ],
+      "properties": {
+        "ref": {
+          "type": "string",
+          "pattern": "^urn:opentlv:corpus:standard:[a-z]+:[1-9][0-9]*$"
+        },
+        "rules": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]{0,15}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "request": {
+      "description": "The request, as in the adapter protocol.",
+      "type": "object",
+      "required": [
+        "operation",
+        "strictness",
+        "view"
+      ],
+      "properties": {
+        "operation": {
+          "$ref": "#/$defs/key"
+        },
+        "strictness": {
+          "$ref": "#/$defs/key"
+        },
+        "view": {
+          "$ref": "#/$defs/key"
+        }
+      },
+      "additionalProperties": false
+    },
+    "outcome": {
+      "description": "The outcome of every operation. Acceptances and rejections are never mixed in one workload.",
+      "enum": [
+        "accept",
+        "reject"
+      ]
+    },
+    "input": {
+      "description": "One input of the mix.",
+      "type": "object",
+      "required": [
+        "sha256",
+        "bytes",
+        "configuration",
+        "check"
+      ],
+      "properties": {
+        "sha256": {
+          "description": "The SHA-256 of the encoded message: what a decoder reads or an encoder must produce.",
+          "$ref": "#/$defs/sha256"
+        },
+        "bytes": {
+          "description": "The length of the encoded message.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "configuration": {
+          "description": "normative.configuration of the case, or null when the operation has none.",
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "check": {
+          "description": "The Corpus check that the input belongs to, or null for an input that is not from the Corpus.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/check"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "check": {
+      "description": "A check ID and the definition digest of its case.",
+      "type": "object",
+      "required": [
+        "check_id",
+        "digest"
+      ],
+      "properties": {
+        "check_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]{0,15}\\.[a-z][a-z0-9]{0,15}\\.[0-9]{6}/[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+          "not": {
+            "pattern": "/[^/]{33}"
+          }
+        },
+        "digest": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "additionalProperties": false
+    },
+    "region": {
+      "description": "The work that the measured region has in addition to the operations. Process start, builds, adapter transport, validation of results, and rendering are always outside it.",
+      "type": "object",
+      "required": [
+        "loop",
+        "setup",
+        "result_read",
+        "release"
+      ],
+      "properties": {
+        "loop": {
+          "description": "The loop over the input mix and its repetitions.",
+          "type": "boolean"
+        },
+        "setup": {
+          "description": "Creating the reader, writer, or context that an operation uses.",
+          "type": "boolean"
+        },
+        "result_read": {
+          "description": "Reading the result of an operation, when the operation does not already do so.",
+          "type": "boolean"
+        },
+        "release": {
+          "description": "Releasing what an operation or its setup allocated.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "identity": {
+      "description": "A name and version, and a revision when the version alone does not identify it.",
+      "type": "object",
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/label"
+        },
+        "version": {
+          "$ref": "#/$defs/label"
+        },
+        "revision": {
+          "$ref": "#/$defs/label"
+        }
+      },
+      "additionalProperties": false
+    },
+    "label": {
+      "description": "One line of 1 to 128 characters.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    },
+    "key": {
+      "type": "string",
+      "maxLength": 32,
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

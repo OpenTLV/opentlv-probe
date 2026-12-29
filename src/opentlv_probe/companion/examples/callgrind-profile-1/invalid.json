@@ -1,0 +1,198 @@
+[
+  {
+    "name": "unsupported-version",
+    "rule": "Version 2 is not read",
+    "base": "all-events.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/schema",
+        "value": "urn:opentlv:probe:schema:callgrind-profile:2"
+      }
+    ],
+    "code": "profile.unsupported",
+    "pointer": "/schema"
+  },
+  {
+    "name": "missing-event",
+    "rule": "An event is never left out",
+    "base": "all-events.json",
+    "patch": [
+      {
+        "op": "remove",
+        "path": "/events/Dr"
+      }
+    ],
+    "code": "profile.invalid",
+    "pointer": "/events"
+  },
+  {
+    "name": "unknown-event",
+    "rule": "Version 1 has a closed list of events",
+    "base": "all-events.json",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/events/ILdmr",
+        "value": {
+          "status": "counted",
+          "count": 1
+        }
+      }
+    ],
+    "code": "profile.invalid",
+    "pointer": "/events"
+  },
+  {
+    "name": "count-without-status",
+    "rule": "A count states that it was counted",
+    "base": "all-events.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/events/Dr",
+        "value": {
+          "count": 0
+        }
+      }
+    ],
+    "code": "profile.invalid",
+    "pointer": "/events/Dr"
+  },
+  {
+    "name": "disabled-with-count",
+    "rule": "An event without a count has no number",
+    "base": "all-events.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/events/Dr",
+        "value": {
+          "status": "disabled",
+          "count": 0
+        }
+      }
+    ],
+    "code": "profile.invalid",
+    "pointer": "/events/Dr"
+  },
+  {
+    "name": "negative-count",
+    "rule": "A count is never negative",
+    "base": "all-events.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/events/Dr/count",
+        "value": -1
+      }
+    ],
+    "code": "profile.invalid",
+    "pointer": "/events/Dr"
+  },
+  {
+    "name": "no-instructions",
+    "rule": "A measured region is never empty",
+    "base": "all-events.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/events/Ir/count",
+        "value": 0
+      }
+    ],
+    "code": "profile.invalid",
+    "pointer": "/events/Ir/count"
+  },
+  {
+    "name": "instructions-unavailable",
+    "rule": "Callgrind always counts Ir",
+    "base": "all-events.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/events/Ir",
+        "value": {
+          "status": "not-recorded"
+        }
+      }
+    ],
+    "code": "profile.invalid",
+    "pointer": "/events/Ir/status"
+  },
+  {
+    "name": "energy-member",
+    "rule": "A profile has no energy",
+    "base": "all-events.json",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/energy_uj",
+        "value": 2000000
+      }
+    ],
+    "code": "profile.invalid",
+    "pointer": ""
+  },
+  {
+    "name": "workload-digest",
+    "rule": "The workload is valid itself",
+    "base": "all-events.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/workload/definition/warm_up",
+        "value": 2
+      }
+    ],
+    "code": "workload.digest",
+    "pointer": "/workload/digest"
+  },
+  {
+    "name": "disabled-although-enabled",
+    "rule": "The settings enable the event",
+    "base": "all-events.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/events/D1mr",
+        "value": {
+          "status": "disabled"
+        }
+      }
+    ],
+    "code": "profile.event",
+    "pointer": "/events/D1mr"
+  },
+  {
+    "name": "zero-although-disabled",
+    "rule": "A disabled event is not a count of zero",
+    "base": "ir-only.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/events/Bc",
+        "value": {
+          "status": "counted",
+          "count": 0
+        }
+      }
+    ],
+    "code": "profile.event",
+    "pointer": "/events/Bc"
+  },
+  {
+    "name": "more-misses-than-reads",
+    "rule": "An event has no more misses than accesses",
+    "base": "all-events.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/events/D1mr/count",
+        "value": 2500000001
+      }
+    ],
+    "code": "profile.count",
+    "pointer": "/events/D1mr"
+  }
+]

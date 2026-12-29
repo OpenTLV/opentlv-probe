@@ -102,6 +102,24 @@ path = [
   # Report comparison schema (JSON), which has no comment syntax. See
   # docs/report-comparison.md.
   "src/opentlv_probe/comparison/schemas/comparison-1.schema.json",
+  # Companion artifact schemas and examples (JSON), which have no comment
+  # syntax. See docs/workload.md and docs/energy-evidence.md.
+  "src/opentlv_probe/companion/examples/callgrind-profile-1/invalid.json",
+  "src/opentlv_probe/companion/examples/callgrind-profile-1/valid/all-events.json",
+  "src/opentlv_probe/companion/examples/callgrind-profile-1/valid/ir-only.json",
+  "src/opentlv_probe/companion/examples/callgrind-profile-1/valid/not-recorded.json",
+  "src/opentlv_probe/companion/examples/compatibility-1.json",
+  "src/opentlv_probe/companion/examples/energy-calibration-1/insufficient.json",
+  "src/opentlv_probe/companion/examples/energy-calibration-1/invalid.json",
+  "src/opentlv_probe/companion/examples/energy-calibration-1/valid/minimal.json",
+  "src/opentlv_probe/companion/examples/energy-calibration-1/valid/two-events.json",
+  "src/opentlv_probe/companion/examples/workload-1/invalid.json",
+  "src/opentlv_probe/companion/examples/workload-1/valid/corpus-accept.json",
+  "src/opentlv_probe/companion/examples/workload-1/valid/corpus-reject.json",
+  "src/opentlv_probe/companion/examples/workload-1/valid/synthetic.json",
+  "src/opentlv_probe/companion/schemas/callgrind-profile-1.schema.json",
+  "src/opentlv_probe/companion/schemas/energy-calibration-1.schema.json",
+  "src/opentlv_probe/companion/schemas/workload-1.schema.json",
 ]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Marek Cingel"

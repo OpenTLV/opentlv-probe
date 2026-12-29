@@ -1,0 +1,514 @@
+[
+  {
+    "name": "unsupported-version",
+    "rule": "Version 2 is not read",
+    "base": "two-events.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/schema",
+        "value": "urn:opentlv:probe:schema:energy-calibration:2"
+      }
+    ],
+    "code": "calibration.unsupported",
+    "pointer": "/schema"
+  },
+  {
+    "name": "instrumented-method",
+    "rule": "Neither a profiled run nor the duration of a job is a native measurement",
+    "base": "two-events.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/measurement/method",
+        "value": "ci-duration"
+      }
+    ],
+    "code": "calibration.invalid",
+    "pointer": "/measurement/method"
+  },
+  {
+    "name": "no-holdout",
+    "rule": "A model without a holdout sample has no error",
+    "base": "minimal.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/samples/1/role",
+        "value": "training"
+      }
+    ],
+    "code": "calibration.invalid",
+    "pointer": "/samples"
+  },
+  {
+    "name": "negative-coefficient",
+    "rule": "An event never saves energy",
+    "base": "two-events.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/model/coefficients/Dr",
+        "value": "-0.2"
+      }
+    ],
+    "code": "calibration.invalid",
+    "pointer": "/model/coefficients/Dr"
+  },
+  {
+    "name": "number-instead-of-text",
+    "rule": "Coefficients are exact decimal text",
+    "base": "two-events.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/model/coefficients/Dr",
+        "value": 1
+      }
+    ],
+    "code": "calibration.invalid",
+    "pointer": "/model/coefficients/Dr"
+  },
+  {
+    "name": "model-without-instructions",
+    "rule": "Ir is always a required event",
+    "base": "two-events.json",
+    "patch": [
+      {
+        "op": "remove",
+        "path": "/model/coefficients/Ir"
+      }
+    ],
+    "code": "calibration.invalid",
+    "pointer": "/model/coefficients"
+  },
+  {
+    "name": "sample-profile",
+    "rule": "The profile of each sample is valid itself",
+    "base": "two-events.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/samples/0/profile/events/Bi",
+        "value": {
+          "status": "disabled"
+        }
+      }
+    ],
+    "code": "profile.event",
+    "pointer": "/samples/0/profile/events/Bi"
+  },
+  {
+    "name": "sample-platform",
+    "rule": "Every sample is from the platform of the target",
+    "base": "two-events.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/samples/0/profile/platform/architecture",
+        "value": "aarch64"
+      }
+    ],
+    "code": "calibration.sample",
+    "pointer": "/samples/0/profile/platform"
+  },
+  {
+    "name": "sample-valgrind",
+    "rule": "Every sample has the same Valgrind version and settings",
+    "base": "two-events.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/samples/0/profile/valgrind/version",
+        "value": "3.26.0"
+      }
+    ],
+    "code": "calibration.sample",
+    "pointer": "/samples/0/profile/valgrind"
+  },
+  {
+    "name": "sample-event",
+    "rule": "Every sample counts every required event",
+    "base": "two-events.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/samples/0/profile/events/Dr",
+        "value": {
+          "status": "not-recorded"
+        }
+      }
+    ],
+    "code": "calibration.sample",
+    "pointer": "/samples/0/profile/events/Dr"
+  },
+  {
+    "name": "sample-domain",
+    "rule": "Every sample is in the domain",
+    "base": "two-events.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/samples/4/profile/workload",
+        "value": {
+          "schema": "urn:opentlv:probe:schema:workload:1",
+          "name": "synthetic messages h1",
+          "digest": "sha256:5b13c91354efbb414d9023c98828474e2751f56253a47c8350f8444fdc15276e",
+          "definition": {
+            "operation": {
+              "standard": null,
+              "request": {
+                "operation": "decode",
+                "strictness": "strict",
+                "view": "sequence"
+              },
+              "semantics": "Decode one message and visit every element in order. The tag and the value of each element are read and not copied."
+            },
+            "outcome": "reject",
+            "inputs": [
+              {
+                "sha256": "00060e2208f81ea5cd84682bef0c31066468a19157b9f401aef1e6b0dd38fa4c",
+                "bytes": 2048,
+                "configuration": null,
+                "check": null
+              }
+            ],
+            "warm_up": 1,
+            "repetitions": 400000,
+            "operations": 400000,
+            "bytes": 819200000,
+            "region": {
+              "loop": true,
+              "setup": true,
+              "result_read": false,
+              "release": true
+            }
+          }
+        }
+      }
+    ],
+    "code": "calibration.sample",
+    "pointer": "/samples/4/profile/workload/definition"
+  },
+  {
+    "name": "repeated-sample",
+    "rule": "No two samples have the same workload and build",
+    "base": "two-events.json",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/samples/-",
+        "value": {
+          "role": "holdout",
+          "profile": {
+            "schema": "urn:opentlv:probe:schema:callgrind-profile:1",
+            "workload": {
+              "schema": "urn:opentlv:probe:schema:workload:1",
+              "name": "synthetic messages h1",
+              "digest": "sha256:63ea3298c825a535b2e6236aa58989b48944c14aea47f425d15535d964ca2f77",
+              "definition": {
+                "operation": {
+                  "standard": null,
+                  "request": {
+                    "operation": "decode",
+                    "strictness": "strict",
+                    "view": "sequence"
+                  },
+                  "semantics": "Decode one message and visit every element in order. The tag and the value of each element are read and not copied."
+                },
+                "outcome": "accept",
+                "inputs": [
+                  {
+                    "sha256": "00060e2208f81ea5cd84682bef0c31066468a19157b9f401aef1e6b0dd38fa4c",
+                    "bytes": 2048,
+                    "configuration": null,
+                    "check": null
+                  }
+                ],
+                "warm_up": 1,
+                "repetitions": 400000,
+                "operations": 400000,
+                "bytes": 819200000,
+                "region": {
+                  "loop": true,
+                  "setup": true,
+                  "result_read": false,
+                  "release": true
+                }
+              }
+            },
+            "source": {
+              "run": "example-callgrind-h1",
+              "collector": {
+                "name": "example-collector",
+                "version": "1.0.0"
+              },
+              "raw_sha256": "909ea1aa7f32936cb025adf369d57afe4e8aa791143666184ae77c431f850f1d",
+              "report": null
+            },
+            "implementation": {
+              "name": "example-library",
+              "version": "2.4.1"
+            },
+            "build": {
+              "sha256": "e76fd27a6da3f4f904ce8d9aeb49b57b464237bb8c29c6ce015c248ed91d928b",
+              "compiler": {
+                "name": "gcc",
+                "version": "13.3.0"
+              },
+              "options": [
+                "-O2"
+              ]
+            },
+            "platform": {
+              "architecture": "x86_64",
+              "system": "linux"
+            },
+            "valgrind": {
+              "version": "3.22.0",
+              "cache_simulation": {
+                "i1": {
+                  "size": 32768,
+                  "associativity": 8,
+                  "line_size": 64
+                },
+                "d1": {
+                  "size": 32768,
+                  "associativity": 8,
+                  "line_size": 64
+                },
+                "ll": {
+                  "size": 8388608,
+                  "associativity": 16,
+                  "line_size": 64
+                },
+                "hardware_prefetch": false
+              },
+              "branch_simulation": true
+            },
+            "events": {
+              "Ir": {
+                "status": "counted",
+                "count": 4800000000
+              },
+              "Dr": {
+                "status": "counted",
+                "count": 720000000
+              },
+              "Dw": {
+                "status": "counted",
+                "count": 240000000
+              },
+              "I1mr": {
+                "status": "counted",
+                "count": 40
+              },
+              "D1mr": {
+                "status": "counted",
+                "count": 7200000
+              },
+              "D1mw": {
+                "status": "counted",
+                "count": 12
+              },
+              "ILmr": {
+                "status": "counted",
+                "count": 40
+              },
+              "DLmr": {
+                "status": "counted",
+                "count": 9
+              },
+              "DLmw": {
+                "status": "counted",
+                "count": 0
+              },
+              "Bc": {
+                "status": "counted",
+                "count": 480000000
+              },
+              "Bcm": {
+                "status": "counted",
+                "count": 40000
+              },
+              "Bi": {
+                "status": "counted",
+                "count": 0
+              },
+              "Bim": {
+                "status": "counted",
+                "count": 0
+              }
+            }
+          },
+          "source": {
+            "run": "example-native-h1",
+            "collector": {
+              "name": "example-collector",
+              "version": "1.0.0"
+            },
+            "raw_sha256": "9525af1d8941e7849cd2601992c52cbcb375cef6b08e62cd04644b061f295b64"
+          },
+          "readings": [
+            {
+              "executions": 10,
+              "duration_ns": 889920000,
+              "energy_uj": 10590048,
+              "idle_uj": 1779840
+            },
+            {
+              "executions": 10,
+              "duration_ns": 889920000,
+              "energy_uj": 10723536,
+              "idle_uj": 1779840
+            },
+            {
+              "executions": 10,
+              "duration_ns": 889920000,
+              "energy_uj": 10679040,
+              "idle_uj": 1779840
+            },
+            {
+              "executions": 10,
+              "duration_ns": 889920000,
+              "energy_uj": 10634544,
+              "idle_uj": 1779840
+            },
+            {
+              "executions": 10,
+              "duration_ns": 889920000,
+              "energy_uj": 10768032,
+              "idle_uj": 1779840
+            }
+          ]
+        }
+      }
+    ],
+    "code": "calibration.sample",
+    "pointer": "/samples/7/profile"
+  },
+  {
+    "name": "shared-input",
+    "rule": "A holdout workload has no input of a training workload",
+    "base": "two-events.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/samples/4/profile/workload",
+        "value": {
+          "schema": "urn:opentlv:probe:schema:workload:1",
+          "name": "synthetic messages h1",
+          "digest": "sha256:5f5003357fbd38d25d467c9dc8f0609ec3cb1cd4335b5705909b303758618723",
+          "definition": {
+            "operation": {
+              "standard": null,
+              "request": {
+                "operation": "decode",
+                "strictness": "strict",
+                "view": "sequence"
+              },
+              "semantics": "Decode one message and visit every element in order. The tag and the value of each element are read and not copied."
+            },
+            "outcome": "accept",
+            "inputs": [
+              {
+                "sha256": "00060e2208f81ea5cd84682bef0c31066468a19157b9f401aef1e6b0dd38fa4c",
+                "bytes": 2048,
+                "configuration": null,
+                "check": null
+              },
+              {
+                "sha256": "1f6c5b29aa75809edf340b19ced863de95cd683eaf044698aafb108a104ab41c",
+                "bytes": 1024,
+                "configuration": null,
+                "check": null
+              }
+            ],
+            "warm_up": 1,
+            "repetitions": 200000,
+            "operations": 400000,
+            "bytes": 614400000,
+            "region": {
+              "loop": true,
+              "setup": true,
+              "result_read": false,
+              "release": true
+            }
+          }
+        }
+      }
+    ],
+    "code": "calibration.split",
+    "pointer": "/samples/4"
+  },
+  {
+    "name": "missing-idle",
+    "rule": "The idle policy applies to every reading",
+    "base": "two-events.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/samples/0/readings/0/idle_uj",
+        "value": null
+      }
+    ],
+    "code": "calibration.reading",
+    "pointer": "/samples/0/readings/0/idle_uj"
+  },
+  {
+    "name": "idle-exceeds-energy",
+    "rule": "The energy without idle is positive",
+    "base": "two-events.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/samples/0/readings/0/idle_uj",
+        "value": 8092000
+      }
+    ],
+    "code": "calibration.reading",
+    "pointer": "/samples/0/readings/0/idle_uj"
+  },
+  {
+    "name": "changed-coefficient",
+    "rule": "The coefficients follow from the training samples",
+    "base": "two-events.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/model/coefficients/Dr",
+        "value": "0.19"
+      }
+    ],
+    "code": "calibration.fit",
+    "pointer": "/model/coefficients"
+  },
+  {
+    "name": "weak-baseline",
+    "rule": "The baseline follows from the training samples",
+    "base": "two-events.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/baseline/coefficient",
+        "value": "0.4"
+      }
+    ],
+    "code": "calibration.fit",
+    "pointer": "/baseline/coefficient"
+  },
+  {
+    "name": "understated-error",
+    "rule": "The error follows from the holdout samples",
+    "base": "two-events.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/model/max_error",
+        "value": "0.01"
+      }
+    ],
+    "code": "calibration.validation",
+    "pointer": "/model/max_error"
+  }
+]

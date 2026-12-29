@@ -1,0 +1,286 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:opentlv:probe:schema:workload:1",
+  "title": "OpenTLV Probe workload, version 1",
+  "description": "The identity of a measured workload, which event profiles, energy calibrations, and performance measurements share. That the counts and the digest agree with the definition cannot be expressed here. See docs/workload.md.",
+  "$ref": "#/$defs/workload",
+  "$defs": {
+    "workload": {
+      "description": "What is measured, independent of who measures it and how.",
+      "type": "object",
+      "required": [
+        "schema",
+        "name",
+        "digest",
+        "definition"
+      ],
+      "properties": {
+        "schema": {
+          "const": "urn:opentlv:probe:schema:workload:1"
+        },
+        "name": {
+          "description": "A name for people. It is not part of the identity.",
+          "$ref": "#/$defs/label"
+        },
+        "digest": {
+          "description": "The identity: the SHA-256 of the canonical JSON of the object with the members schema and definition.",
+          "$ref": "#/$defs/digest"
+        },
+        "definition": {
+          "$ref": "#/$defs/definition"
+        }
+      },
+      "additionalProperties": false
+    },
+    "definition": {
+      "description": "Everything that the digest covers, fixed before anything is measured.",
+      "type": "object",
+      "required": [
+        "operation",
+        "outcome",
+        "inputs",
+        "warm_up",
+        "repetitions",
+        "operations",
+        "bytes",
+        "region"
+      ],
+      "properties": {
+        "operation": {
+          "$ref": "#/$defs/operation"
+        },
+        "outcome": {
+          "$ref": "#/$defs/outcome"
+        },
+        "inputs": {
+          "description": "The ordered input mix. An input that occurs several times is listed several times.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10000,
+          "items": {
+            "$ref": "#/$defs/input"
+          }
+        },
+        "warm_up": {
+          "description": "How often the whole input mix is processed directly before the measured region.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "repetitions": {
+          "description": "How often the whole input mix is processed in the measured region.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "operations": {
+          "description": "The operations in the measured region: the number of inputs times the repetitions.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "bytes": {
+          "description": "The message bytes in the measured region: the bytes of all inputs times the repetitions.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "region": {
+          "$ref": "#/$defs/region"
+        }
+      },
+      "additionalProperties": false
+    },
+    "operation": {
+      "description": "One counted operation: one call of the library operation with one input.",
+      "type": "object",
+      "required": [
+        "standard",
+        "request",
+        "semantics"
+      ],
+      "properties": {
+        "standard": {
+          "description": "normative.standard of the Corpus cases, or null for an operation without a Corpus standard.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/standard"
+            }
+          ]
+        },
+        "request": {
+          "$ref": "#/$defs/request"
+        },
+        "semantics": {
+          "description": "What one operation does and which result it makes available, as one line of text. Any change of the text changes the identity.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "standard": {
+      "description": "The standard, as in the adapter protocol.",
+      "type": "object",
+      "required": [
+        "ref",
+        "rules"
+      ],
+      "properties": {
+        "ref": {
+          "type": "string",
+          "pattern": "^urn:opentlv:corpus:standard:[a-z]+:[1-9][0-9]*$"
+        },
+        "rules": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]{0,15}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "request": {
+      "description": "The request, as in the adapter protocol.",
+      "type": "object",
+      "required": [
+        "operation",
+        "strictness",
+        "view"
+      ],
+      "properties": {
+        "operation": {
+          "$ref": "#/$defs/key"
+        },
+        "strictness": {
+          "$ref": "#/$defs/key"
+        },
+        "view": {
+          "$ref": "#/$defs/key"
+        }
+      },
+      "additionalProperties": false
+    },
+    "outcome": {
+      "description": "The outcome of every operation. Acceptances and rejections are never mixed in one workload.",
+      "enum": [
+        "accept",
+        "reject"
+      ]
+    },
+    "input": {
+      "description": "One input of the mix.",
+      "type": "object",
+      "required": [
+        "sha256",
+        "bytes",
+        "configuration",
+        "check"
+      ],
+      "properties": {
+        "sha256": {
+          "description": "The SHA-256 of the encoded message: what a decoder reads or an encoder must produce.",
+          "$ref": "#/$defs/sha256"
+        },
+        "bytes": {
+          "description": "The length of the encoded message.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "configuration": {
+          "description": "normative.configuration of the case, or null when the operation has none.",
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "check": {
+          "description": "The Corpus check that the input belongs to, or null for an input that is not from the Corpus.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/check"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "check": {
+      "description": "A check ID and the definition digest of its case.",
+      "type": "object",
+      "required": [
+        "check_id",
+        "digest"
+      ],
+      "properties": {
+        "check_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]{0,15}\\.[a-z][a-z0-9]{0,15}\\.[0-9]{6}/[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+          "not": {
+            "pattern": "/[^/]{33}"
+          }
+        },
+        "digest": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "additionalProperties": false
+    },
+    "region": {
+      "description": "The work that the measured region has in addition to the operations. Process start, builds, adapter transport, validation of results, and rendering are always outside it.",
+      "type": "object",
+      "required": [
+        "loop",
+        "setup",
+        "result_read",
+        "release"
+      ],
+      "properties": {
+        "loop": {
+          "description": "The loop over the input mix and its repetitions.",
+          "type": "boolean"
+        },
+        "setup": {
+          "description": "Creating the reader, writer, or context that an operation uses.",
+          "type": "boolean"
+        },
+        "result_read": {
+          "description": "Reading the result of an operation, when the operation does not already do so.",
+          "type": "boolean"
+        },
+        "release": {
+          "description": "Releasing what an operation or its setup allocated.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "label": {
+      "description": "One line of 1 to 128 characters.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    },
+    "key": {
+      "type": "string",
+      "maxLength": 32,
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}
