@@ -6,7 +6,7 @@ SPDX-License-Identifier: MIT
 # Upgrade to the release-scoped Corpus
 
 Use Corpus commit `44a0a7e36f51ed8c184e5421658b55aca58b0a82` with Probe
-commit `cba714360db4924fa74be01b165f2cb7be41b165`. The pinned conformance inventory has 1,173 active cases and
+commit `b5349febe0e3ea05a9d6ae0d383b33e5fb4ef1f4`. The pinned conformance inventory has 1,173 active cases and
 1,596 checks. The workflow tests verify the 14 request counts independently
 and replay all 14 requests using the example collection and a scripted adapter.
 
