@@ -9,7 +9,8 @@ case and checks of invalid cases. It then runs one generic session, see
 `session`, with a plan that decides the support for each check from the
 handshake and requests only the applicable checks. It returns a
 `SessionResult` with an execution status for every check. It never compares
-an observation with an expectation.
+an observation with an expectation. `isolation` runs the same checks in more
+than one session, with the same safeguards and support decisions.
 """
 
 from __future__ import annotations
@@ -101,6 +102,45 @@ _DECISION_STATUS = {
 }
 
 
+def require_loaded(snapshot: Snapshot, checks: Sequence[Check]) -> tuple[Check, ...]:
+    """Return the checks if they may be executed; run it before any adapter starts.
+
+    Raises `ValueError` when a check is not exactly one of the checks of a
+    case that the snapshot loaded, or when its case is invalid.
+    """
+    checks = tuple(checks)
+    loaded: dict[str, tuple[Check, ...]] = {}
+    for check in checks:
+        case = snapshot.cases.get(check.case_id)
+        if case is None:
+            raise ValueError(f"check {check.check_id} is not a check of a loaded case of the snapshot")
+        if case.case_id not in loaded:
+            loaded[case.case_id] = case.checks()
+        if check not in loaded[case.case_id]:
+            raise ValueError(f"check {check.check_id} does not match an assertion of its loaded case")
+        if case.state is State.INVALID:
+            raise ValueError(f"check {check.check_id} belongs to an invalid case, which is never executed")
+    return checks
+
+
+def decide_support(case: Case, check: Check, handshake: Handshake) -> SupportDecision:
+    """Decide the support for a check of `case`, in a plan.
+
+    Raises `HandshakeRejected` when the declaration cannot be applied.
+    """
+    normative = case.document["normative"]
+    assert isinstance(normative, dict)
+    try:
+        return decide(check, handshake.declaration, normative["configuration"])
+    except InvalidDeclaration as error:
+        raise HandshakeRejected(str(error)) from None
+
+
+def not_requested(check: Check, decision: SupportDecision) -> CheckExecution:
+    """Return the execution of a check that the support decision excludes from the requests."""
+    return CheckExecution(check, _DECISION_STATUS[decision.applicability], decision, detail=decision.detail)
+
+
 def execute(
     command: AdapterCommand,
     snapshot: Snapshot,
@@ -117,32 +157,18 @@ def execute(
     of a loaded case, or when its case is invalid: invalid cases are never
     executed, whatever the selection.
     """
-    checks = tuple(checks)
-    loaded: dict[str, tuple[Check, ...]] = {}
-    for check in checks:
-        case = snapshot.cases.get(check.case_id)
-        if case is None:
-            raise ValueError(f"check {check.check_id} is not a check of a loaded case of the snapshot")
-        if case.case_id not in loaded:
-            loaded[case.case_id] = case.checks()
-        if check not in loaded[case.case_id]:
-            raise ValueError(f"check {check.check_id} does not match an assertion of its loaded case")
-        if case.state is State.INVALID:
-            raise ValueError(f"check {check.check_id} belongs to an invalid case, which is never executed")
-
+    checks = require_loaded(snapshot, checks)
     decisions: list[SupportDecision] = []
 
     def plan(handshake: Handshake) -> list[Subject]:
         subjects = []
         for check in checks:
             case = snapshot.cases[check.case_id]
-            normative = case.document["normative"]
-            assert isinstance(normative, dict)
             try:
-                decision = decide(check, handshake.declaration, normative["configuration"])
-            except InvalidDeclaration as error:
+                decision = decide_support(case, check, handshake)
+            except HandshakeRejected:
                 decisions.clear()
-                raise HandshakeRejected(str(error)) from None
+                raise
             if decision.applicability is Applicability.APPLICABLE:
                 subjects.append(subject(case, check))
             decisions.append(decision)
@@ -155,8 +181,7 @@ def execute(
         # Without a decision or an outcome, the session failed first.
         decision = decisions[index] if index < len(decisions) else None
         if decision is not None and decision.applicability is not Applicability.APPLICABLE:
-            status = _DECISION_STATUS[decision.applicability]
-            executions.append(CheckExecution(check, status, decision, detail=decision.detail))
+            executions.append(not_requested(check, decision))
             continue
         outcome = next(outcomes, None) if decision is not None else None
         if outcome is None or outcome.status is ExecutionStatus.NOT_RUN:

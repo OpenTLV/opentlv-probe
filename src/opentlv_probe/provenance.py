@@ -32,6 +32,9 @@ from .known_defects import KnownDefects, load_known_defects
 from .model import Case, Check, Collection, Defect, State
 from .reader import SavedReport
 from .reporting import (
+    GROUPED_REPORT_SCHEMA,
+    KNOWN_DEFECTS_REPORT_SCHEMA,
+    REPORT_SCHEMA,
     controls_record,
     declaration_record,
     file_record,
@@ -42,6 +45,10 @@ from .selection import SelectionPolicy, select
 from .session import AdapterCommand, ExecutionControls, ExecutionStatus
 from .snapshot import LOG_PATHS, REGISTRY_PATH, Snapshot, load_snapshot
 from .strictjson import JsonValue
+
+
+REPLAYABLE_SCHEMAS = (REPORT_SCHEMA, KNOWN_DEFECTS_REPORT_SCHEMA, GROUPED_REPORT_SCHEMA)
+"""The report versions whose replay is specified, whatever else the reader accepts."""
 
 
 class ItemState(StrEnum):
@@ -207,14 +214,16 @@ def preflight(
     replay. `command` and `controls` are those of the new run; without them,
     their informational items stay `unchecked`.
 
-    Raises `ValueError` for a report that is not valid or does not contain
-    the check, `SnapshotNotFound` when `corpus` is not a directory, and
+    Raises `ValueError` for a report that is not valid, has a version that
+    cannot be replayed yet, or does not contain the check, `SnapshotNotFound` when `corpus` is not a directory, and
     `InvalidKnownDefects` when the document has the recorded hash, but this
     Probe refuses it. Every other problem is an item.
     """
     document = source.document
     if document is None:
         raise ValueError("only a valid report can be replayed")
+    if document["schema"] not in REPLAYABLE_SCHEMAS:
+        raise ValueError("the version of the report cannot be replayed")
     sessions = document["implementations"]
     if check_id is not None and not any(item["check_id"] == check_id for part in sessions for item in part["checks"]):
         raise ValueError(f"the report has no check {check_id}")

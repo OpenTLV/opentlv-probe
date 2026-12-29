@@ -9,11 +9,12 @@ This document specifies how Probe can run the checks of one test execution in
 more than one adapter process, continue after a failed process, and limit the
 CPU time and memory of an adapter ([#85], part of [#52]).
 
-The [resource limits](#resource-limits), their [events](#limit-events), and the
-[cleanup](#cleanup) are implemented for a single session ([#86]), but only inside of
-Probe: no option of the command line and no name that `opentlv_probe` exports
-requests a limit yet, see [implementation](#implementation). [#87] implements the
-sessions and their evidence, and [#88] the options. Without these options, Probe
+The [resource limits](#resource-limits) and the [cleanup](#cleanup) of a session
+([#86]), and the [modes](#modes), the [transitions](#transitions), and the
+[session evidence](#session-evidence) in report version 4 ([#87]) are implemented,
+but only inside of Probe: no option of the command line and no name that
+`opentlv_probe` exports requests them yet, see [implementation](#implementation).
+`validate` and `inspect` read version 4. [#88] adds the options. Without them, Probe
 runs one session as before, and its reports and exit codes do not change.
 
 The key words "must", "must not", "should", and "may" are to be
@@ -189,7 +190,7 @@ Every selected check has exactly one record in the test execution:
 | Not supported or not applicable, by the reference handshake | `unsupported`, `not-applicable` | None |
 | Answered | `completed`, `unsupported`, `bad-request` | The one that sent it |
 | Outstanding when its session failed | `protocol-error`, `crashed`, `timeout`, `resource-limit`, `harness-error` | The one that sent it |
-| Unsent when the execution stopped | `not-run`, with the stop reason in its detail | None |
+| Unsent when the execution stopped | `not-run`, with the stop reason in its detail and without a support decision | None |
 
 Without a reference handshake, or when its declaration cannot be applied, every
 check is `not-run`. For each edition and
@@ -260,7 +261,9 @@ A limit is also unavailable when Probe may not set it, for example because
 the inherited hard limit is lower than the one that it needs. Probe must not
 enforce another value or another scope than it records. When this only shows at
 the start of a process, the adapter must not run: a required limit gives
-`start-failed` and `control-unavailable`.
+`start-failed` and `control-unavailable`. In the first session, the evidence then
+has the limits as `unavailable`, because none was in effect. In a later one, they
+stay `enforced`, as they were for the earlier sessions.
 
 For best effort, availability is decided once, before the first session. A limit
 that was available then is treated as required, so all sessions have the same
@@ -331,9 +334,8 @@ declaration tolerates an execution error, a limit event, or a stop reason.
 ## Session evidence
 
 The objects of report versions 1 to 3 are closed, and each has room for one
-session of the same checks. The evidence of this document therefore needs a new
-report version, called version 4 here. If another change publishes version 4
-first, it takes the next number.
+session of the same checks. The evidence of this document therefore has a new
+report version, [version 4](report.md#sessions-of-an-execution).
 
 Version 4 has every member of [version 3](report.md#editions-and-requests), with
 these changes in each element of `implementations`, which now records one test
@@ -381,7 +383,8 @@ Each element of `sessions` has:
 - Version 4 has no durations or measured use, so that equal executions still give
   equal reports.
 
-A reader of version 4 must check, besides the rules for version 3:
+A reader of version 4 must check, besides the rules for version 3 (the
+[reader](report-reader.md#sessions-of-version-4-reportsession) lists them in detail):
 
 1. Each `session` of a check is an index of `sessions`, and is `null` exactly
    when `request_id` is.
@@ -460,8 +463,14 @@ This section describes the current code, which is internal and can change:
 - `session.run_session` takes these controls and applies them to its process.
   Its `SessionOutcome` has the limit events, the result of the cleanup, and
   whether a limit could not be applied.
-- `execute` passes no controls and does not report the cleanup, because reports of
-  versions 1 to 3 have no place for this evidence. [#87] connects both.
+- `isolation.execute_sessions` runs the sessions of one test execution and accounts
+  for its checks. `isolation.next_step` holds the [transitions](#transitions). The
+  offline reader applies the same function to the recorded sessions.
+- `build_report` writes the result of `execute_sessions` only as version 4, and the
+  result of `execute` only as versions 1 to 3.
+- `execute`, which `run` and `replay` use, still runs one session. It passes no
+  controls and does not report the cleanup, because versions 1 to 3 have no place
+  for this evidence.
 
 On Windows, a thread reads the accounting and the messages of the job object every
 50 ms while the adapter runs. If a reading fails, Probe terminates the job, and

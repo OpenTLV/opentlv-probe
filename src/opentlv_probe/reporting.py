@@ -22,8 +22,14 @@ On request, it writes report version 3, `urn:opentlv:probe:schema:report:3`,
 with or without a known-defect document. Version 3 adds the edition and the
 rule set of each check, the counts of each combination of edition, rule
 set, and request, and the combinations without a judged check. The
-combinations come only from the checks; Probe knows none of them. Exit code
-2, command-line misuse, never produces a report.
+combinations come only from the checks; Probe knows none of them.
+
+A test execution in several sessions, which `isolation` runs, needs report
+version 4, `urn:opentlv:probe:schema:report:4`. It has the evidence of
+every session, the session of each check, the reason why the execution
+stopped, and the resource limits, with one evaluation, one match of the
+declarations, and one set of counts over all sessions. Exit code 2,
+command-line misuse, never produces a report.
 """
 
 from __future__ import annotations
@@ -48,13 +54,15 @@ from referencing import Registry
 from .adapter import Identity
 from .evaluation import MISSING, Difference, Disposition, Verdict, expectation
 from .execution import SessionResult
+from .isolation import ExecutionResult, SessionEvidence
 from .known_defects import KnownDefect, KnownDefects
 from .model import Collection, Defect
 from .paths import OutsideSnapshot, snapshot_path
 from .policy import CheckResult, CiReason, CiResult, SessionAssessment, assess
+from .resources import LimitControl, ResourceControls
 from .schemas import shorten
 from .selection import Selection, SelectionPolicy
-from .session import ExecutionControls
+from .session import ExecutionControls, ExecutionStatus, StreamCapture
 from .snapshot import LOG_PATHS, REGISTRY_PATH, Snapshot
 from .strictjson import JsonValue
 
@@ -67,7 +75,10 @@ KNOWN_DEFECTS_REPORT_SCHEMA = "urn:opentlv:probe:schema:report:2"
 GROUPED_REPORT_SCHEMA = "urn:opentlv:probe:schema:report:3"
 """The schema identity of a report with the results of each edition and request."""
 
-REPORT_SCHEMAS = (REPORT_SCHEMA, KNOWN_DEFECTS_REPORT_SCHEMA, GROUPED_REPORT_SCHEMA)
+SESSIONS_REPORT_SCHEMA = "urn:opentlv:probe:schema:report:4"
+"""The schema identity of a report with the evidence of several sessions of one test execution."""
+
+REPORT_SCHEMAS = (REPORT_SCHEMA, KNOWN_DEFECTS_REPORT_SCHEMA, GROUPED_REPORT_SCHEMA, SESSIONS_REPORT_SCHEMA)
 """The schema identities of the reports that Probe writes, in version order."""
 
 _SCHEMAS = files("opentlv_probe") / "report" / "schemas"
@@ -80,8 +91,8 @@ class Report:
     `reasons` lists every condition found, in the order of `CiReason`,
     also those that the precedence of `result` hides. `groups` has, for
     each session, the counts of each combination of edition, rule set, and
-    request, in the form of report version 3, whatever the version of
-    `document`.
+    request, in the form of report version 3, or of version 4 for a
+    `document` of that version.
     """
 
     document: dict[str, JsonValue]
@@ -116,8 +127,8 @@ def report_error(document: JsonValue) -> str | None:
 
     The `schema` member of the document selects the schema; a document
     whose `schema` is not one of `REPORT_SCHEMAS` is invalid. A report of
-    version 2 or 3 must also keep the references between its declarations,
-    their outcomes, and its checks, and the groups of a version 3 report
+    version 2 or later must also keep the references between its declarations,
+    their outcomes, and its checks, and the groups of a report from version 3
     must agree with its checks and add up to the counts of the session,
     which a schema cannot express; see `docs/report.md`. No check evaluates
     the evidence again.
@@ -190,13 +201,21 @@ def reference_errors(document: dict[str, Any]) -> Iterator[tuple[tuple[str | int
             yield (*base, "declarations", index), f"declaration {index} is in scope, but {check_id} is not a check"
 
 
-def check_counts(checks: Sequence[dict[str, Any]]) -> dict[str, int]:
-    """Count recorded checks, with every count that a report version has."""
+def check_counts(checks: Sequence[dict[str, Any]], sessions: bool = False) -> dict[str, int]:
+    """Count recorded checks, with every count that a report version has.
+
+    `sessions` adds the count that only version 4 has.
+    """
     verdicts = [Verdict(check["verdict"]) for check in checks]
     dispositions = [check["disposition"] for check in checks]
     return {
         "selected": len(checks),
         "attempted": sum(check["request_id"] is not None for check in checks),
+        **(
+            {"not_run": sum(check["execution"]["status"] == ExecutionStatus.NOT_RUN for check in checks)}
+            if sessions
+            else {}
+        ),
         "judged": sum(verdict.judged for verdict in verdicts),
         "pass": verdicts.count(Verdict.PASS),
         "fail": verdicts.count(Verdict.FAIL),
@@ -215,31 +234,34 @@ Combination: TypeAlias = tuple[str, str, str, str, str]
 
 
 def combination(item: dict[str, Any]) -> Combination:
-    """Return the combination of a check of report version 3, a group, or an element of `not_judged`."""
+    """Return the combination of a check from report version 3, a group, or an element of `not_judged`."""
     standard, request = item["standard"], item["request"]
     return standard["ref"], standard["rules"], request["operation"], request["strictness"], request["view"]
 
 
-def _by_combination(checks: Sequence[tuple[Combination, dict[str, Any]]]) -> dict[Combination, dict[str, int]]:
+def _by_combination(
+    checks: Sequence[tuple[Combination, dict[str, Any]]], sessions: bool
+) -> dict[Combination, dict[str, int]]:
     members: dict[Combination, list[dict[str, Any]]] = {}
     for key, check in checks:
         members.setdefault(key, []).append(check)
-    return {key: check_counts(members[key]) for key in sorted(members)}
+    return {key: check_counts(members[key], sessions) for key in sorted(members)}
 
 
 def group_errors(document: dict[str, Any]) -> Iterator[tuple[tuple[str | int, ...], str]]:
-    """Yield each contradiction of the groups of a schema-valid version 3 report.
+    """Yield each contradiction of the groups of a schema-valid report from version 3.
 
     Each item has the path of the record in the document and a message.
-    Other versions have no groups. A total is compared only with groups that
+    Earlier versions have no groups. A total is compared only with groups that
     agree with their checks, so that one wrong group is reported once.
     """
-    if document["schema"] != GROUPED_REPORT_SCHEMA:
+    if document["schema"] not in (GROUPED_REPORT_SCHEMA, SESSIONS_REPORT_SCHEMA):
         return
+    sessions = document["schema"] == SESSIONS_REPORT_SCHEMA
     for number, implementation in enumerate(document["implementations"]):
         base = ("implementations", number)
         groups = implementation["groups"]
-        required = _by_combination([(combination(check), check) for check in implementation["checks"]])
+        required = _by_combination([(combination(check), check) for check in implementation["checks"]], sessions)
         found = [combination(group) for group in groups]
         agree = found == list(required)
         if not agree:
@@ -283,6 +305,29 @@ def controls_record(controls: ExecutionControls) -> dict[str, JsonValue]:
     }
 
 
+def _limit_record(control: LimitControl | None, unit: str) -> JsonValue:
+    if control is None:
+        return None
+    return {
+        f"requested_{unit}": control.requested,
+        f"effective_{unit}": control.effective,
+        "required": control.required,
+        "state": control.state.value,
+        "scope": control.scope,
+        "mechanism": control.mechanism,
+        "detail": control.detail,
+    }
+
+
+def _resources_record(resources: ResourceControls) -> dict[str, JsonValue]:
+    """Return the resource limits as report version 4 records them, next to the other controls."""
+    return {"cpu_time": _limit_record(resources.cpu_time, "ms"), "memory": _limit_record(resources.memory, "bytes")}
+
+
+def _stderr_record(stderr: StreamCapture) -> dict[str, JsonValue]:
+    return {"text": stderr.text, "size": stderr.size, "truncated": stderr.truncated}
+
+
 def identity_record(identity: Identity | None) -> JsonValue:
     """Return an identity as the report records it."""
     if identity is None:
@@ -322,7 +367,11 @@ def _difference(difference: Difference) -> dict[str, JsonValue]:
 
 
 def _check(
-    checked: CheckResult, snapshot: Snapshot, indexes: dict[tuple[Identity, str], int] | None, grouped: bool
+    checked: CheckResult,
+    snapshot: Snapshot,
+    indexes: dict[tuple[Identity, str], int] | None,
+    grouped: bool,
+    session: dict[str, JsonValue],
 ) -> dict[str, JsonValue]:
     execution, evaluation = checked.execution, checked.evaluation
     check = execution.check
@@ -345,6 +394,7 @@ def _check(
         "support": None
         if decision is None
         else {"applicability": decision.applicability.value, "detail": decision.detail},
+        **session,
         "request_id": execution.request_id,
         "execution": {"status": execution.status.value, "detail": execution.detail},
         "response": None if response is None else response.record,
@@ -400,9 +450,64 @@ def _groups(assessed: SessionAssessment, checks: Sequence[dict[str, Any]]) -> li
             "counts": counts,
         }
         for (ref, rules, operation, strictness, view), counts in _by_combination(
-            list(zip(keys, checks, strict=True))
+            list(zip(keys, checks, strict=True)), isinstance(assessed.session, ExecutionResult)
         ).items()
     ]
+
+
+def _protocol(session: SessionResult | ExecutionResult) -> dict[str, JsonValue]:
+    return {
+        "offered": list(session.offered_versions),
+        "selected": session.handshake.version if session.handshake else None,
+    }
+
+
+def _session(session: SessionResult) -> dict[str, JsonValue]:
+    """Return the member of an implementation that versions 1 to 3 have for their only session."""
+    return {
+        "session": {
+            "status": session.status.value,
+            "detail": session.detail,
+            "protocol": _protocol(session),
+            "containment": session.containment,
+            "controls": controls_record(session.controls),
+            "exit_status": session.exit_status,
+            "terminated": session.terminated,
+            "stderr": _stderr_record(session.stderr),
+        }
+    }
+
+
+def _sessions(execution: ExecutionResult) -> dict[str, JsonValue]:
+    """Return the members of an implementation that apply to all sessions of a test execution."""
+    return {
+        "isolation": {
+            "mode": execution.isolation.mode.value,
+            "restart_budget": execution.isolation.restart_budget,
+            "restarts_used": execution.restarts_used,
+            "stop": {"reason": execution.stop.value, "detail": execution.detail},
+        },
+        "protocol": _protocol(execution),
+        "containment": execution.containment,
+        "controls": {**controls_record(execution.controls), **_resources_record(execution.resources)},
+    }
+
+
+def _evidence(session: SessionEvidence) -> dict[str, JsonValue]:
+    """Return the record of one session of a test execution."""
+    return {
+        "status": session.status.value,
+        "detail": session.detail,
+        "start": session.start.value,
+        "handshake": None if session.handshake is None else session.handshake.value,
+        "changed_handshake": None if session.changed_handshake is None else session.changed_handshake.record,
+        "requests": session.requests,
+        "exit_status": session.exit_status,
+        "terminated": session.terminated,
+        "stderr": _stderr_record(session.stderr),
+        "cleanup": None if session.cleanup is None else session.cleanup.value,
+        "limit_events": [limit.value for limit in session.limit_events],
+    }
 
 
 def _implementation(
@@ -411,10 +516,19 @@ def _implementation(
     indexes: dict[tuple[Identity, str], int] | None,
     grouped: bool,
 ) -> tuple[dict[str, JsonValue], list[dict[str, Any]]]:
-    """Return the record of a session and its groups, which only version 3 records."""
+    """Return the record of a session, or of all sessions of a test execution, and its groups."""
     session = assessed.session
-    checks = [_check(item, snapshot, indexes, grouped) for item in assessed.checks]
-    counts: dict[str, Any] = check_counts(checks)
+    # Only version 4 has a list of sessions, and records which of them sent each check.
+    members: list[dict[str, JsonValue]] = [{} for _ in assessed.checks]
+    sessions: dict[str, JsonValue] = {}
+    if isinstance(session, ExecutionResult):
+        members = [{"session": index} for index in session.session_indexes]
+        sessions["sessions"] = [_evidence(item) for item in session.sessions]
+    checks = [
+        _check(item, snapshot, indexes, grouped, member)
+        for item, member in zip(assessed.checks, members, strict=True)
+    ]
+    counts: dict[str, Any] = check_counts(checks, bool(sessions))
     groups = _groups(assessed, checks)
     if indexes is None:
         # Version 1 records no declarations, so it does not count their dispositions.
@@ -430,24 +544,9 @@ def _implementation(
             "environment": "inherited" if command.environment is None else "replaced",
             "working_directory": command.working_directory,
         },
-        "session": {
-            "status": session.status.value,
-            "detail": session.detail,
-            "protocol": {
-                "offered": list(session.offered_versions),
-                "selected": handshake.version if handshake else None,
-            },
-            "containment": session.containment,
-            "controls": controls_record(session.controls),
-            "exit_status": session.exit_status,
-            "terminated": session.terminated,
-            "stderr": {
-                "text": session.stderr.text,
-                "size": session.stderr.size,
-                "truncated": session.stderr.truncated,
-            },
-        },
+        **(_sessions(session) if isinstance(session, ExecutionResult) else _session(session)),
         "handshake": handshake.record if handshake else None,
+        **sessions,
         "counts": counts,
     }
     if grouped:
@@ -474,7 +573,7 @@ def build_report(
     snapshot: Snapshot,
     policy: SelectionPolicy,
     selection: Selection | None,
-    sessions: Sequence[SessionResult] = (),
+    sessions: Sequence[SessionResult | ExecutionResult] = (),
     *,
     corpus_path: str | None = None,
     command: Sequence[str] | None = None,
@@ -497,12 +596,19 @@ def build_report(
 
     With `report_version` 3, the report has version 3 in both cases, and
     records the results of each edition and request. Raises `ValueError`
-    for any other version, because `known_defects` decides between 1 and 2.
+    for version 1 or 2, because `known_defects` decides between them.
+
+    Version 4 is internal until Probe has options for it. It needs the
+    results of `isolation.execute_sessions` instead of those of `execute`,
+    and the other versions have no place for them; `ValueError` refuses any
+    other combination.
     """
-    if report_version not in (None, 3):
+    if report_version not in (None, 3, 4):
         raise ValueError(f"report version {report_version} cannot be requested")
-    grouped = report_version == 3
-    schema = GROUPED_REPORT_SCHEMA
+    if any(isinstance(session, ExecutionResult) != (report_version == 4) for session in sessions):
+        raise ValueError("report version 4 records the results of execute_sessions, and every other one of execute")
+    grouped = report_version is not None
+    schema = SESSIONS_REPORT_SCHEMA if report_version == 4 else GROUPED_REPORT_SCHEMA
     if not grouped:
         schema = REPORT_SCHEMA if known_defects is None else KNOWN_DEFECTS_REPORT_SCHEMA
     declarations = known_defects.declarations if known_defects is not None else ()

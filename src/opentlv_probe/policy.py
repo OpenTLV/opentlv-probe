@@ -14,7 +14,8 @@ The CI result is decided in this order:
 
 1. `failure`, exit code 1, when the execution failed, the evidence is
    insufficient, or the declarations are outdated: the collection is
-   unusable or has a Corpus defect, a session did not complete, a check
+   unusable or has a Corpus defect, a session did not complete, a test
+   execution in several sessions stopped early or left a process, a check
    ended in an execution error, an adapter contradicted its own support
    declaration, an implementation has no judged check, a required
    declaration is stale, or a required declaration has no evidence.
@@ -36,6 +37,7 @@ from enum import StrEnum
 
 from .evaluation import Disposition, Evaluation, Verdict, evaluate
 from .execution import CheckExecution, SessionResult
+from .isolation import ExecutionResult
 from .known_defects import DeclarationMatch, DeclarationOutcome, KnownDefect, match_evaluated, require_unique
 from .selection import Selection
 from .session import SessionStatus
@@ -117,11 +119,14 @@ class CheckResult:
 class SessionAssessment:
     """The evaluated checks of one session and the outcome of each declaration in it.
 
+    `session` can also be a test execution in several sessions, whose checks
+    are assessed together: a later session never hides a failed one.
+
     `checks` follows the order of the executions, and `declarations` the
     order of the given declarations.
     """
 
-    session: SessionResult
+    session: SessionResult | ExecutionResult
     checks: tuple[CheckResult, ...]
     declarations: tuple[DeclarationMatch, ...] = ()
 
@@ -144,7 +149,15 @@ class Assessment:
         return self.result.exit_code
 
 
-def _session(snapshot: Snapshot, session: SessionResult, known_defects: Sequence[KnownDefect]) -> SessionAssessment:
+def _failed(session: SessionResult | ExecutionResult) -> bool:
+    if isinstance(session, ExecutionResult):
+        return not session.complete
+    return session.status is not SessionStatus.COMPLETED
+
+
+def _session(
+    snapshot: Snapshot, session: SessionResult | ExecutionResult, known_defects: Sequence[KnownDefect]
+) -> SessionAssessment:
     results = [
         (execution, evaluate(snapshot.cases[execution.check.case_id], execution)) for execution in session.executions
     ]
@@ -167,7 +180,7 @@ def _reasons(snapshot: Snapshot, sessions: Sequence[SessionAssessment]) -> tuple
         found.add(CiReason.CORPUS_UNUSABLE)
     if snapshot.defects:
         found.add(CiReason.CORPUS_DEFECT)
-    if any(item.session.status is not SessionStatus.COMPLETED for item in sessions):
+    if any(_failed(item.session) for item in sessions):
         found.add(CiReason.SESSION_FAILED)
     if not sessions or any(not any(check.evaluation.verdict.judged for check in item.checks) for item in sessions):
         found.add(CiReason.NO_JUDGED_CHECKS)
@@ -192,7 +205,7 @@ def _reasons(snapshot: Snapshot, sessions: Sequence[SessionAssessment]) -> tuple
 def assess(
     snapshot: Snapshot,
     selection: Selection | None,
-    sessions: Sequence[SessionResult] = (),
+    sessions: Sequence[SessionResult | ExecutionResult] = (),
     known_defects: Sequence[KnownDefect] = (),
 ) -> Assessment:
     """Evaluate the sessions of a test execution and decide its CI result.

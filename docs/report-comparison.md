@@ -605,7 +605,9 @@ same peer artifact.
   reproduced with verified inputs. A comparison needs no inputs other than the
   reports, and can never state that a result was reproduced.
 - **New report versions.** Until this document specifies a version, its reports
-  cannot be compared, even when the reader accepts them.
+  cannot be compared, even when the reader accepts them. This applies to version
+  4: the [additions for version 4](adapter-isolation.md#replay-and-comparison) need
+  a new version of the artifact.
 
 [#49]: https://github.com/OpenTLV/opentlv-probe/issues/49
 [#76]: https://github.com/OpenTLV/opentlv-probe/issues/76

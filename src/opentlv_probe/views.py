@@ -50,8 +50,13 @@ _COUNTS = (
     "known",
     "unresolved",
 )
+_SESSIONS_COUNTS = (*_COUNTS[:2], "not_run", *_COUNTS[2:])
+"""The counts of version 4. Views of other versions do not mention the one that they lack."""
+
 _IDENTITY = ("name", "version", "revision")
 _CONTROLS = ("handshake_timeout_ms", "response_timeout_ms", "exit_timeout_ms", "record_limit", "stderr_limit")
+_LIMITS = (("cpu_time", "ms"), ("memory", "bytes"))
+_NO_REQUEST = "no request was sent"
 _DIAGNOSTIC_MEMBERS = ("detail", "native_code")
 """The members of a response that never affect a result."""
 
@@ -213,7 +218,7 @@ def run_view(report: SavedReport, markdown: bool = False) -> str:
     _selection(lines, document["selection"])
     _known_defects(lines, document)
     for number, implementation in enumerate(document["implementations"]):
-        _session(lines, number, implementation)
+        _implementation(lines, number, implementation)
     if not document["implementations"]:
         lines.section("Sessions: []")
     _diagnostics(lines, document["implementations"])
@@ -310,9 +315,16 @@ def _known_defects(lines: _Lines, document: dict[str, Any]) -> None:
         _declaration(lines, 3, declaration)
 
 
-def _session(lines: _Lines, number: int, implementation: dict[str, Any]) -> None:
-    session, command = implementation["session"], implementation["command"]
-    lines.section(f"Session {number}")
+def _title(number: int, implementation: dict[str, Any]) -> str:
+    """Name an element of `implementations`: a test execution in version 4, and a session in every other one."""
+    return f"{'Execution' if 'sessions' in implementation else 'Session'} {number}"
+
+
+def _implementation(lines: _Lines, number: int, implementation: dict[str, Any]) -> None:
+    command, sessions = implementation["command"], implementation.get("sessions")
+    # What versions 1 to 3 record with the only session applies to all sessions of version 4.
+    common = implementation if sessions is not None else implementation["session"]
+    lines.section(_title(number, implementation))
     _identity(lines, 1, "adapter", implementation["adapter"])
     _identity(lines, 1, "implementation", implementation["implementation"])
     lines.row(1, "command")
@@ -320,21 +332,29 @@ def _session(lines: _Lines, number: int, implementation: dict[str, Any]) -> None
     lines.row(2, "arguments", _text(command["arguments"]))
     lines.row(2, "environment", command["environment"])
     lines.row(2, "working_directory", _text(command["working_directory"], "the working directory of Probe"))
+    if sessions is not None:
+        _isolation(lines, implementation["isolation"])
     lines.row(1, "protocol")
-    lines.row(2, "offered", _text(session["protocol"]["offered"]))
-    lines.row(2, "selected", _text(session["protocol"]["selected"], _NO_HANDSHAKE))
+    lines.row(2, "offered", _text(common["protocol"]["offered"]))
+    lines.row(2, "selected", _text(common["protocol"]["selected"], _NO_HANDSHAKE))
     lines.row(2, "handshake", _text(implementation["handshake"], _NO_HANDSHAKE))
-    lines.row(1, "containment", session["containment"])
+    lines.row(1, "containment", common["containment"])
     lines.row(1, "controls")
     for member in _CONTROLS:
-        lines.row(2, member, _word(session["controls"][member]))
-    lines.row(1, "status", session["status"])
-    no_exit = "Probe terminated the adapter" if session["terminated"] else "the adapter did not start"
-    lines.row(1, "exit_status", _text(session["exit_status"], no_exit))
-    lines.row(1, "terminated", _word(session["terminated"]))
+        lines.row(2, member, _word(common["controls"][member]))
+    if sessions is None:
+        lines.row(1, "status", common["status"])
+        _exit(lines, 1, common)
+    else:
+        for member, unit in _LIMITS:
+            _limit(lines, member, unit, common["controls"][member])
+        lines.row(1, "sessions", None if sessions else "[]")
+        for index, session in enumerate(sessions):
+            lines.row(2, f"session {index}")
+            _session(lines, 3, session)
     lines.row(1, "counts")
-    counts = implementation["counts"]
-    for member in _COUNTS:
+    counts, names = implementation["counts"], _COUNTS if sessions is None else _SESSIONS_COUNTS
+    for member in names:
         lines.row(2, member, _optional(counts, member))
 
     outcomes = implementation.get("declarations")
@@ -345,12 +365,13 @@ def _session(lines: _Lines, number: int, implementation: dict[str, Any]) -> None
         for item in outcomes:
             lines.row(2, f"declaration {item['index']}", _outcome(item))
 
-    _groups(lines, implementation)
+    _groups(lines, implementation, names)
     checks = implementation["checks"]
     if not checks:
         lines.row(1, "checks", "[]")
         return
-    columns = {"reason_match": _NO_REASON_MATCH, "disposition": _NO_DISPOSITION}
+    columns = {} if sessions is None else {"session": _NO_REQUEST}
+    columns |= {"reason_match": _NO_REASON_MATCH, "disposition": _NO_DISPOSITION}
     if outcomes is not None:
         columns["declaration"] = _NO_DECLARATION
     rows = [
@@ -370,17 +391,57 @@ def _session(lines: _Lines, number: int, implementation: dict[str, Any]) -> None
         _not_judged(lines, checks)
 
 
-def _groups(lines: _Lines, implementation: dict[str, Any]) -> None:
+def _isolation(lines: _Lines, isolation: dict[str, Any]) -> None:
+    lines.row(1, "isolation")
+    for member in ("mode", "restart_budget", "restarts_used"):
+        lines.row(2, member, _word(isolation[member]))
+    lines.row(2, "stop reason", isolation["stop"]["reason"])
+
+
+def _limit(lines: _Lines, member: str, unit: str, limit: dict[str, Any] | None) -> None:
+    """Show a resource limit, with the reason when it was not in effect."""
+    if limit is None:
+        lines.row(2, member, _null("no limit was requested"))
+        return
+    lines.row(2, member)
+    lines.row(3, "state", limit["state"])
+    lines.row(3, "required", _word(limit["required"]))
+    lines.row(3, f"requested_{unit}", _word(limit[f"requested_{unit}"]))
+    for name in (f"effective_{unit}", "scope", "mechanism"):
+        lines.row(3, name, _null("the limit is unavailable") if limit[name] is None else _word(limit[name]))
+    lines.row(3, "detail", _text(limit["detail"]))
+
+
+def _exit(lines: _Lines, depth: int, session: dict[str, Any]) -> None:
+    no_exit = "Probe terminated the adapter" if session["terminated"] else "the adapter did not start"
+    lines.row(depth, "exit_status", _text(session["exit_status"], no_exit))
+    lines.row(depth, "terminated", _word(session["terminated"]))
+
+
+def _session(lines: _Lines, depth: int, session: dict[str, Any]) -> None:
+    """Show one session of version 4. Its detail and its standard error are diagnostics."""
+    lines.row(depth, "status", session["status"])
+    lines.row(depth, "start", session["start"])
+    lines.row(depth, "handshake", session["handshake"] or _null(_NO_HANDSHAKE))
+    changed = _text(session["changed_handshake"], "the handshake is not changed")
+    lines.row(depth, "changed_handshake", changed)
+    lines.row(depth, "requests", _word(session["requests"]))
+    _exit(lines, depth, session)
+    lines.row(depth, "cleanup", session["cleanup"] or _null("no process started"))
+    lines.row(depth, "limit_events", ", ".join(session["limit_events"]) or "[]")
+
+
+def _groups(lines: _Lines, implementation: dict[str, Any], names: Sequence[str]) -> None:
     """Show the counts of each combination of edition, rule set, and request, and those without a judged check."""
-    header = [name for _, names in _COMBINATION for name in names]
-    for member, counts in (("groups", _COUNTS), ("not_judged", ())):
+    header = [name for _, parts in _COMBINATION for name in parts]
+    for member, counts in (("groups", names), ("not_judged", ())):
         items = implementation.get(member)
         if not items:
             lines.row(1, member, NOT_RECORDED if items is None else "[]")
             continue
         rows = [
             (
-                *(json_text(item[part][name]) for part, names in _COMBINATION for name in names),
+                *(json_text(item[part][name]) for part, parts in _COMBINATION for name in parts),
                 *(_word(item["counts"][name]) for name in counts),
             )
             for item in items
@@ -415,14 +476,23 @@ def _not_judged(lines: _Lines, checks: list[dict[str, Any]]) -> None:
 def _diagnostics(lines: _Lines, implementations: list[dict[str, Any]]) -> None:
     lines.section("Diagnostics (never affect a result)")
     for number, implementation in enumerate(implementations):
-        session = implementation["session"]
-        lines.row(1, f"session {number}")
-        lines.row(2, "detail", _text(session["detail"]))
-        lines.row(2, "stderr")
-        for member in ("size", "truncated", "text"):
-            lines.row(3, member, _text(session["stderr"][member]))
+        lines.row(1, _title(number, implementation).lower())
+        if "sessions" not in implementation:
+            _session_diagnostics(lines, 2, implementation["session"])
+            continue
+        lines.row(2, "stop detail", _text(implementation["isolation"]["stop"]["detail"]))
+        for index, session in enumerate(implementation["sessions"]):
+            lines.row(2, f"session {index}")
+            _session_diagnostics(lines, 3, session)
     if not implementations:
         lines.row(1, "sessions", "[]")
+
+
+def _session_diagnostics(lines: _Lines, depth: int, session: dict[str, Any]) -> None:
+    lines.row(depth, "detail", _text(session["detail"]))
+    lines.row(depth, "stderr")
+    for member in ("size", "truncated", "text"):
+        lines.row(depth + 1, member, _text(session["stderr"][member]))
 
 
 # Check view ------------------------------------------------------------------
@@ -443,7 +513,7 @@ def check_view(report: SavedReport, check_id: str, markdown: bool = False) -> st
     for number, implementation in enumerate(report.document["implementations"]):
         # Every session of a valid report has the same checks.
         check = next(item for item in implementation["checks"] if item["check_id"] == check_id)
-        lines.section(f"Session {number}")
+        lines.section(_title(number, implementation))
         _check(lines, check)
         if known_defects is None and "declaration" not in check:
             lines.row(1, "declaration", NOT_RECORDED)
@@ -479,7 +549,9 @@ def _check(lines: _Lines, check: dict[str, Any]) -> None:
     lines.row(1, "expect", _text(check["expect"]))
     support = check["support"]
     lines.row(1, "support", _null("the check was not run") if support is None else support["applicability"])
-    lines.row(1, "request_id", _text(check["request_id"], "no request was sent"))
+    if "session" in check:
+        lines.row(1, "session", _text(check["session"], _NO_REQUEST))
+    lines.row(1, "request_id", _text(check["request_id"], _NO_REQUEST))
     lines.row(1, "execution status", check["execution"]["status"])
     response = check["response"]
     if response is not None:

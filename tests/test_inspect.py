@@ -29,7 +29,7 @@ from opentlv_probe.reader import read_report
 from opentlv_probe.views import check_view, run_view
 
 SAVED = DATA / "reports"
-CHECKS = {1: "demo.flat.000001/first", 2: "demo.flat.000002/decode", 3: "demo.flat.000003/find-last"}
+CHECKS = {1: "demo.flat.000001/first", 2: "demo.flat.000002/decode", 3: "demo.flat.000003/find-last", 4: "demo.flat.000002/decode"}
 SPECIAL = "demo.flat.000009/decode"
 """A check of `report-special.json`, whose text contains Markdown, HTML, and control characters."""
 
@@ -99,7 +99,7 @@ class SavedReportTest(InspectTestCase):
                     self.assertEqual(result.stdout.decode("utf-8"), expected.decode("utf-8"))
             self.assertEqual(path.read_bytes(), source.read_bytes())
             self.assertEqual(path.stat().st_mtime_ns, before.st_mtime_ns)
-        names = ["report-1.json", "report-2.json", "report-3.json", "report-special.json"]
+        names = ["report-1.json", "report-2.json", "report-3.json", "report-4.json", "report-special.json"]
         self.assertEqual(sorted(item.name for item in self.directory.iterdir()), names)
 
     def test_the_exit_code_is_not_the_recorded_result(self) -> None:
@@ -257,7 +257,7 @@ class ExitCodeTest(InspectTestCase):
             )
 
     def test_unsupported_report(self) -> None:
-        path = self.write({"schema": "urn:opentlv:probe:schema:report:4"})
+        path = self.write({"schema": "urn:opentlv:probe:schema:report:5"})
         code, out, err = run("validate", path)
         self.assertEqual((code, out), (1, ""))
         self.assertIn("report.unsupported: /schema: ", err)

@@ -213,6 +213,10 @@ failure of execution takes precedence over a mismatch in `assess` only.
   `SupportDeclaration`, `StandardSupport`, and `Request` are protocol data
   and are shared.
 - **Cleanup.** The process tree is also killed when the plan raises.
+- **More than one session.** `isolation.execute_sessions` is on the conformance side,
+  like `execute`. It applies the same [pre-launch safeguards](#pre-launch-safeguards)
+  once, before the first session, and calls `run_session` for each
+  [session](adapter-isolation.md). The CLI does not use it yet.
 
 ## Compatibility with v0.1.0
 

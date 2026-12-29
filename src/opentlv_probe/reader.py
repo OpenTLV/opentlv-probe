@@ -3,7 +3,7 @@
 
 """Offline reading and validation of a saved report.
 
-`read_report` takes the bytes of a report of version 1, 2, or 3 and
+`read_report` takes the bytes of a report of version 1, 2, 3, or 4 and
 decides whether it is valid, unsupported, or invalid. It needs no Corpus
 snapshot, adapter, or network connection, starts no process, and never
 changes or repairs the report. `docs/report-reader.md` specifies the
@@ -32,19 +32,22 @@ from typing import Any, TypeAlias, cast
 from .adapter import PROTOCOL_VERSIONS, Handshake, ProtocolViolation, parse_handshake, parse_response
 from .canonical import canonicalize
 from .evaluation import DIFFERENCE_LIMIT, MISSING, Change, Verdict, difference, expected_results, judge
+from .isolation import HandshakeRelation, Isolation, IsolationMode, SessionStart, StopReason, next_step
 from .known_defects import DeclarationOutcome, StaleCause
 from .policy import CiReason, ci_result
 from .reporting import (
     GROUPED_REPORT_SCHEMA,
     REPORT_SCHEMA,
     REPORT_SCHEMAS,
+    SESSIONS_REPORT_SCHEMA,
     group_errors,
     recorded_declarations,
     reference_errors,
     schema_violation,
 )
+from .resources import LimitState, ResourceLimit
 from .schemas import shorten
-from .session import ExecutionStatus, SessionStatus
+from .session import Cleanup, ExecutionStatus, SessionStatus
 from .strictjson import JsonValue, StrictJsonError, parse
 
 Path: TypeAlias = tuple[str | int, ...]
@@ -199,9 +202,9 @@ def _read(data: bytes) -> tuple[ReadStatus, dict[str, Any] | None, list[Diagnost
         Diagnostic(
             "report.unsupported",
             f"the handshake has protocol version {version}, which this reader does not support",
-            pointer(("implementations", number, "session", "protocol", "selected")),
+            pointer(("implementations", number, *path)),
         )
-        for number, version in _unsupported_protocols(document)
+        for number, path, version in _unsupported_protocols(document)
     ]
     if unsupported:
         return ReadStatus.UNSUPPORTED, None, unsupported
@@ -226,12 +229,20 @@ def _json_diagnostic(error: StrictJsonError) -> Diagnostic:
     return Diagnostic(error.code, _escape(shorten(message)), location)
 
 
-def _unsupported_protocols(document: dict[str, Any]) -> Iterator[tuple[int, int]]:
+def _unsupported_protocols(document: dict[str, Any]) -> Iterator[tuple[int, Path, int]]:
+    """Yield the implementation, the location in it, and the version of each handshake that cannot be read."""
     for number, implementation in enumerate(document["implementations"]):
-        version = (implementation["handshake"] or {}).get("version")
-        # Any other value is no protocol version, so the record is invalid.
-        if type(version) is int and version >= 1 and version not in PROTOCOL_VERSIONS:
-            yield number, version
+        selected: Path = ("protocol", "selected")
+        if "session" in implementation:
+            selected = ("session", *selected)
+        handshakes: list[tuple[Path, dict[str, Any] | None]] = [(selected, implementation["handshake"])]
+        for index, session in enumerate(implementation.get("sessions", ())):
+            handshakes.append((("sessions", index, "changed_handshake"), session["changed_handshake"]))
+        for path, record in handshakes:
+            version = (record or {}).get("version")
+            # Any other value is no protocol version, so the record is invalid.
+            if type(version) is int and version >= 1 and version not in PROTOCOL_VERSIONS:
+                yield number, path, version
 
 
 # CI conditions ---------------------------------------------------------------
@@ -253,8 +264,7 @@ def reason_paths(document: dict[str, Any]) -> dict[CiReason, list[Path]]:
     declared = recorded_declarations(document)
     for number, implementation in enumerate(document["implementations"]):
         base: Path = ("implementations", number)
-        if implementation["session"]["status"] != SessionStatus.COMPLETED:
-            found[CiReason.SESSION_FAILED].append((*base, "session", "status"))
+        found[CiReason.SESSION_FAILED] += [(*base, *path) for path in _failed_sessions(implementation)]
         if not any(_judged(check) for check in implementation["checks"]):
             found[CiReason.NO_JUDGED_CHECKS].append((*base, "checks"))
         for index, (item, declaration) in enumerate(zip(implementation.get("declarations", ()), declared)):
@@ -275,6 +285,21 @@ def reason_paths(document: dict[str, Any]) -> dict[CiReason, list[Path]]:
     return {reason: paths for reason, paths in found.items() if paths}
 
 
+def _failed_sessions(implementation: dict[str, Any]) -> Iterator[Path]:
+    """Yield the location of each record that shows a failure of a session or of the whole execution."""
+    if "session" in implementation:
+        if implementation["session"]["status"] != SessionStatus.COMPLETED:
+            yield "session", "status"
+        return
+    if implementation["isolation"]["stop"]["reason"] != StopReason.FINISHED:
+        yield "isolation", "stop", "reason"
+    for index, session in enumerate(implementation["sessions"]):
+        if session["status"] != SessionStatus.COMPLETED:
+            yield "sessions", index, "status"
+        if session["cleanup"] == Cleanup.UNCONFIRMED:
+            yield "sessions", index, "cleanup"
+
+
 def _judged(check: dict[str, Any]) -> bool:
     return Verdict(check["verdict"]).judged
 
@@ -290,10 +315,16 @@ _REGULAR = _ANSWERED | {ExecutionStatus.NOT_APPLICABLE}
 _REQUEST_FAILED = frozenset({ExecutionStatus.PROTOCOL_ERROR, ExecutionStatus.CRASHED, ExecutionStatus.TIMEOUT})
 """The execution statuses that terminate a session."""
 
+_TERMINATING = _REQUEST_FAILED | {ExecutionStatus.RESOURCE_LIMIT}
+"""The execution statuses that terminate a session of version 4."""
+
+_SIGXCPU_EXIT = -24
+"""The exit status of an adapter that `SIGXCPU` ended, as Linux numbers this signal."""
+
 _NO_HANDSHAKE = (SessionStatus.START_FAILED, SessionStatus.HANDSHAKE_FAILED, SessionStatus.HARNESS_ERROR)
 
 _CASE_MEMBERS = ("digest", "state", "standard")
-"""The members of a check that come from its case. Only version 3 has `standard`."""
+"""The members of a check that come from its case. Only versions 3 and 4 have `standard`."""
 
 _SHARED_MEMBERS = (*_CASE_MEMBERS, "request", "requires", "expect")
 """The members of a check that come from the Corpus, so that every session has the same."""
@@ -344,7 +375,8 @@ class _Rules:
     def __init__(self, document: dict[str, Any]) -> None:
         self.document = document
         self.declares = document["schema"] != REPORT_SCHEMA
-        self.groups = document["schema"] == GROUPED_REPORT_SCHEMA
+        self.sessions = document["schema"] == SESSIONS_REPORT_SCHEMA
+        self.groups = self.sessions or document["schema"] == GROUPED_REPORT_SCHEMA
         self.found: list[tuple[str, Path, str]] = []
 
     def run(self) -> list[Diagnostic]:
@@ -431,7 +463,10 @@ class _Rules:
         self._identities(base, checks)
         if base[1] != 0:
             self._same_checks(base, checks)
-        self._session(base, implementation)
+        if self.sessions:
+            self._execution_sessions(base, implementation)
+        else:
+            self._session(base, implementation)
         handshake = self._handshake(base, implementation)
         for index, check in enumerate(checks):
             path = (*base, "checks", index)
@@ -444,7 +479,7 @@ class _Rules:
         code = "report.identity"
         selection = self.document["selection"]
         cases: dict[str, dict[str, Any]] = {}
-        requests: dict[str, str] = {}
+        requests: dict[tuple[int | None, str], str] = {}
         previous: str | None = None
         for index, check in enumerate(checks):
             path = (*base, "checks", index)
@@ -470,13 +505,15 @@ class _Rules:
                     self._add(code, (*path, member), message)
             request_id = check["request_id"]
             if request_id is not None:  # 4
-                if request_id in requests:
+                # Only version 4 names the session. In every other one, all checks have the same.
+                request = check.get("session"), request_id
+                if request in requests:
                     message = (
                         f"{_brief(request_id)} of the check {name} "
-                        f"is also the request of {_brief(requests[request_id])}"
+                        f"is also the request of {_brief(requests[request])}"
                     )
                     self._add(code, (*path, "request_id"), message)
-                requests.setdefault(request_id, check_id)
+                requests.setdefault(request, check_id)
             if selection["cases"] and case_id not in selection["cases"]:  # Selection 2
                 message = f"{_brief(case_id)} of the check {name} is not one of the named cases"
                 self._add("report.selection", (*path, "case_id"), message)
@@ -490,12 +527,23 @@ class _Rules:
     def _session(self, base: Path, implementation: dict[str, Any]) -> None:
         code = "report.session"
         session, record = implementation["session"], implementation["handshake"]
-        status, exit_status, terminated = session["status"], session["exit_status"], session["terminated"]
+        status = session["status"]
         path = (*base, "session")
-        for member, copied, value in (  # 1
+        self._copied(base, implementation, (*path, "protocol"), session["protocol"])  # 1
+        if record is None and status not in _NO_HANDSHAKE:  # 2
+            self._add(code, (*path, "status"), f"recorded {status}, which requires a handshake")
+        elif record is not None and status == SessionStatus.START_FAILED:
+            self._add(code, (*path, "status"), f"recorded {status}, but there is a handshake")
+        self._process(path, session, session["controls"]["stderr_limit"])  # 3 and 4
+        self._session_checks(base, status, record is not None, implementation["checks"])
+
+    def _copied(self, base: Path, implementation: dict[str, Any], path: Path, protocol: dict[str, Any]) -> None:
+        """Compare the members that are copies of the handshake with it."""
+        code, record = "report.session", implementation["handshake"]
+        for member, copied, value in (
             ((*base, "adapter"), "adapter", implementation["adapter"]),
             ((*base, "implementation"), "implementation", implementation["implementation"]),
-            ((*path, "protocol", "selected"), "version", session["protocol"]["selected"]),
+            ((*path, "selected"), "version", protocol["selected"]),
         ):
             if record is None:
                 if value is not None:
@@ -505,12 +553,11 @@ class _Rules:
             elif not _same(value, record.get(copied)):
                 self._add(code, member, f"differs from the member {copied} of the handshake")
 
-        if record is None and status not in _NO_HANDSHAKE:  # 2
-            self._add(code, (*path, "status"), f"recorded {status}, which requires a handshake")
-        elif record is not None and status == SessionStatus.START_FAILED:
-            self._add(code, (*path, "status"), f"recorded {status}, but there is a handshake")
-
-        if status == SessionStatus.START_FAILED:  # 3
+    def _process(self, path: Path, session: dict[str, Any], limit: int) -> None:
+        """Compare the exit and the standard error of one session with its status and the bound."""
+        code = "report.session"
+        status, exit_status, terminated = session["status"], session["exit_status"], session["terminated"]
+        if status == SessionStatus.START_FAILED:
             if exit_status is not None:
                 message = f"recorded {exit_status}, but the adapter did not start, which requires null"
                 self._add(code, (*path, "exit_status"), message)
@@ -523,13 +570,10 @@ class _Rules:
             if terminated != (exit_status is None):
                 message = f"recorded {_word(terminated)}, but the exit status is {_word(exit_status)}"
                 self._add(code, (*path, "terminated"), message)
-
-        stderr, limit = session["stderr"], session["controls"]["stderr_limit"]
-        if stderr["truncated"] != (stderr["size"] > limit):  # 4
+        stderr = session["stderr"]
+        if stderr["truncated"] != (stderr["size"] > limit):
             message = f"recorded {_word(stderr['truncated'])}, but the size is {stderr['size']} and the limit {limit}"
             self._add(code, (*path, "stderr", "truncated"), message)
-
-        self._session_checks(base, status, record is not None, implementation["checks"])
 
     def _session_checks(self, base: Path, session: str, handshake: bool, checks: list[dict[str, Any]]) -> None:
         # Session 5
@@ -573,14 +617,283 @@ class _Rules:
 
     def _handshake(self, base: Path, implementation: dict[str, Any]) -> Handshake | None:
         # Record 1
+        offered = implementation.get("session", implementation)["protocol"]["offered"]
+        for index, session in enumerate(implementation.get("sessions", ())):
+            if session["changed_handshake"] is not None:
+                location = (*base, "sessions", index, "changed_handshake")
+                self._valid_handshake(location, session["changed_handshake"], offered)
         record = implementation["handshake"]
-        if record is None:
-            return None
+        return None if record is None else self._valid_handshake((*base, "handshake"), record, offered)
+
+    def _valid_handshake(self, path: Path, record: dict[str, Any], offered: list[int]) -> Handshake | None:
         try:
-            return parse_handshake(record, implementation["session"]["protocol"]["offered"])
+            return parse_handshake(record, offered)
         except ProtocolViolation as error:
-            self._add("report.record", (*base, "handshake"), f"not a valid handshake: {_message(error)}")
+            self._add("report.record", path, f"not a valid handshake: {_message(error)}")
             return None
+
+    # The sessions of version 4
+
+    def _execution_sessions(self, base: Path, implementation: dict[str, Any]) -> None:
+        self._copied(base, implementation, (*base, "protocol"), implementation["protocol"])  # Session 1
+        sessions, record = implementation["sessions"], implementation["handshake"]
+        if record is not None and not sessions:
+            self._add("report.session", (*base, "handshake"), "recorded a handshake, but there is no session")
+        members = self._members(base, implementation)
+        enforced = self._limits(base, implementation)
+        for index, (session, checks) in enumerate(zip(sessions, members)):
+            path = (*base, "sessions", index)
+            self._process(path, session, implementation["controls"]["stderr_limit"])  # Session 3 and 4
+            self._relation(path, index, implementation)
+            self._requests(path, base, implementation, index, checks)
+            self._limit_events(path, base, session, checks, enforced)
+        self._transitions(base, implementation, members)
+
+    def _members(self, base: Path, implementation: dict[str, Any]) -> list[list[tuple[int, dict[str, Any]]]]:
+        """Return the checks that each session sent, with their positions, by the recorded indexes."""
+        code = "report.session"
+        sessions, checks = implementation["sessions"], implementation["checks"]
+        members: list[list[tuple[int, dict[str, Any]]]] = [[] for _ in sessions]
+        latest = 0
+        for position, check in enumerate(checks):  # Execution 1 and 2
+            path, name = (*base, "checks", position, "session"), _brief(check["check_id"])
+            number, request_id = check["session"], check["request_id"]
+            if (number is None) != (request_id is None):
+                message = f"recorded {_word(number)}, but the request of the check {name} is {_brief_value(request_id)}"
+                self._add(code, path, message)
+            elif number is not None and number >= len(sessions):
+                message = f"recorded {number} for the check {name}, but there are {len(sessions)} sessions"
+                self._add(code, path, message)
+            elif number is not None and number < latest:
+                message = f"recorded {number} for the check {name}, but session {latest} sent an earlier check"
+                self._add(code, path, message)
+            if number is not None and number < len(sessions):
+                members[number].append((position, check))
+                latest = max(latest, number)
+
+        setup = not sessions or sessions[0]["handshake"] is None
+        setup = setup or sessions[0]["status"] == SessionStatus.HANDSHAKE_FAILED
+        finished = implementation["isolation"]["stop"]["reason"] == StopReason.FINISHED
+        last = max((position for found in members for position, _ in found), default=-1)
+        for position, check in enumerate(checks):  # Execution 3
+            status, name = check["execution"]["status"], _brief(check["check_id"])
+            why = ""
+            if status == ExecutionStatus.NOT_RUN:
+                if finished:
+                    why = "the execution finished, so that every applicable check was sent"
+                elif position < last:
+                    why = "a later check was sent"
+            elif setup:
+                why = "no session could use its handshake, which requires not-run"
+            if why:
+                path = (*base, "checks", position, "execution", "status")
+                self._add(code, path, f"recorded {status} for the check {name}, but {why}")
+        return members
+
+    def _relation(self, path: Path, index: int, implementation: dict[str, Any]) -> None:
+        # Execution 5
+        code = "report.session"
+        session, record = implementation["sessions"][index], implementation["handshake"]
+        relation, status, changed = session["handshake"], session["status"], session["changed_handshake"]
+        reference = HandshakeRelation.REFERENCE
+        why = ""
+        if index == 0:
+            required = None if record is None else reference
+            if relation != required:
+                why = f"the first session requires {_word(required)}"
+        elif relation == reference:
+            why = "only the first session can give the reference"
+        elif relation == HandshakeRelation.CHANGED and index + 1 < len(implementation["sessions"]):
+            why = "another session followed"
+        if why:
+            pass
+        elif relation is None and status not in _NO_HANDSHAKE:
+            why = f"the status {status} requires a handshake"
+        elif relation is not None and status == SessionStatus.START_FAILED:
+            why = "the adapter did not start"
+        elif relation == HandshakeRelation.EQUAL and status == SessionStatus.HANDSHAKE_FAILED:
+            why = "the first session could use an equal handshake"
+        elif relation == HandshakeRelation.CHANGED and status not in _NO_HANDSHAKE:
+            why = f"the status {status} requires an equal handshake"
+        if why:
+            self._add(code, (*path, "handshake"), f"recorded {_word(relation)}, but {why}")
+        if (changed is not None) != (relation == HandshakeRelation.CHANGED):
+            message = f"recorded {'null' if changed is None else 'a record'}, but the handshake is {_word(relation)}"
+            self._add(code, (*path, "changed_handshake"), message)
+        elif changed is not None and record is not None and _same(changed, record):
+            self._add(code, (*path, "changed_handshake"), "equals the reference handshake")
+
+    def _requests(
+        self,
+        path: Path,
+        base: Path,
+        implementation: dict[str, Any],
+        index: int,
+        checks: list[tuple[int, dict[str, Any]]],
+    ) -> None:
+        code = "report.session"
+        session = implementation["sessions"][index]
+        status = session["status"]
+        if session["requests"] != len(checks):  # Execution 2
+            found_checks = _count(len(checks), "check names", "checks name")
+            message = f"recorded {session['requests']}, but {found_checks} the session"
+            self._add(code, (*path, "requests"), message)
+        elif len(checks) > 1 and implementation["isolation"]["mode"] == IsolationMode.CHECK:
+            message = f"recorded {len(checks)}, but the mode check permits at most 1"
+            self._add(code, (*path, "requests"), message)
+        if (session["cleanup"] is None) != (status == SessionStatus.START_FAILED):
+            message = f"recorded {_word(session['cleanup'])}, but the status is {status}"
+            self._add(code, (*path, "cleanup"), message)
+
+        # Execution 4. Only the last check of a session can have failed it.
+        failures: frozenset[str] = frozenset()
+        if status == SessionStatus.TERMINATED:
+            failures = _TERMINATING
+        elif status == SessionStatus.HARNESS_ERROR:
+            failures = frozenset({ExecutionStatus.HARNESS_ERROR})
+        permitted: frozenset[str] = _ANSWERED
+        if status in (SessionStatus.START_FAILED, SessionStatus.HANDSHAKE_FAILED):
+            permitted = frozenset()
+        for number, (position, check) in enumerate(checks, start=1):
+            found = check["execution"]["status"]
+            if found in permitted or (number == len(checks) and found in failures):
+                continue
+            message = (
+                f"recorded {found} for the check {_brief(check['check_id'])}, "
+                f"which session {index} with the status {status} does not permit there"
+            )
+            self._add(code, (*base, "checks", position, "execution", "status"), message)
+        failed = any(check["execution"]["status"] in failures for _, check in checks)
+        if status == SessionStatus.TERMINATED and not failed:
+            message = "recorded terminated, but no check of the session has a status that terminates it"
+            self._add(code, (*path, "status"), message)
+
+    def _limits(self, base: Path, implementation: dict[str, Any]) -> dict[str, str]:
+        """Return the mechanism of each enforced limit."""
+        # Execution 7
+        code, enforced = "report.session", {}
+        stop = implementation["isolation"]["stop"]["reason"]
+        for limit, member, unit in (
+            (ResourceLimit.CPU_TIME, "cpu_time", "ms"),
+            (ResourceLimit.MEMORY, "memory", "bytes"),
+        ):
+            control = implementation["controls"][member]
+            if control is None:
+                continue
+            path = (*base, "controls", member)
+            if control["state"] == LimitState.ENFORCED:
+                enforced[limit.value] = control["mechanism"]
+                requested, effective = control[f"requested_{unit}"], control[f"effective_{unit}"]
+                if effective != requested:
+                    message = f"recorded {effective}, but the requested value is {requested}"
+                    self._add(code, (*path, f"effective_{unit}"), message)
+            elif control["required"] and stop != StopReason.CONTROL_UNAVAILABLE:
+                message = f"recorded unavailable for a required limit, but the stop reason is {stop}"
+                self._add(code, (*path, "state"), message)
+        return enforced
+
+    def _limit_events(
+        self,
+        path: Path,
+        base: Path,
+        session: dict[str, Any],
+        checks: list[tuple[int, dict[str, Any]]],
+        enforced: dict[str, str],
+    ) -> None:
+        # Execution 8
+        code, events = "report.session", session["limit_events"]
+        listed = ", ".join(events) or "none"
+        why = ""
+        if any(event not in enforced for event in events):
+            why = "a limit that is not enforced has no event"
+        elif events and session["status"] == SessionStatus.START_FAILED:
+            why = "the adapter did not start"
+        elif ResourceLimit.MEMORY in events and enforced[ResourceLimit.MEMORY] == "rlimit-as":
+            why = "the mechanism rlimit-as gives no event"
+        elif enforced.get(ResourceLimit.CPU_TIME) == "rlimit-cpu" and (
+            (ResourceLimit.CPU_TIME in events) != (session["exit_status"] == _SIGXCPU_EXIT)
+        ):
+            why = f"the mechanism rlimit-cpu gives the event cpu-time exactly with the exit status {_SIGXCPU_EXIT}"
+        if why:
+            self._add(code, (*path, "limit_events"), f"recorded {listed}, but {why}")
+        for position, check in checks:
+            status = check["execution"]["status"]
+            if status == (ExecutionStatus.CRASHED if events else ExecutionStatus.RESOURCE_LIMIT):
+                message = (
+                    f"recorded {status} for the check {_brief(check['check_id'])}, "
+                    f"but the limit events of its session are: {listed}"
+                )
+                self._add(code, (*base, "checks", position, "execution", "status"), message)
+
+    def _transitions(
+        self, base: Path, implementation: dict[str, Any], members: list[list[tuple[int, dict[str, Any]]]]
+    ) -> None:
+        # Execution 6
+        code = "report.session"
+        sessions, isolation = implementation["sessions"], implementation["isolation"]
+        policy = Isolation(IsolationMode(isolation["mode"]), isolation["restart_budget"])
+        stop, stop_path = isolation["stop"]["reason"], (*base, "isolation", "stop", "reason")
+        requested = [item for name in ("cpu_time", "memory") if (item := implementation["controls"][name]) is not None]
+
+        used = sum(session["start"] == SessionStart.RESTART for session in sessions)
+        if isolation["restarts_used"] != used:
+            restarted = _count(used, "session is a restart", "sessions are restarts")
+            message = f"recorded {isolation['restarts_used']}, but {restarted}"
+            self._add(code, (*base, "isolation", "restarts_used"), message)
+        elif used > policy.restart_budget:
+            message = f"recorded {used}, but the budget is {policy.restart_budget}"
+            self._add(code, (*base, "isolation", "restarts_used"), message)
+        if not sessions:
+            if stop != StopReason.CONTROL_UNAVAILABLE:
+                message = f"recorded {stop}, but there is no session, which requires control-unavailable"
+                self._add(code, stop_path, message)
+            elif not any(item["required"] and item["state"] == LimitState.UNAVAILABLE for item in requested):
+                self._add(code, stop_path, f"recorded {stop} without a session, but no required limit is unavailable")
+            return
+
+        not_run = sum(check["execution"]["status"] == ExecutionStatus.NOT_RUN for check in implementation["checks"])
+        unsent = not_run + sum(len(checks) for checks in members)
+        states = [item["state"] for item in requested]
+        restarts = 0
+        step: StopReason | SessionStart = SessionStart.INITIAL
+        for index, (session, checks) in enumerate(zip(sessions, members)):
+            path = (*base, "sessions", index)
+            status, start = SessionStatus(session["status"]), session["start"]
+            if start != step:
+                why = f"what precedes it requires {step}"
+                if isinstance(step, StopReason):
+                    why = f"the previous session requires the stop {step}"
+                self._add(code, (*path, "start"), f"recorded {start}, but {why}")
+            restarts += start == SessionStart.RESTART
+            unsent -= len(checks)
+            if status in (SessionStatus.COMPLETED, SessionStatus.EXIT_FAILED):
+                left = unsent if policy.mode is IsolationMode.NONE or not checks else 0
+                if left or (index > 0 and not checks):
+                    message = f"recorded {status}, but the session did not send every check that it was planned to send"
+                    self._add(code, (*path, "status"), message)
+            relation, cleanup = session["handshake"], session["cleanup"]
+            step = next_step(
+                policy,
+                first=index == 0,
+                status=status,
+                handshake=None if relation is None else HandshakeRelation(relation),
+                cleanup=None if cleanup is None else Cleanup(cleanup),
+                unsent=unsent,
+                restarts=restarts,
+                # Only the stop reason tells that a limit could not be applied. In the
+                # first session, no limit was then ever in effect.
+                control_unavailable=(
+                    stop == StopReason.CONTROL_UNAVAILABLE
+                    and status is SessionStatus.START_FAILED
+                    and index + 1 == len(sessions)
+                    and (LimitState.ENFORCED if index else LimitState.UNAVAILABLE) in states
+                ),
+            )
+        if step != stop:
+            why = f"the last session requires {step}"
+            if isinstance(step, SessionStart):
+                why = f"the last session requires another one with the start {step}"
+            self._add(code, stop_path, f"recorded {stop}, but {why}")
 
     # One check
 
@@ -768,6 +1081,17 @@ class _Rules:
                 "has a request",
                 "have a request",
             ),
+            **(  # 11
+                {
+                    "not_run": (
+                        sum(check["execution"]["status"] == ExecutionStatus.NOT_RUN for check in checks),
+                        "has the status not-run",
+                        "have the status not-run",
+                    )
+                }
+                if self.sessions
+                else {}
+            ),
             "judged": (  # 3
                 sum(_judged(check) for check in checks),
                 "has the verdict pass or fail",
@@ -794,7 +1118,8 @@ class _Rules:
         for number, implementation in enumerate(self.document["implementations"]):
             found = len(implementation["checks"])
             if recorded != found:
-                message = f"recorded {recorded}, but session {number} has {_count(found, 'check', 'checks')}"
+                kind = "execution" if self.sessions else "session"
+                message = f"recorded {recorded}, but {kind} {number} has {_count(found, 'check', 'checks')}"
                 self._add("report.count", ("selection", "checks"), message)
                 return
 

@@ -557,7 +557,7 @@ class CommandTest(ProvenanceTestCase):
         arguments = ("--corpus", str(self.capture.snapshot.root), "--check", check_id(99))
         for source, diagnostic in (
             (document, "report.count: "),
-            ({"schema": "urn:opentlv:probe:schema:report:4"}, "report.unsupported: "),
+            ({"schema": "urn:opentlv:probe:schema:report:5"}, "report.unsupported: "),
         ):
             code, out, err = self.run_cli(self.write(source), *arguments)
             self.assertEqual((code, out), (1, ""))
