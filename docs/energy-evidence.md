@@ -25,6 +25,7 @@ interpreted as described in [RFC 2119].
 - [Energy calibration](#energy-calibration)
 - [Minimum standard](#minimum-standard)
 - [Compatibility](#compatibility)
+- [Estimating energy](#estimating-energy)
 - [Limits of the evidence](#limits-of-the-evidence)
 - [Responsibilities](#responsibilities)
 - [Serialization and versions](#serialization-and-versions)
@@ -33,10 +34,15 @@ interpreted as described in [RFC 2119].
 ## Status
 
 The schemas and examples are published with the package. The module
-`opentlv_probe.callgrind` [reads profiles](#reading-profiles) ([#94]). No command
-uses it yet, and nothing reads a calibration: [#95] implements the estimate, and
-[#96] the views of a comparison. No calibration of a real target exists. The
-published ones are synthetic.
+`opentlv_probe.callgrind` [reads profiles](#reading-profiles) ([#94]), and
+`opentlv_probe.energy` reads calibrations and [estimates
+energy](#estimating-energy) ([#95]). No command uses them yet. [#96] adds the
+views of a comparison.
+
+**No target is supported yet.** A calibration of a real target needs native
+measurements that meet the [minimum standard](#minimum-standard), and none
+exist. The published calibrations are synthetic. Until then, the result for a
+real profile is its counts.
 
 | File | Content |
 | --- | --- |
@@ -404,6 +410,61 @@ are about Callgrind only.
 
 A comparison of energy also needs an estimate for both profiles from the same
 calibration, with the same `id`, `revision`, and SHA-256.
+
+## Estimating energy
+
+The module `opentlv_probe.energy` works offline on a saved profile and a saved
+calibration, and needs no sensor. Like the reader of profiles, it is not part of
+the exported Python API and may change in any release.
+
+<!-- estimate example -->
+
+```python
+from pathlib import Path
+
+from opentlv_probe.callgrind import read_profile
+from opentlv_probe.energy import estimate, read_calibration
+
+profile = read_profile(Path("profile.json").read_bytes())
+calibration = read_calibration(Path("calibration.json").read_bytes())
+for document in (profile, calibration):
+    if document.diagnostic is not None:
+        raise SystemExit(str(document.diagnostic))
+
+result = estimate(profile, calibration)
+if result.estimate is None:
+    counter = result.normalized.counters["Ir"]
+    print("Ir:", counter.per_operation, result.normalized.unit)
+    for reason in result.reasons:
+        print("no estimate:", reason)
+else:
+    energy = result.estimate.per_million
+    evidence = "synthetic" if result.estimate.synthetic else "native"
+    low, value, high = (f"{float(number):.4f}" for number in (energy.low, energy.value, energy.high))
+    print(f"{evidence}: {value} ({low} to {high}) {energy.unit}")
+```
+
+`read_calibration` checks the [rules](#valid-calibrations) and recomputes the
+coefficients and largest errors. A diagnostic for a wrong value names the value
+that the samples give. The limit of 16 MiB applies here too, with the code
+`calibration.size`.
+
+`insufficiencies` returns every condition of the [minimum
+standard](#minimum-standard) that a valid calibration does not meet.
+
+`estimate` returns the [counts per operation](#counts-per-operation), the
+unchanged calibration with the SHA-256 of its bytes, and one of these:
+
+- the estimate with its interval, in nJ per operation, in J per million
+  operations, and in J for the measured region. It also has the largest errors
+  of the model and of the baseline, and whether the evidence is synthetic;
+- all [reasons](#estimate) why there is no estimate. There is then no energy at
+  all, not even zero.
+
+All numbers are exact fractions. A view that rounds them must also show the
+target, the boundary, the idle policy, and the accuracy of the instrument, which
+the calibration has. An invalid document gives neither: `estimate` refuses it
+with an exception.
 
 ## Limits of the evidence
 
