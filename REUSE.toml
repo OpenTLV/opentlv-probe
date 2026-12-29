@@ -42,6 +42,8 @@ path = [
   "tests/data/energy/gamma-3.2.json",
   "tests/data/known-defect-responses.json",
   "tests/data/known-defects.json",
+  "tests/data/performance-comparison.json",
+  "tests/data/performance-comparison.md",
   "tests/data/phase-1-responses.json",
   "tests/data/reference-runs.json",
   "tests/data/reports/report-1.check.md",
@@ -112,9 +114,11 @@ path = [
   # docs/replay.md.
   "src/opentlv_probe/record/schemas/replay-1.schema.json",
   # Comparison schemas (JSON), which have no comment syntax. See
-  # docs/report-comparison.md and docs/energy-evidence.md.
+  # docs/report-comparison.md, docs/energy-evidence.md, and
+  # docs/performance-evidence.md.
   "src/opentlv_probe/comparison/schemas/comparison-1.schema.json",
   "src/opentlv_probe/comparison/schemas/energy-comparison-1.schema.json",
+  "src/opentlv_probe/comparison/schemas/performance-comparison-1.schema.json",
   # Companion artifact schemas and examples (JSON), which have no comment
   # syntax. See docs/workload.md, docs/energy-evidence.md, and
   # docs/performance-evidence.md.

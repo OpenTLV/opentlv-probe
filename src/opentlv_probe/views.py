@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 
 """Text and Markdown views of a valid saved report, the text view of a preflight, and the Markdown views of a
-comparison and of an energy comparison, for people.
+comparison, of an energy comparison, and of a performance comparison, for people.
 
 `run_view` shows a whole report and `check_view` one check in every
 session. A view has no evidence of its own: it shows recorded values, with
@@ -17,7 +17,9 @@ quotation marks, so no text of a report can imitate them.
 `comparison_view` shows the comparison artifact in the same way and reads
 nothing else, so it cannot state more than the artifact.
 `docs/report-comparison.md` specifies it. `energy_view` does the same for
-the energy comparison artifact, which `docs/energy-evidence.md` specifies.
+the energy comparison artifact, which `docs/energy-evidence.md` specifies,
+and `performance_view` for the performance comparison artifact, which
+`docs/performance-evidence.md` specifies.
 
 Both formats of a report come from the same functions, which write to
 `_Lines` or `_Markdown`. Markdown puts every value in a code span, so that no text of a
@@ -966,6 +968,109 @@ _ENERGY_RESULTS = {
     "lower": "the whole interval of the run is below that of the reference",
     "higher": "the whole interval of the run is above that of the reference",
 }
+
+
+# Performance comparison view -------------------------------------------------
+
+_PERFORMANCE_NOTE = (
+    "Derived from the performance comparison artifact of saved measurements, which remain the evidence for every "
+    "value. A result holds for this workload and environment. It is neither a statement of statistical significance "
+    "nor a ranking, and neither a conformance verdict nor a CI result."
+)
+_SYNTHETIC_SAMPLES_NOTE = (
+    "**Synthetic evidence:** at least one measurement has invented values, so its results say nothing about a real "
+    "implementation."
+)
+_NO_VALUE = "no value"
+_NO_RANGE = "too few values"
+_NOT_COMPARED = "not compared"
+_ZERO_BASELINE = "the median of the baseline is 0"
+_PERFORMANCE_RESULTS = {
+    "unavailable": "a side has no complete values, which is not a value of zero",
+    "incompatible": "the work, the conditions, or the methods differ, so nothing is compared",
+    "inconclusive": "there are too few samples, or the central ranges overlap, so no difference is shown",
+    "equal": "every sample of both sides has the same value",
+    "improvement": "the central ranges are separate, and the candidate is on the better side",
+    "regression": "the central ranges are separate, and the candidate is on the worse side",
+}
+
+
+def performance_view(document: dict[str, Any]) -> str:
+    """Return the Markdown view of a valid performance comparison artifact."""
+    metrics, sides = document["metrics"], ("baseline", "candidate")
+    evidence = {item["evidence"] for side in sides for item in document[side]["measurements"]}
+    note = _PERFORMANCE_NOTE + (f"\n\n{_SYNTHETIC_SAMPLES_NOTE}" if "synthetic" in evidence else "")
+    lines = _Markdown("Probe performance comparison", note)
+
+    lines.section("Result")
+    lines.row(1, "schema", document["schema"])
+    lines.row(1, "probe version", _text(document["probe"]["version"]))
+    rows = [
+        (
+            side,
+            *(_optional(document[side]["implementation"], item) for item in _IDENTITY),
+            _text(document[side]["workload"]["name"]),
+            document[side]["workload"]["digest"],
+        )
+        for side in sides
+    ]
+    lines.table(2, "sides", ("side", *_IDENTITY, "workload", "workload digest"), rows)
+    rows = []
+    for item in metrics:
+        difference = item["difference"]
+        shown = (
+            4 * [_NOT_COMPARED]
+            if difference is None
+            else [
+                difference["absolute"],
+                *(_NO_RANGE if difference[member] is None else difference[member] for member in ("low", "high")),
+                _null(_ZERO_BASELINE) if difference["relative_percent"] is None else difference["relative_percent"],
+            ]
+        )
+        reasons = ", ".join(dict.fromkeys(reason["code"] for reason in item["reasons"])) or "[]"
+        rows.append((item["quantity"], item["unit"], item["better"], item["result"], *shown, reasons))
+    columns = ("quantity", "unit", "better", "result", "difference", "low", "high", "relative_percent", "reasons")
+    lines.table(2, "candidate compared with the baseline", columns, rows)
+    for result, meaning in _PERFORMANCE_RESULTS.items():
+        if any(item["result"] == result for item in metrics):
+            lines.row(2, result, meaning)
+    rows = [
+        (item["quantity"], item["unit"], side, *_samples(document[side], item[side]))
+        for item in metrics
+        for side in sides
+    ]
+    columns = ("quantity", "unit", "side", "median", "minimum", "maximum", "central low", "central high", "rank")
+    lines.table(2, "samples", (*columns, "available", "samples", "missing", "evidence", "source"), rows)
+
+    if any(item["reasons"] for item in metrics):
+        lines.section("Exclusions and limitations")
+        for item in metrics:
+            if item["reasons"]:
+                lines.row(1, item["quantity"], item["result"])
+                _reasons(lines, 2, item["reasons"])
+    for side in sides:
+        lines.section(side.capitalize())
+        _members(lines, 1, document[side])
+    lines.section("Source members")
+    for item in metrics:
+        lines.row(1, item["quantity"], item["source"])
+    return lines.text()
+
+
+def _samples(side: dict[str, Any], summary: dict[str, Any] | None) -> tuple[str, ...]:
+    """Show the samples of one quantity and the measurement with them. A missing value is never shown as a number."""
+    if summary is None:
+        return (*(6 * [_NO_VALUE]), "0", "0", "[]", "no measurement", "no measurement")
+    central, measurement = summary["central_range"], side["measurements"][summary["measurement"]]
+    return (
+        *(_NO_VALUE if summary[name] is None else summary[name] for name in ("median", "minimum", "maximum")),
+        *(_NO_RANGE if central is None else _word(central[name]) for name in ("low", "high", "rank")),
+        _word(summary["available"]),
+        _word(summary["samples"]),
+        ", ".join(f"{reason}: {count}" for reason, count in summary["missing"].items()) or "[]",
+        measurement["evidence"],
+        f"measurement {summary['measurement']}, sha256 {measurement['sha256']}",
+    )
 
 
 def _reasons(lines: _Lines, depth: int, reasons: Sequence[dict[str, Any]]) -> None:

@@ -1,12 +1,13 @@
 # SPDX-FileCopyrightText: 2026 Marek Cingel
 # SPDX-License-Identifier: MIT
 
-"""Offline import of saved time and memory measurements and their normalized values.
+"""Offline import of saved time and memory measurements, their normalized values, and their compatibility.
 
 `read_measurement` validates the bytes of a measurement, and `normalize`
 returns the exact values of each sample in comparable units, each with the
-place of the raw value that it comes from. `docs/performance-evidence.md`
-specifies the rules, the codes, and the units.
+place of the raw value that it comes from. `incompatibilities` returns why
+a metric of two measurements cannot be compared.
+`docs/performance-evidence.md` specifies the rules, the codes, and the units.
 
 Nothing here runs a benchmark, an adapter, or a profiler, or uses the
 network. No sample is left out, averaged, or repaired, and a value that is
@@ -22,7 +23,7 @@ from enum import StrEnum
 from fractions import Fraction
 from typing import Any
 
-from .reader import Diagnostic
+from .reader import Diagnostic, json_text
 from .workload import SavedDocument, read_document, workload_contradiction
 
 MEASUREMENT_SCHEMA = "urn:opentlv:probe:schema:performance-measurement:1"
@@ -31,6 +32,9 @@ MEASUREMENT_SCHEMA = "urn:opentlv:probe:schema:performance-measurement:1"
 _ALLOCATION_COUNTERS = ("allocations", "allocated_bytes", "peak_live_bytes")
 _COUNTERS = {"timing": (), "allocation": _ALLOCATION_COUNTERS, "process-memory": ("peak_process_bytes",)}
 """The counters in the samples of each kind. A time is no counter, because it is never missing."""
+
+RESOLUTIONS = 100
+"""The shortest comparable time, as a multiple of the resolution of its clock."""
 
 
 # Measurement -----------------------------------------------------------------
@@ -129,6 +133,16 @@ UNITS = {
 }
 """The unit of each quantity, where 1 MB is 1,000,000 bytes."""
 
+METRICS = {
+    Quantity.TIME: "elapsed_ns",
+    Quantity.THROUGHPUT: "elapsed_ns",
+    Quantity.ALLOCATIONS: "allocations",
+    Quantity.ALLOCATED_BYTES: "allocated_bytes",
+    Quantity.PEAK_LIVE_BYTES: "peak_live_bytes",
+    Quantity.PEAK_PROCESS_BYTES: "peak_process_bytes",
+}
+"""The metric that each quantity follows from, which is its member in a sample."""
+
 
 class Missing(StrEnum):
     """Why a sample has no value for a quantity."""
@@ -222,3 +236,97 @@ def _counter(sample: dict[str, Any], at: str, name: str, convert: Callable[[int]
     if counter["status"] != "counted":
         return Value(source, None, missing=Missing(counter["status"]))
     return Value(source, counter["value"], convert(counter["value"]))
+
+
+# Compatibility ---------------------------------------------------------------
+
+
+class Incompatibility(StrEnum):
+    """Why a metric of two valid measurements cannot be compared, in the order of the contract."""
+
+    METRIC = "metric"
+    EVIDENCE = "evidence"
+    WORKLOAD = "workload"
+    PLATFORM = "platform"
+    ENVIRONMENT = "environment"
+    TOOL = "tool"
+    METHOD = "method"
+    BYTE_BASIS = "byte-basis"
+    SAMPLE_PROCESS = "sample-process"
+    TIMER_RESOLUTION = "timer-resolution"
+    COUNTER_UNAVAILABLE = "counter-unavailable"
+
+
+_ENVIRONMENT = ("/environment/cpu", "/environment/system_version", "/environment/configuration")
+_EQUAL: dict[str, tuple[tuple[Incompatibility, tuple[str, ...]], ...]] = {
+    "timing": (
+        (Incompatibility.ENVIRONMENT, _ENVIRONMENT),
+        (Incompatibility.METHOD, ("/method/clock/name",)),
+        (Incompatibility.SAMPLE_PROCESS, ("/method/process",)),
+    ),
+    "allocation": (
+        (Incompatibility.TOOL, ("/method/tool",)),
+        (Incompatibility.METHOD, ("/method/technique", "/method/threads")),
+        (Incompatibility.BYTE_BASIS, ("/method/byte_basis",)),
+        (Incompatibility.SAMPLE_PROCESS, ("/method/process",)),
+    ),
+    "process-memory": (
+        (Incompatibility.ENVIRONMENT, _ENVIRONMENT),
+        (Incompatibility.METHOD, ("/method/quantity", "/method/processes", "/method/window")),
+        (Incompatibility.SAMPLE_PROCESS, ("/method/process",)),
+    ),
+}
+"""The members of each kind that must be equal, by the reason that a difference gives."""
+
+
+def incompatibilities(baseline: SavedDocument, candidate: SavedDocument, metric: str) -> tuple[Diagnostic, ...]:
+    """Return every reason why a metric of two valid measurements cannot be compared.
+
+    `metric` is one of the values of `METRICS`. A reason has one entry for
+    each member that differs. Raises `ValueError` when a measurement is not
+    valid.
+    """
+    first, second = baseline.document, candidate.document
+    if any(item is None or item["schema"] != MEASUREMENT_SCHEMA for item in (first, second)):
+        raise ValueError("not a valid measurement")
+    assert first is not None and second is not None
+    sides = (("baseline", first), ("candidate", second))
+    lacking = [name for name, item in sides if metric not in (_COUNTERS[item["kind"]] or ("elapsed_ns",))]
+    if lacking:
+        message = f"no {metric} in the kind of the {' and the '.join(lacking)}"
+        return (Diagnostic(Incompatibility.METRIC.value, message, "/kind"),)
+
+    found = []
+    rules = (
+        (Incompatibility.EVIDENCE, ("/evidence",)),
+        (Incompatibility.WORKLOAD, ("/workload/digest",)),
+        (Incompatibility.PLATFORM, ("/platform",)),
+        *_EQUAL[first["kind"]],
+    )
+    for reason, locations in rules:
+        if reason is Incompatibility.BYTE_BASIS and metric == "allocations":
+            continue
+        for location in locations:
+            expected, value = _member(first, location), _member(second, location)
+            if expected != value:
+                message = f"the baseline has {json_text(expected)}, and the candidate has {json_text(value)}"
+                found.append(Diagnostic(reason.value, message, location))
+    for name, item in sides:
+        if metric == "elapsed_ns":
+            shortest = RESOLUTIONS * item["method"]["clock"]["resolution_ns"]
+            affected = [index for index, sample in enumerate(item["samples"]) if sample[metric] < shortest]
+            reason, what = Incompatibility.TIMER_RESOLUTION, f"are shorter than {shortest} ns"
+        else:
+            affected = [i for i, sample in enumerate(item["samples"]) if sample[metric]["status"] != "counted"]
+            reason, what = Incompatibility.COUNTER_UNAVAILABLE, "have no value"
+        if affected:
+            message = f"{len(affected)} of the {len(item['samples'])} samples of the {name} {what}"
+            found.append(Diagnostic(reason.value, message, f"/samples/{affected[0]}/{metric}"))
+    return tuple(found)
+
+
+def _member(document: dict[str, Any], location: str) -> Any:
+    value: Any = document
+    for name in location.split("/")[1:]:
+        value = value[name]
+    return value

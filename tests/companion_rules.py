@@ -354,3 +354,28 @@ def measurement_refusals(first: Any, second: Any, metric: str) -> list[str]:
         or all(sample[metric]["status"] == "counted" for item in (first, second) for sample in item["samples"]),
     }
     return [name for name, met in conditions.items() if not met]
+
+
+# Performance comparison
+
+
+def separation(first: Sequence[Fraction], second: Sequence[Fraction], higher_is_better: bool) -> str:
+    """The result for the complete values of a baseline and a candidate, by counting pairs of values."""
+    if min(len(first), len(second)) < 6:
+        return "inconclusive"
+    if len({*first, *second}) == 1:
+        return "equal"
+    a, b = _central(first), _central(second)
+    if all(x < y for x in a for y in b):
+        return "improvement" if higher_is_better else "regression"
+    if all(x > y for x in a for y in b):
+        return "regression" if higher_is_better else "improvement"
+    return "inconclusive"
+
+
+def _central(values: Sequence[Fraction]) -> list[Fraction]:
+    """What remains when the smallest and the largest value are removed together, as often as the policy permits."""
+    rest = sorted(values)
+    for _ in range(min(len(values) // 3 - 2, math.ceil(len(values) / 4) - 1)):
+        rest = rest[1:-1]
+    return rest

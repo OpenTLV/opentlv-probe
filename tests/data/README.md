@@ -76,6 +76,12 @@ pin, update the messages and digests in that script. `energy-comparison.json` an
 `VERSION` stands for the version of Probe. When they change on purpose, write
 them again with `opentlv-probe energy`, and review the diff.
 
+`performance-comparison.json` and `performance-comparison.md` are the outputs of
+`performance` for the invented measurements that `golden` in
+`test_performance_compare.py` makes, where `VERSION` stands for the version of
+Probe. When they change on purpose, write them again from these measurements, and
+review the diff.
+
 `reports/` contains saved reports with their expected plain-text and Markdown
 views. Fixtures 1 and 2 cover ordinary and known-defect runs. Fixture 3
 has two formats with different request coverage. Fixture 4 exercises report
