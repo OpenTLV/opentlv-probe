@@ -88,6 +88,10 @@ class Check:
     requires: frozenset[str] = field(default_factory=frozenset)
 
     @property
+    def descriptor(self) -> tuple[str, str, str, str, str]:
+        return self.standard_ref, self.rules, self.request.operation, self.request.strictness, self.request.view
+
+    @property
     def conformance_evidence(self) -> bool:
         """Whether a result of this check can be conformance evidence.
 

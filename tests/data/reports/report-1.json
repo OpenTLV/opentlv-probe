@@ -1,5 +1,5 @@
 {
-  "schema": "urn:opentlv:probe:schema:report:1",
+  "schema": "urn:opentlv:probe:schema:report:5",
   "probe": {
     "name": "opentlv-probe",
     "version": "0.1.0"
@@ -40,14 +40,99 @@
     "collection": "conformance",
     "conformance_evidence": true,
     "usable": true,
+    "snapshot": {
+      "sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+      "commit": null,
+      "release": null
+    },
     "files": [
       {
-        "path": "registry.json",
-        "sha256": "af26b322a9388e198d5aa6b1860258f67c8691eba04833181416b91cfb7c9982"
+        "path": "demo/cases/demo.flat.000001.json",
+        "sha256": "eedf4ae977a5c6bbd7e876f6f8da178532723504c0715d1f3071145babe2c537"
+      },
+      {
+        "path": "demo/cases/demo.flat.000002.json",
+        "sha256": "2c37f5f7b9f9cf17fe26c5617e1c759349ff233bd2bd47a25f478e3794d3fca1"
+      },
+      {
+        "path": "demo/cases/demo.flat.000003.json",
+        "sha256": "0c47d50cbe1013b0b296103351b1522903e619dd0c9091e2c9cca0d77af96171"
+      },
+      {
+        "path": "demo/cases/demo.flat.000004.json",
+        "sha256": "e45520603a2dd0f098e455fb43ab387f890c512008f1bbc56f8907b09fdd6fbf"
+      },
+      {
+        "path": "demo/cases/demo.flat.000005.json",
+        "sha256": "67a85f533e5e6699c20732902cff8ef6ff25aff504d575275c7e2d1caf3b95df"
+      },
+      {
+        "path": "demo/cases/demo.flat.000006.json",
+        "sha256": "ebb560efdb404a3bc11e4436bf4f45621293360363ed6c707e1d0591272bd67a"
+      },
+      {
+        "path": "demo/cases/demo.flat.000007.json",
+        "sha256": "6a3e128acbb1bdae4fb1721fba09f382d7724615a86e3ed702ebbf58ef6acbf7"
+      },
+      {
+        "path": "demo/cases/demo.flat.000008.json",
+        "sha256": "5ae7a287c92bdaf7c60b2825a250d5f4eeac094420748feffaa1f2fcaab2f188"
+      },
+      {
+        "path": "demo/cases/demo.flat.000009.json",
+        "sha256": "fa9252f9ecccc0e6bf88e813c7aa0e056d0a8e6b826143f6020e1886e28efde2"
+      },
+      {
+        "path": "demo/cases/demo.flat.000010.json",
+        "sha256": "f502e5c82590855e07ff3314c8e4b2311b145095718296b98d1ba9e29a4cf871"
+      },
+      {
+        "path": "demo/cases/demo.flat.000011.json",
+        "sha256": "65bd0f75f355730b82f959c3d8c5d99de3885893c476ce098f922159fdf76668"
+      },
+      {
+        "path": "examples/cases/example.case.000001.json",
+        "sha256": "26b5df55fc4b7fab7bcc82a7684a5abba10487ff85a420c30cf9abe4f659ad47"
+      },
+      {
+        "path": "examples/cases/example.case.000002.json",
+        "sha256": "d50e5993eb144556200114e8be02b0dd8ceb9d7d6889d4377aeb2c6e057f2b90"
+      },
+      {
+        "path": "examples/cases/example.case.000003.json",
+        "sha256": "dd0b9ee4ec8d1886feb3bf320ff70b4e1ca83bc54a1d67140e5cd13d8d114afd"
+      },
+      {
+        "path": "examples/lifecycle.json",
+        "sha256": "d11266d06d9570d8849810a2662ff7c94192624aaa4e4d299fbb4cd29c92b883"
       },
       {
         "path": "lifecycle.json",
-        "sha256": "6843e897f40124b40e30ce4f9cffba87e9334bda33a6cb51a4f93af07d6a661f"
+        "sha256": "f2d6b20b10d39a8689d61fb6f75f2e27b8a86205330f8256648c01b06d1cc810"
+      },
+      {
+        "path": "registry.json",
+        "sha256": "a32f35b2e2620a82b94e21495b12de4f7df650e0bddbdf831feb9c0d3ae5acbd"
+      },
+      {
+        "path": "schemas/case.schema.json",
+        "sha256": "d6f7db3aa07e2b153b29f5e7142a8add31db6ac8a9a281e6f6934d1d5c8960a2"
+      },
+      {
+        "path": "schemas/demo.schema.json",
+        "sha256": "7a96eb01d0440e8d00af49bebe4dd191503fe970db57ff1fc54685d9e80fc9a8"
+      },
+      {
+        "path": "schemas/fixed.schema.json",
+        "sha256": "c39a678cfdfb9c719a6040719d752eecbf5888e1acf2d61f39525133e1c7ab96"
+      },
+      {
+        "path": "schemas/lifecycle.schema.json",
+        "sha256": "95ed3a7edfbf9b9272013ebce7416bb15c89374c89ce3ebe738cb71d169006a8"
+      },
+      {
+        "path": "schemas/registry.schema.json",
+        "sha256": "259cc96d839941595005f1042e2e28178d8d5e781944a5e5abc9aedb728a5625"
       }
     ],
     "defects": []
@@ -59,9 +144,11 @@
       "demo.flat.000003"
     ],
     "include_deprecated": false,
+    "requests": [],
     "checks": 4,
     "excluded": []
   },
+  "known_defects": null,
   "implementations": [
     {
       "adapter": {
@@ -91,9 +178,9 @@
         "detail": "request 2 ended in crashed: the adapter closed standard output and exited with status 70",
         "protocol": {
           "offered": [
-            1
+            2
           ],
-          "selected": 1
+          "selected": 2
         },
         "containment": "process-group",
         "controls": {
@@ -106,14 +193,14 @@
         "exit_status": 70,
         "terminated": false,
         "stderr": {
-          "text": "Traceback (most recent call last):\nstub-adapter: internal error\n\u001b[2J ž\nverdict: pass\n",
-          "size": 86,
+          "text": "Traceback (most recent call last):\nstub-adapter: internal error\n",
+          "size": 64,
           "truncated": false
         }
       },
       "handshake": {
         "type": "handshake",
-        "version": 1,
+        "version": 2,
         "adapter": {
           "name": "stub-adapter",
           "version": "0"
@@ -124,22 +211,30 @@
         },
         "standards": [
           {
-            "ref": "urn:opentlv:corpus:standard:demo:1",
-            "rules": [
-              "flat"
-            ],
-            "requests": [
-              {
-                "operation": "decode",
-                "strictness": "strict",
-                "view": "sequence"
-              },
-              {
-                "operation": "decode",
-                "strictness": "strict",
-                "view": "first"
+            "ref": "urn:opentlv:corpus:standard:demo",
+            "rules": "flat",
+            "request": {
+              "operation": "decode",
+              "strictness": "strict",
+              "view": "sequence"
+            },
+            "configurations": {
+              "properties": {
+                "mode": {
+                  "const": "plain"
+                }
               }
-            ],
+            },
+            "capabilities": []
+          },
+          {
+            "ref": "urn:opentlv:corpus:standard:demo",
+            "rules": "flat",
+            "request": {
+              "operation": "decode",
+              "strictness": "strict",
+              "view": "first"
+            },
             "configurations": {
               "properties": {
                 "mode": {
@@ -170,15 +265,87 @@
         "not_applicable": 0,
         "error": 3,
         "undeclared_limit": 0,
-        "support_conflict": 0
+        "support_conflict": 0,
+        "known": 0,
+        "unresolved": 1
       },
+      "groups": [
+        {
+          "standard": {
+            "ref": "urn:opentlv:corpus:standard:demo",
+            "rules": "flat"
+          },
+          "request": {
+            "operation": "decode",
+            "strictness": "strict",
+            "view": "first"
+          },
+          "counts": {
+            "selected": 1,
+            "attempted": 1,
+            "judged": 1,
+            "pass": 0,
+            "fail": 1,
+            "unsupported": 0,
+            "not_applicable": 0,
+            "error": 0,
+            "undeclared_limit": 0,
+            "support_conflict": 0,
+            "known": 0,
+            "unresolved": 1
+          }
+        },
+        {
+          "standard": {
+            "ref": "urn:opentlv:corpus:standard:demo",
+            "rules": "flat"
+          },
+          "request": {
+            "operation": "decode",
+            "strictness": "strict",
+            "view": "sequence"
+          },
+          "counts": {
+            "selected": 3,
+            "attempted": 1,
+            "judged": 0,
+            "pass": 0,
+            "fail": 0,
+            "unsupported": 0,
+            "not_applicable": 0,
+            "error": 3,
+            "undeclared_limit": 0,
+            "support_conflict": 0,
+            "known": 0,
+            "unresolved": 0
+          }
+        }
+      ],
+      "not_judged": [
+        {
+          "standard": {
+            "ref": "urn:opentlv:corpus:standard:demo",
+            "rules": "flat"
+          },
+          "request": {
+            "operation": "decode",
+            "strictness": "strict",
+            "view": "sequence"
+          }
+        }
+      ],
+      "declarations": [],
       "checks": [
         {
           "check_id": "demo.flat.000001/first",
           "case_id": "demo.flat.000001",
           "key": "first",
-          "digest": "sha256:cc2c70cc299189305ecb7573002baaf2a2e089a493c8900822bce5aeba66e701",
+          "digest": "sha256:12b73dbbc4bc63d81681596d02aa380b648fc07cf3e36a1fa4571fe256209400",
           "state": "active",
+          "standard": {
+            "ref": "urn:opentlv:corpus:standard:demo",
+            "rules": "flat"
+          },
           "request": {
             "operation": "decode",
             "strictness": "strict",
@@ -198,7 +365,7 @@
           "request_id": "1",
           "execution": {
             "status": "completed",
-            "detail": "verdict: pass"
+            "detail": ""
           },
           "response": {
             "type": "response",
@@ -207,9 +374,7 @@
             "observation": {
               "outcome": "reject",
               "reason": "truncated"
-            },
-            "detail": "verdict: pass",
-            "native_code": "E-1"
+            }
           },
           "undeclared_limit": false,
           "support_conflict": false,
@@ -236,14 +401,19 @@
               "truncated": false
             }
           ],
-          "disposition": "unresolved"
+          "disposition": "unresolved",
+          "declaration": null
         },
         {
           "check_id": "demo.flat.000001/sequence",
           "case_id": "demo.flat.000001",
           "key": "sequence",
-          "digest": "sha256:cc2c70cc299189305ecb7573002baaf2a2e089a493c8900822bce5aeba66e701",
+          "digest": "sha256:12b73dbbc4bc63d81681596d02aa380b648fc07cf3e36a1fa4571fe256209400",
           "state": "active",
+          "standard": {
+            "ref": "urn:opentlv:corpus:standard:demo",
+            "rules": "flat"
+          },
           "request": {
             "operation": "decode",
             "strictness": "strict",
@@ -271,14 +441,19 @@
           "verdict": "error",
           "reason_match": null,
           "differences": [],
-          "disposition": null
+          "disposition": null,
+          "declaration": null
         },
         {
           "check_id": "demo.flat.000002/decode",
           "case_id": "demo.flat.000002",
           "key": "decode",
-          "digest": "sha256:b77219a903a830362f51a2ca74e29019cab5a478d96f6b02c6e149dfde92d0e4",
+          "digest": "sha256:bd4adfcccbbc5e89da7964b60565ac12dd4e736ae5abe9f0edaa5480b400a84c",
           "state": "active",
+          "standard": {
+            "ref": "urn:opentlv:corpus:standard:demo",
+            "rules": "flat"
+          },
           "request": {
             "operation": "decode",
             "strictness": "strict",
@@ -308,14 +483,19 @@
           "verdict": "error",
           "reason_match": null,
           "differences": [],
-          "disposition": null
+          "disposition": null,
+          "declaration": null
         },
         {
           "check_id": "demo.flat.000003/decode",
           "case_id": "demo.flat.000003",
           "key": "decode",
-          "digest": "sha256:514d4c856bdf6216463b0db4f9474d86cd8fe3552861b03975255d0cf0b1b052",
+          "digest": "sha256:9d816bdb3f3b9587227489061bc6cf20c649f6675387882c2d1b4fadeea74931",
           "state": "active",
+          "standard": {
+            "ref": "urn:opentlv:corpus:standard:demo",
+            "rules": "flat"
+          },
           "request": {
             "operation": "decode",
             "strictness": "strict",
@@ -340,7 +520,8 @@
           "verdict": "error",
           "reason_match": null,
           "differences": [],
-          "disposition": null
+          "disposition": null,
+          "declaration": null
         }
       ]
     }

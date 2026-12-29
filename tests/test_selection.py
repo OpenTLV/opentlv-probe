@@ -62,7 +62,7 @@ class ExampleSelectionTest(unittest.TestCase):
     def test_check_carries_the_common_members(self) -> None:
         check = select(self.snapshot).checks[0]
         self.assertEqual((check.case_id, check.key, check.collection), ("example.case.000001", "decode", Collection.EXAMPLE))
-        self.assertEqual((check.standard_ref, check.rules), ("urn:opentlv:corpus:standard:fixed:1", "flat"))
+        self.assertEqual((check.standard_ref, check.rules), ("urn:opentlv:corpus:standard:fixed", "flat"))
         self.assertEqual(
             (check.request.operation, check.request.strictness, check.request.view), ("decode", "strict", "sequence")
         )
@@ -96,14 +96,16 @@ class InvalidAndDefectiveSelectionTest(unittest.TestCase):
         snapshot = load_snapshot(self.copy.root, Collection.EXAMPLE)
         selection = select(snapshot, SelectionPolicy.of(["example.case.000002"], True))
         self.assertEqual(selection.checks, ())
-        self.assertEqual([item.reason for item in selection.excluded], [Exclusion.CORPUS_DEFECT])
+        self.assertFalse(snapshot.usable)
+        self.assertEqual(selection.excluded, ())
 
     def test_unsupported_case_is_never_selected(self) -> None:
         document = self.copy.read(EXAMPLE_2)
         document["schema"] = "urn:opentlv:corpus:schema:case:2"
         self.copy.write(EXAMPLE_2, document)
         selection = select(load_snapshot(self.copy.root, Collection.EXAMPLE))
-        self.assertIn(("example.case.000002", Exclusion.UNSUPPORTED), [(i.case_id, i.reason) for i in selection.excluded])
+        self.assertEqual(selection.checks, ())
+        self.assertEqual(selection.excluded, ())
 
     def test_conformance_checks_are_conformance_evidence(self) -> None:
         self.copy.add_demo_domain()

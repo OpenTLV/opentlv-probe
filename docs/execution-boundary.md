@@ -216,7 +216,7 @@ failure of execution takes precedence over a mismatch in `assess` only.
 - **More than one session.** `isolation.execute_sessions` is on the conformance side,
   like `execute`. It applies the same [pre-launch safeguards](#pre-launch-safeguards)
   once, before the first session, and calls `run_session` for each
-  [session](adapter-isolation.md). `run` uses it for report version 4.
+  [session](adapter-isolation.md). `run` uses it for report version 6.
 
 ## Compatibility with v0.1.0
 

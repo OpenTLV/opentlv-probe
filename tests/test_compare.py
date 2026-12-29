@@ -24,6 +24,7 @@ from importlib.resources import files
 from typing import Any
 
 from jsonschema import Draft202012Validator
+from comparison_workflows import example_collection
 from reference_runs import (
     DEPRECATED,
     ELEMENT,
@@ -53,8 +54,9 @@ from opentlv_probe.compare import (
     comparison_text,
 )
 from opentlv_probe.reader import read_report
+from opentlv_probe.reporting import check_counts, combination
 
-VERSION_3 = ("--report-version", "3")
+VERSION_3 = ("--report-version", "5")
 FIRST, SECOND, THIRD, ALTERNATIVE = check_id(1, "first"), check_id(2), check_id(3), check_id(7)
 TRUNCATED: dict[str, Any] = {"outcome": "reject", "reason": "truncated"}
 OTHER_REASON: dict[str, Any] = {"outcome": "reject", "reason": "other"}
@@ -122,6 +124,15 @@ class CompareTestCase(unittest.TestCase):
         """Return a changed copy of a report, which must still be valid."""
         document = json.loads(cls.data[name])
         change(document)
+        for session in document["implementations"]:
+            groups = []
+            for key, records in itertools.groupby(sorted(session["checks"], key=combination), combination):
+                group_checks = list(records)
+                groups.append({"standard": group_checks[0]["standard"], "request": group_checks[0]["request"],
+                               "counts": check_counts(group_checks)})
+            session["groups"] = groups
+            session["not_judged"] = [{"standard": group["standard"], "request": group["request"]}
+                                     for group in groups if not group["counts"]["judged"]]
         data = encode(document)
         assert not read_report(data).diagnostics, read_report(data).diagnostics
         return data
@@ -367,14 +378,14 @@ class EvidenceTest(CompareTestCase):
         document = self.peers("success-v1", "cases-1-2", self.changed("success-v1", request))
         self.assertEqual(document["entries"][-1]["matching"], "definition-conflict")
 
-    def test_the_standard_is_compared_only_where_it_is_recorded(self) -> None:
+    def test_conflicting_rule_sets_prevent_agreement(self) -> None:
         def standard(document: dict[str, Any]) -> None:
             (session,) = document["implementations"]
             for item in (*session["checks"], *session["groups"], *session["not_judged"]):
                 item["standard"]["rules"] = "other"
 
         changed = self.changed("success-v3", standard)
-        self.assert_result(self.peers("success-v1", changed), "equal")
+        self.assert_result(self.peers("success-v1", changed), "no-evidence", "no-shared-judged-checks", "definition-conflict")
         document = self.peers("success-v3", changed)
         self.assertEqual({tuple(entry["conflicts"]) for entry in document["entries"]}, {("standard",)})
         self.assert_result(document, "no-evidence", "no-shared-judged-checks", "definition-conflict")
@@ -492,7 +503,7 @@ class DifferenceTest(CompareTestCase):
 
     def test_information_that_a_version_does_not_record(self) -> None:
         runs = self.baseline("success-v1", "success-v2")["runs"]
-        self.assertNotIn("known", runs[0]["counts"])
+        self.assertEqual(runs[0]["counts"]["known"], 0)
         self.assertEqual(runs[1]["counts"]["known"], 0)
         self.assertIsNone(runs[0]["known_defects_sha256"])
         self.assertIsNotNone(runs[1]["known_defects_sha256"])
@@ -517,22 +528,19 @@ class InputTest(CompareTestCase):
             session["checks"].insert(1, session["checks"][0])
 
         def version(document: dict[str, Any]) -> None:
-            document["schema"] = "urn:opentlv:probe:schema:report:5"
+            document["schema"] = "urn:opentlv:probe:schema:report:1"
 
         def sessions(document: dict[str, Any]) -> None:
             document["implementations"] *= 2
-
-        def example(document: dict[str, Any]) -> None:
-            document["corpus"] |= {"collection": "example", "conformance_evidence": False}
 
         self.refused(Refusal.INVALID, 0, b"{}", "success-v1")
         self.refused(Refusal.INVALID, 1, "success-v1", self.document(duplicate))
         self.refused(Refusal.UNSUPPORTED, 1, "success-v1", self.document(version))
         self.assertEqual(read_report(self.document(sessions)).diagnostics, ())
         self.refused(Refusal.SESSIONS, 2, "success-v1", "success-v3", self.document(sessions))
-        self.assertEqual(read_report(self.document(example)).diagnostics, ())
-        self.refused(Refusal.COLLECTIONS, 1, "success-v1", self.document(example))
-        self.assert_result(self.peers(self.document(example), self.document(example)), "equal")
+        self.assertEqual(read_report(self.document(example_collection)).diagnostics, ())
+        self.refused(Refusal.COLLECTIONS, 1, "success-v1", self.document(example_collection))
+        self.assert_result(self.peers(self.document(example_collection), self.document(example_collection)), "equal")
 
     def test_one_report_is_no_comparison(self) -> None:
         with self.assertRaises(ValueError):

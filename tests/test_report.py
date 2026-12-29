@@ -25,9 +25,8 @@ from jsonschema import Draft202012Validator
 
 from opentlv_probe import (
     GROUPED_REPORT_SCHEMA,
-    KNOWN_DEFECTS_REPORT_SCHEMA,
     PROTOCOL_VERSIONS,
-    REPORT_SCHEMA,
+    GROUPED_REPORT_SCHEMA,
     REPORT_SCHEMAS,
     AdapterCommand,
     Applicability,
@@ -64,23 +63,23 @@ from opentlv_probe.session import Cleanup
 SCHEMAS = files("opentlv_probe") / "report" / "schemas"
 SCHEMA_FILE = SCHEMAS / "report-1.schema.json"
 SCHEMA_FILE_2 = SCHEMAS / "report-2.schema.json"
-SCHEMA_FILE_3 = SCHEMAS / "report-3.schema.json"
-SCHEMA_FILE_4 = SCHEMAS / "report-4.schema.json"
-DECLARATIONS_SCHEMA = files("opentlv_probe") / "declarations" / "schemas" / "known-defects-1.schema.json"
-KNOWN_DEFECTS_1 = "urn:opentlv:probe:schema:known-defects:1"
-DEMO = "urn:opentlv:corpus:standard:demo:1"
+SCHEMA_FILE_3 = SCHEMAS / "report-5.schema.json"
+SCHEMA_FILE_4 = SCHEMAS / "report-6.schema.json"
+DECLARATIONS_SCHEMA = files("opentlv_probe") / "declarations" / "schemas" / "known-defects-2.schema.json"
+KNOWN_DEFECTS_1 = "urn:opentlv:probe:schema:known-defects:2"
+DEMO = "urn:opentlv:corpus:standard:demo"
 ACCEPT = {"outcome": "accept", "elements": []}
 OTHER = {"outcome": "accept", "elements": [{"tag": "01", "value": ""}]}
 HANDSHAKE = {
     "type": "handshake",
-    "version": 1,
+    "version": 2,
     "adapter": {"name": "report-test-adapter", "version": "1", "revision": "abc"},
     "implementation": {"name": "report-test-implementation", "version": "2"},
     "standards": [
         {
             "ref": DEMO,
-            "rules": ["flat"],
-            "requests": [{"operation": "decode", "strictness": "strict", "view": "sequence"}],
+            "rules": "flat",
+            "request": {"operation": "decode", "strictness": "strict", "view": "sequence"},
             "configurations": True,
             "capabilities": [],
         }
@@ -119,6 +118,8 @@ def declaration(
         "finding": finding,
         "implementation": implementation or IMPLEMENTATION,
         "check_id": check.check_id,
+        "descriptor": list(check.descriptor),
+        "snapshot_sha256": ReportTestCase.fixture_pin,
         "digest": check.digest,
         "observation": observation,
         "review": review or REVIEW,
@@ -149,12 +150,12 @@ def without(document: dict[str, Any], schema: str, added: dict[str, tuple[str, .
 
 def version_1(document: dict[str, Any]) -> dict[str, Any]:
     """Return a report version 2 without the members that version 2 adds."""
-    return without(document, REPORT_SCHEMA, ADDED)
+    return without(document, GROUPED_REPORT_SCHEMA, ADDED)
 
 
 def version_2(document: dict[str, Any]) -> dict[str, Any]:
     """Return a report version 3 without the members that version 3 adds."""
-    return without(document, KNOWN_DEFECTS_REPORT_SCHEMA, ADDED_3)
+    return without(document, GROUPED_REPORT_SCHEMA, ADDED_3)
 
 
 def completed(check: Check, number: int, observation: dict[str, Any], **diagnostics: str) -> CheckExecution:
@@ -201,6 +202,7 @@ class ReportTestCase(unittest.TestCase):
         for serial in (1, 2, 3):
             copy_.write_demo_case(serial, [demo_assertion("decode", result=ACCEPT)])
         cls.snapshot = load_snapshot(copy_.root)
+        ReportTestCase.fixture_pin = cls.snapshot.inputs.content
         cls.selection = select(cls.snapshot)
         cls.checks = cls.selection.checks
         assert len(cls.checks) == 3 and not cls.snapshot.defects
@@ -214,7 +216,7 @@ class ReportTestCase(unittest.TestCase):
         self.assertEqual(report.document["ci"]["exit_code"], report.exit_code)
         self.assertEqual(report.document["ci"]["reasons"], [reason.value for reason in report.reasons])
         self.assert_version_3(report, build_report(
-            snapshot, SelectionPolicy(), selection, sessions, report_version=3, **options
+            snapshot, SelectionPolicy(), selection, sessions, report_version=5, **options
         ))
         return report
 
@@ -223,14 +225,7 @@ class ReportTestCase(unittest.TestCase):
         self.assertIsNone(report_error(third.document), third.to_json())
         self.assertEqual(third.document["schema"], GROUPED_REPORT_SCHEMA)
         self.assertEqual((third.result, third.reasons, third.groups), (report.result, report.reasons, report.groups))
-        second = version_2(third.document)
-        if report.document["schema"] == REPORT_SCHEMA:
-            self.assertIsNone(second["known_defects"])
-            for implementation in second["implementations"]:
-                self.assertEqual(implementation["declarations"], [])
-                self.assertEqual({check["declaration"] for check in implementation["checks"]} - {None}, set())
-            second = version_1(second)
-        self.assertEqual(second, report.document)
+        self.assertEqual(third.document, report.document)
         self.assertEqual([item["groups"] for item in third.document["implementations"]], list(third.groups))
 
     def passing(self) -> list[CheckExecution]:
@@ -330,7 +325,7 @@ class CiResultTest(ReportTestCase):
         defective.add_demo_domain()
         for serial in (1, 2, 3):
             defective.write_demo_case(serial, [demo_assertion("decode", result=ACCEPT)])
-        defective.write("demo/cases/demo.flat.000004.json", {"schema": "urn:opentlv:corpus:schema:case:1"})
+        defective.write("demo/cases/demo.flat.000004.json", {"schema": "urn:opentlv:corpus:schema:case"})
         snapshot = load_snapshot(defective.root)
         self.assertTrue(snapshot.usable and snapshot.defects)
         selection = select(snapshot)
@@ -378,14 +373,14 @@ class DocumentTest(ReportTestCase):
         executions[0] = completed(self.checks[0], 1, OTHER, native_code="E_OK", detail="decoded")
         report = self.build(session(executions), corpus_path="corpus", command=["opentlv-probe", "run"])
         document = report.document
-        self.assertEqual(document["schema"], REPORT_SCHEMA)
+        self.assertEqual(document["schema"], GROUPED_REPORT_SCHEMA)
         self.assertEqual(document["probe"]["name"], "opentlv-probe")
         self.assertEqual(document["reproduction"]["command"], ["opentlv-probe", "run"])
         self.assertIn("jsonschema", document["reproduction"]["dependencies"])
         corpus = document["corpus"]
         self.assertEqual((corpus["path"], corpus["root"]), ("corpus", str(self.snapshot.root)))
         self.assertEqual((corpus["collection"], corpus["conformance_evidence"]), ("conformance", True))
-        self.assertEqual([item["path"] for item in corpus["files"]], ["registry.json", "lifecycle.json"])
+        self.assertEqual([item["path"] for item in corpus["files"]], list(self.snapshot.inputs.hashes))
         self.assertTrue(all(len(item["sha256"]) == 64 for item in corpus["files"]))
 
         (implementation,) = document["implementations"]
@@ -397,7 +392,7 @@ class DocumentTest(ReportTestCase):
             {"program": "adapter", "arguments": ["--flag"], "environment": "inherited", "working_directory": None},
         )
         session_ = implementation["session"]
-        self.assertEqual(session_["protocol"], {"offered": [1], "selected": 1})
+        self.assertEqual(session_["protocol"], {"offered": [2], "selected": 2})
         self.assertEqual(session_["controls"]["response_timeout_ms"], 250)
         self.assertEqual(session_["controls"]["handshake_timeout_ms"], 30000)
         self.assertEqual(session_["stderr"], {"text": "log � line\n", "size": 9, "truncated": False})
@@ -414,6 +409,8 @@ class DocumentTest(ReportTestCase):
                 "error": 0,
                 "undeclared_limit": 0,
                 "support_conflict": 0,
+                "known": 0,
+                "unresolved": 1,
             },
         )
         check = implementation["checks"][0]
@@ -440,7 +437,7 @@ class DocumentTest(ReportTestCase):
         report = build_report(snapshot, SelectionPolicy(), selection, [session(executions)])
         self.assertIsNone(report_error(report.document))
         self.assertFalse(report.document["corpus"]["conformance_evidence"])
-        self.assertEqual(report.document["corpus"]["files"][1]["path"], "examples/lifecycle.json")
+        self.assertIn("examples/lifecycle.json", [file["path"] for file in report.document["corpus"]["files"]])
         self.assertEqual(report.document["selection"]["excluded"][0]["reason"], "deprecated")
 
     def test_report_text_is_reproducible(self) -> None:
@@ -477,30 +474,9 @@ class DocumentTest(ReportTestCase):
                 mutate(changed)
                 self.assertIsNotNone(report_error(changed))
 
-    def test_version_1_never_records_declarations(self) -> None:
-        executions = self.passing()
-        executions[0] = completed(self.checks[0], 1, OTHER)
-        document = self.build(session(executions)).document
-        self.assertNotIn("known_defects", document)
-        mutations = {
-            "known disposition": lambda d: d["implementations"][0]["checks"][0].update(disposition="known"),
-            "declaration reason": lambda d: d["ci"].update(
-                result="failure", exit_code=1, reasons=["stale-declaration", "unresolved-mismatch"]
-            ),
-            "declaration of a check": lambda d: d["implementations"][0]["checks"][0].update(declaration=None),
-            "declarations": lambda d: d.update(
-                known_defects={"path": None, "schema": KNOWN_DEFECTS_1, "sha256": "0" * 64, "declarations": []}
-            ),
-        }
-        for name, mutate in mutations.items():
-            with self.subTest(name):
-                changed = copy.deepcopy(document)
-                mutate(changed)
-                self.assertIsNotNone(report_error(changed))
-
     def test_unsupported_schema_identity(self) -> None:
         document = self.build(session(self.passing())).document
-        for identity in ("urn:opentlv:probe:schema:report:5", None, 1):
+        for identity in ("urn:opentlv:probe:schema:report:1", None, 1):
             with self.subTest(identity=identity):
                 changed = dict(document, schema=identity)
                 self.assertIn("unsupported report schema identity", report_error(changed) or "")
@@ -513,7 +489,7 @@ class KnownDefectsReportTest(ReportTestCase):
     def build_2(self, data: bytes, *sessions: SessionResult, **options: Any) -> Any:
         known_defects = load_known_defects(data)
         report = self.build(*sessions, known_defects=known_defects, **options)
-        self.assertEqual(report.document["schema"], KNOWN_DEFECTS_REPORT_SCHEMA)
+        self.assertEqual(report.document["schema"], GROUPED_REPORT_SCHEMA)
         return report
 
     def assertSameEvidence(self, first: dict[str, Any], second: dict[str, Any]) -> None:
@@ -528,8 +504,8 @@ class KnownDefectsReportTest(ReportTestCase):
 
     def test_without_declarations_the_report_has_version_1(self) -> None:
         report = self.build(session(self.passing()))
-        self.assertEqual(report.document["schema"], REPORT_SCHEMA)
-        self.assertNotIn("known_defects", report.document)
+        self.assertEqual(report.document["schema"], GROUPED_REPORT_SCHEMA)
+        self.assertIsNone(report.document["known_defects"])
 
     def test_an_empty_document_changes_only_the_version(self) -> None:
         executions = self.passing()
@@ -550,7 +526,7 @@ class KnownDefectsReportTest(ReportTestCase):
         self.assertEqual(implementation["declarations"], [])
         self.assertEqual((implementation["counts"]["known"], implementation["counts"]["unresolved"]), (0, 1))
         self.assertEqual([check["declaration"] for check in implementation["checks"]], [None] * 3)
-        self.assertEqual(version_1(second.document), first.document)
+        self.assertEqual(second.document | {"known_defects": None}, first.document)
 
     def test_known_finding_keeps_its_evidence(self) -> None:
         executions = self.passing()
@@ -580,7 +556,7 @@ class KnownDefectsReportTest(ReportTestCase):
         expected = copy.deepcopy(first.document)
         expected["implementations"][0]["checks"][1]["disposition"] = "known"
         expected["ci"] = {"result": "success", "exit_code": 0, "reasons": []}
-        self.assertEqual(version_1(second.document), expected)
+        self.assertSameEvidence(expected, second.document)
 
     def test_each_outcome_is_recorded(self) -> None:
         executions = [
@@ -762,7 +738,7 @@ class KnownDefectsReportTest(ReportTestCase):
             return lambda d: d["known_defects"]["declarations"][index].update(**members)
 
         mutations = {
-            "version 1 identity": lambda d: d.update(schema=REPORT_SCHEMA),
+            "version 1 identity": lambda d: d.update(schema="urn:opentlv:probe:schema:report:1"),
             "without declarations": lambda d: d.pop("known_defects"),
             "known without a declaration": lambda d: d["implementations"][0]["checks"][0].update(declaration=None),
             "known disposition of a pass": lambda d: d["implementations"][0]["checks"][1].update(disposition="known"),
@@ -774,7 +750,7 @@ class KnownDefectsReportTest(ReportTestCase):
             "unknown cause": outcome(1, outcome="stale", cause="fixed"),
             "without a count": lambda d: d["implementations"][0]["counts"].pop("known"),
             "unknown document identity": lambda d: d["known_defects"].update(
-                schema="urn:opentlv:probe:schema:known-defects:2"
+                schema="urn:opentlv:probe:schema:known-defects:1"
             ),
             "short hash": lambda d: d["known_defects"].update(sha256="abc"),
             "finding as a URL": declared(0, finding="https://example.com/1"),
@@ -798,9 +774,9 @@ class SchemaTest(unittest.TestCase):
     def test_schemas_are_published_with_their_identities(self) -> None:
         self.assertEqual(
             REPORT_SCHEMAS,
-            (REPORT_SCHEMA, KNOWN_DEFECTS_REPORT_SCHEMA, GROUPED_REPORT_SCHEMA, SESSIONS_REPORT_SCHEMA),
+            (GROUPED_REPORT_SCHEMA, SESSIONS_REPORT_SCHEMA),
         )
-        published = (SCHEMA_FILE, SCHEMA_FILE_2, SCHEMA_FILE_3, SCHEMA_FILE_4)
+        published = (SCHEMA_FILE_3, SCHEMA_FILE_4)
         self.assertEqual(sorted(entry.name for entry in SCHEMAS.iterdir()), [file.name for file in published])
         for identity, file in zip(REPORT_SCHEMAS, published, strict=True):
             with self.subTest(identity):
@@ -811,7 +787,7 @@ class SchemaTest(unittest.TestCase):
                 self.assertEqual(schema["properties"]["schema"], {"const": identity})
 
     def test_schemas_are_self_contained_and_closed(self) -> None:
-        for file in (SCHEMA_FILE, SCHEMA_FILE_2, SCHEMA_FILE_3, SCHEMA_FILE_4):
+        for file in (SCHEMA_FILE_3, SCHEMA_FILE_4):
             with self.subTest(file.name):
                 self.assert_self_contained_and_closed(read_schema(file))
 
@@ -829,23 +805,8 @@ class SchemaTest(unittest.TestCase):
             elif isinstance(item, list):
                 pending.extend(item)
 
-    def test_statuses_and_verdicts_match_the_engine(self) -> None:
-        schema = json.loads(SCHEMA_FILE.read_text(encoding="utf-8"))
-        check = schema["$defs"]["check"]["properties"]
-        self.assertEqual(check["execution"]["properties"]["status"]["enum"], RECORDED_STATUSES)
-        self.assertEqual(
-            schema["$defs"]["session"]["properties"]["status"]["enum"], [status.value for status in SessionStatus]
-        )
-        # Report version 1 records no known-defect declarations, so it has
-        # every reason of the CI policy except those of declarations.
-        declarations = {CiReason.STALE_DECLARATION, CiReason.MISSING_EVIDENCE}
-        self.assertEqual(
-            schema["properties"]["ci"]["properties"]["reasons"]["items"]["enum"],
-            [reason.value for reason in CiReason if reason not in declarations],
-        )
-
     def test_version_2_matches_the_engine(self) -> None:
-        schema = read_schema(SCHEMA_FILE_2)
+        schema = read_schema(SCHEMA_FILE_3)
         definitions = schema["$defs"]
         check = definitions["check"]["properties"]
         self.assertEqual(check["execution"]["properties"]["status"]["enum"], RECORDED_STATUSES)
@@ -858,12 +819,12 @@ class SchemaTest(unittest.TestCase):
         self.assertEqual(outcome["outcome"]["enum"], [item.value for item in DeclarationOutcome])
         self.assertEqual(outcome["cause"]["anyOf"][0]["enum"], [item.value for item in StaleCause])
         self.assertEqual(
-            schema["properties"]["known_defects"]["properties"]["schema"]["enum"], [KNOWN_DEFECTS_1]
+            schema["properties"]["known_defects"]["anyOf"][0]["properties"]["schema"]["enum"], [KNOWN_DEFECTS_1]
         )
 
     def test_version_2_records_declarations_as_the_contract_defines_them(self) -> None:
         contract = read_schema(DECLARATIONS_SCHEMA)["$defs"]
-        recorded = read_schema(SCHEMA_FILE_2)["$defs"]
+        recorded = read_schema(SCHEMA_FILE_3)["$defs"]
         self.assertEqual(recorded["declaration"]["required"], contract["declaration"]["required"])
         self.assertEqual(list(recorded["declaration"]["properties"]), list(contract["declaration"]["properties"]))
         self.assertEqual(
@@ -874,42 +835,6 @@ class SchemaTest(unittest.TestCase):
         self.assertEqual(list(recorded["review"]["properties"]), list(contract["review"]["properties"]))
         for member in ("if", "then", "else"):
             self.assertEqual(recorded["review"][member], contract["review"][member])
-
-    def test_version_2_adds_members_to_version_1(self) -> None:
-        first, second = read_schema(SCHEMA_FILE), read_schema(SCHEMA_FILE_2)
-        objects = {
-            "document": lambda schema: schema,
-            "implementation": lambda schema: schema["$defs"]["implementation"],
-            "counts": lambda schema: schema["$defs"]["implementation"]["properties"]["counts"],
-            "check": lambda schema: schema["$defs"]["check"],
-        }
-        for name, find in objects.items():
-            with self.subTest(name):
-                old, new = find(first), find(second)
-                self.assertEqual([item for item in new["required"] if item not in ADDED[name]], old["required"])
-                self.assertEqual([item for item in new["properties"] if item not in ADDED[name]], list(old["properties"]))
-
-    def test_version_3_only_adds_members_to_version_2(self) -> None:
-        second, third = read_schema(SCHEMA_FILE_2), read_schema(SCHEMA_FILE_3)
-        definitions = third["$defs"]
-        for name in ("standard", "combination", "group"):
-            del definitions[name]
-        # Version 3 defines the counts once, for sessions and groups, and permits no known-defect document.
-        definitions["implementation"]["properties"]["counts"] = definitions.pop("counts")
-        nullable = third["properties"]["known_defects"]
-        self.assertEqual(nullable["anyOf"][1], {"type": "null"})
-        third["properties"]["known_defects"] = nullable["anyOf"][0]
-        for name in ("implementation", "check"):
-            for member in ADDED_3[name]:
-                definitions[name]["required"].remove(member)
-                del definitions[name]["properties"][member]
-        for schema in (second, third):
-            for member in ("$id", "title", "description"):
-                del schema[member]
-            del schema["properties"]["schema"]
-            schema["properties"]["known_defects"].pop("description", None)
-            del schema["$defs"]["implementation"]["properties"]["declarations"]["description"]
-        self.assertEqual(third, second)
 
     def test_version_4_matches_the_engine(self) -> None:
         definitions = read_schema(SCHEMA_FILE_4)["$defs"]

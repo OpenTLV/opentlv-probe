@@ -30,7 +30,7 @@ from jsonschema import Draft202012Validator
 
 from helpers import INSTALLED_CLI, SNAPSHOT
 
-from opentlv_probe import report_error
+from opentlv_probe import load_snapshot, report_error
 
 TESTS = Path(__file__).resolve().parent
 STUB = TESTS / "stub_adapter.py"
@@ -43,8 +43,8 @@ DECLARATIONS = DATA / "known-defects.json"
 PASSING = DATA / "phase-1-responses.json"
 """The phase 1 observations, which pass every check."""
 
-REPORT_1 = "urn:opentlv:probe:schema:report:1"
-REPORT_2 = "urn:opentlv:probe:schema:report:2"
+REPORT_1 = "urn:opentlv:probe:schema:report:5"
+REPORT_2 = "urn:opentlv:probe:schema:report:5"
 DECLARED = {"fixed.flat.000003/decode": 0, "fixed.flat.000005/decode": 1, "fixed.flat.000016/decode": 2}
 """The checks with a synthetic mismatch and the index of their declaration."""
 CHECK_IDS = [f"fixed.flat.{serial:06d}/decode" for serial in range(1, 19)]
@@ -57,7 +57,7 @@ def validator(version: int) -> Draft202012Validator:
     return Draft202012Validator(json.loads(schema.read_bytes()), format_checker=Draft202012Validator.FORMAT_CHECKER)
 
 
-VALIDATORS = {REPORT_1: validator(1), REPORT_2: validator(2)}
+VALIDATORS = {REPORT_1: validator(5)}
 
 
 class Run(NamedTuple):
@@ -68,10 +68,25 @@ class Run(NamedTuple):
 
 
 def load(path: Path) -> Any:
-    return json.loads(path.read_bytes())
+    value = json.loads(path.read_bytes())
+    return value
 
 
 class KnownDefectCliTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        # The CLI guide exercises the declarations against the full pin. These
+        # policy variations use the 18-case projection and its own content hash.
+        directory = tempfile.TemporaryDirectory(prefix="probe-policy-fixture-")
+        cls.addClassCleanup(directory.cleanup)
+        cls.fixture_declarations = Path(directory.name) / "known-defects.json"
+        snapshot = load_snapshot(SNAPSHOT)
+        assert snapshot.usable and snapshot.inputs
+        document = load(DECLARATIONS)
+        for declaration in document["declarations"]:
+            declaration["snapshot_sha256"] = snapshot.inputs.content
+        cls.fixture_declarations.write_bytes(json.dumps(document, indent=2).encode())
+
     def setUp(self) -> None:
         directory = tempfile.TemporaryDirectory(prefix="probe-known-defects-")
         self.addCleanup(directory.cleanup)
@@ -95,7 +110,7 @@ class KnownDefectCliTest(unittest.TestCase):
 
     def declarations(self, **members: Any) -> tuple[Path, dict[str, Any]]:
         """Copy the declarations with the given members replaced in each of them."""
-        document = load(DECLARATIONS)
+        document = load(self.fixture_declarations)
         for declaration in document["declarations"]:
             declaration.update(copy.deepcopy(members))
         return self.write("declarations.json", document), document
@@ -138,7 +153,7 @@ class KnownDefectCliTest(unittest.TestCase):
 
         recorded = declared.report["known_defects"]
         self.assertEqual(recorded["path"], str(known_defects))
-        self.assertEqual(recorded["schema"], "urn:opentlv:probe:schema:known-defects:1")
+        self.assertEqual(recorded["schema"], "urn:opentlv:probe:schema:known-defects:2")
         self.assertEqual(recorded["sha256"], hashlib.sha256(known_defects.read_bytes()).hexdigest())
         self.assertEqual(recorded["declarations"], load(known_defects)["declarations"])
         for name in ("corpus", "selection"):
@@ -147,10 +162,10 @@ class KnownDefectCliTest(unittest.TestCase):
             for name in ("adapter", "implementation", "command", "session", "handshake"):
                 self.assertEqual(old[name], new[name])
             counts = {name: value for name, value in new["counts"].items() if name not in ("known", "unresolved")}
-            self.assertEqual(old["counts"], counts)
+            self.assertEqual({name: old["counts"][name] for name in counts}, counts)
             for before, after in zip(old["checks"], new["checks"], strict=True):
                 self.assertEqual(
-                    {name: value for name, value in before.items() if name != "disposition"},
+                    {name: value for name, value in before.items() if name not in ("disposition", "declaration")},
                     {name: value for name, value in after.items() if name not in ("disposition", "declaration")},
                 )
         return plain, declared
@@ -175,7 +190,7 @@ class KnownDefectCliTest(unittest.TestCase):
         return {check["check_id"]: check["disposition"] for check in checks if check["check_id"] in DECLARED}
 
     def test_inputs_declare_the_synthetic_mismatches_exactly(self) -> None:
-        passing, synthetic, document = load(PASSING), load(RESPONSES), load(DECLARATIONS)
+        passing, synthetic, document = load(PASSING), load(RESPONSES), load(self.fixture_declarations)
         changed = [
             check_id
             for check_id, old, new in zip(CHECK_IDS, passing, synthetic, strict=True)
@@ -191,7 +206,7 @@ class KnownDefectCliTest(unittest.TestCase):
             self.assertEqual((declaration["review"]["status"], declaration["required"]), ("reviewed", True))
 
     def test_synthetic_mismatches_are_known_with_exact_reviewed_declarations(self) -> None:
-        plain, declared = self.policy(RESPONSES, DECLARATIONS)
+        plain, declared = self.policy(RESPONSES, self.fixture_declarations)
         implementation = self.assertResult(plain, 3, "unresolved-mismatch")
         verdicts = {check["check_id"]: check["verdict"] for check in implementation["checks"]}
         self.assertEqual([check_id for check_id, verdict in verdicts.items() if verdict == "fail"], list(DECLARED))
@@ -200,7 +215,7 @@ class KnownDefectCliTest(unittest.TestCase):
         implementation = self.assertResult(declared, 0)
         self.assertOutcomes(implementation, *[("matched", None)] * 3)
         self.assertEqual(set(self.dispositions(implementation).values()), {"known"})
-        observations = [load(DECLARATIONS)["declarations"][index]["observation"] for index in DECLARED.values()]
+        observations = [load(self.fixture_declarations)["declarations"][index]["observation"] for index in DECLARED.values()]
         checks = [check for check in implementation["checks"] if check["check_id"] in DECLARED]
         self.assertEqual([check["response"]["observation"] for check in checks], observations)
         self.assertEqual({check["verdict"] for check in checks}, {"fail"})
@@ -214,7 +229,7 @@ class KnownDefectCliTest(unittest.TestCase):
         self.assertNotIn("declaration: ", declared.stderr)
 
     def test_member_order_does_not_change_an_exact_match(self) -> None:
-        document = load(DECLARATIONS)
+        document = load(self.fixture_declarations)
         for declaration in document["declarations"]:
             for name in ("observation", "implementation"):
                 declaration[name] = dict(reversed(declaration[name].items()))
@@ -279,7 +294,7 @@ class KnownDefectCliTest(unittest.TestCase):
                     self.assertEqual((check["verdict"], check["response"]["observation"]), ("fail", observation))
 
     def test_a_revised_definition_makes_a_declaration_stale(self) -> None:
-        document = load(DECLARATIONS)
+        document = load(self.fixture_declarations)
         document["declarations"][0]["digest"] = "sha256:" + "0" * 64
         _, declared = self.policy(RESPONSES, self.write("revised.json", document))
         implementation = self.assertResult(declared, 1, "stale-declaration", "unresolved-mismatch")

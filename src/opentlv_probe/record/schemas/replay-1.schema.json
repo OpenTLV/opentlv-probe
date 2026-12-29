@@ -325,7 +325,7 @@
         },
         "schema": {
           "type": "string",
-          "pattern": "^urn:opentlv:probe:schema:report:[123]$"
+          "pattern": "^urn:opentlv:probe:schema:report:5$"
         },
         "sha256": {
           "description": "The SHA-256 of the bytes of the report.",

@@ -6,7 +6,7 @@ SPDX-License-Identifier: MIT
 # Report comparison
 
 This document specifies how two or more saved [reports](report.md) of version
-1, 2, or 3 are compared offline: which checks can be compared, what counts as
+5 are compared offline: which checks can be compared, what counts as
 a difference, and what a comparison must not conclude ([#76], part of [#49]).
 
 The module `opentlv_probe.compare` implements the comparison and its artifact
@@ -290,8 +290,7 @@ value apart from the roles.
 The verdict of a finding never depends on a declaration, but its disposition
 and the CI result do. For each run, the comparison shows the CI result with its
 reasons, and the hash of the known-defect document or that none was applied.
-[Version 1](replay.md#required-items) and `null` in version 3 both mean that
-none was applied.
+A null declaration document means that no declarations were applied.
 
 The CI results differ when `ci.result` or `ci.reasons` differ. Such a difference
 has no direction and is never a regression or an improvement:
@@ -346,22 +345,10 @@ for a peer and a baseline comparison of the same reports, in either direction.
 
 ### Report versions
 
-A comparison uses only what each report records, and never fills a gap of one
-report from another:
-
-| Evidence | Version 1 | Version 2 | Version 3 |
-| --- | --- | --- | --- |
-| Checks, verdicts, observations, and reason matches | Yes | Yes | Yes |
-| Known-defect document and declaration outcomes | None was applied | Yes | Yes, or `null` |
-| `known` and `unresolved` counts | Not recorded | Yes | Yes |
-| Standard and rule set of a check | Not recorded | Not recorded | Yes |
-| Counts of each edition and request | Not recorded | Not recorded | Yes |
-
-- Reports of different versions can be compared, because every version records
-  what matching and the four results need.
-- A count that a version does not record is shown as not recorded, never as 0.
-- Shared coverage for each [edition and request](report.md#editions-and-requests)
-  may be shown only when every report has version 3.
+Reports must use version 5. Each usable snapshot has a file manifest and
+content hash. Registry and schema hashes must match across snapshots before
+Probe compares checks. The definition digest can differ between snapshots,
+and each such check is listed as a changed definition.
 
 ### Platforms
 
@@ -377,9 +364,8 @@ an execution error.
 
 ### Corpus revisions
 
-- Reports do not record the Corpus revision. Different hashes in `corpus.files`
-  are shown, but do not prevent a comparison, because the digest identifies
-  each definition.
+- Each report records its snapshot manifest and content identity. Matching Git
+  checkouts also supply a commit and an optional release tag.
 - A Corpus migration can give a case a new digest without changing its meaning.
   Only the lifecycle log shows this, and a report does not contain it. Such a
   check is `definition-changed`. This excludes more than necessary, but never
@@ -571,7 +557,7 @@ evidence of it.
 
 | Baseline or first run | Candidate or second run | Shared judged | Result and reasons | Changes |
 | --- | --- | --- | --- | --- |
-| Success | The same run on another platform, or as version 3 | 8 | `equal` | 8 `unchanged`, 2 `not-judged` |
+| Success | The same run on another platform | 8 | `equal` | 8 `unchanged`, 2 `not-judged` |
 | Success | `mismatch-v1` | 8 | `different`: `verdict-differs`, `observation-differs`, `ci-differs` | 4 `regression`, 4 `unchanged`, 2 `not-judged` |
 | `mismatch-v1` | `known-defects-v2` | 8 | `different`: `disposition-differs`, `ci-differs`. Policy only | 8 `unchanged`, 2 `not-judged`, and 4 dispositions `now-known` |
 | Success | The same run, but one case has another digest | 7 | `incomplete`: `definition-changed` | 7 `unchanged`, 2 `not-judged`, 2 `incomparable` entries |
@@ -606,7 +592,7 @@ same peer artifact.
   reports, and can never state that a result was reproduced.
 - **New report versions.** Until this document specifies a version, its reports
   cannot be compared, even when the reader accepts them. This applies to version
-  4: the [additions for version 4](adapter-isolation.md#replay-and-comparison) need
+  6: the [additions for version 6](adapter-isolation.md#replay-and-comparison) need
   a new version of the artifact.
 
 [#49]: https://github.com/OpenTLV/opentlv-probe/issues/49

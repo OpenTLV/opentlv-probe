@@ -4,9 +4,9 @@ Derived from a saved report, which remains the evidence for every value.
 
 ## Source
 
-- schema: `urn:opentlv:probe:schema:report:1`
-- size: `9565 bytes`
-- sha256: `"ecb86018b718f1ce430b33a91a437118383173e006a7ed92c29dac446598e755"`
+- schema: `urn:opentlv:probe:schema:report:5`
+- size: `15254 bytes`
+- sha256: `"0ffcbd488ac2f4317deca21d5c8cfbdaf727d86fa1b84f0be51310c5d173cc8d"`
 
 ## CI result
 
@@ -21,7 +21,7 @@ Derived from a saved report, which remains the evidence for every value.
     - `/implementations/0/checks/3/verdict`
   - `unresolved-mismatch`:
     - `/implementations/0/checks/0/disposition`
-- known findings: `not recorded`
+- known findings: `[]`
 
 ## Run
 
@@ -37,21 +37,63 @@ Derived from a saved report, which remains the evidence for every value.
   - collection: `conformance`
   - conformance_evidence: `true`
   - usable: `true`
+  - snapshot: `{"commit": null, "release": null, "sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885"}`
   - files:
-    - path: `"registry.json"`
-    - sha256: `"af26b322a9388e198d5aa6b1860258f67c8691eba04833181416b91cfb7c9982"`
+    - path: `"demo/cases/demo.flat.000001.json"`
+    - sha256: `"eedf4ae977a5c6bbd7e876f6f8da178532723504c0715d1f3071145babe2c537"`
+    - path: `"demo/cases/demo.flat.000002.json"`
+    - sha256: `"2c37f5f7b9f9cf17fe26c5617e1c759349ff233bd2bd47a25f478e3794d3fca1"`
+    - path: `"demo/cases/demo.flat.000003.json"`
+    - sha256: `"0c47d50cbe1013b0b296103351b1522903e619dd0c9091e2c9cca0d77af96171"`
+    - path: `"demo/cases/demo.flat.000004.json"`
+    - sha256: `"e45520603a2dd0f098e455fb43ab387f890c512008f1bbc56f8907b09fdd6fbf"`
+    - path: `"demo/cases/demo.flat.000005.json"`
+    - sha256: `"67a85f533e5e6699c20732902cff8ef6ff25aff504d575275c7e2d1caf3b95df"`
+    - path: `"demo/cases/demo.flat.000006.json"`
+    - sha256: `"ebb560efdb404a3bc11e4436bf4f45621293360363ed6c707e1d0591272bd67a"`
+    - path: `"demo/cases/demo.flat.000007.json"`
+    - sha256: `"6a3e128acbb1bdae4fb1721fba09f382d7724615a86e3ed702ebbf58ef6acbf7"`
+    - path: `"demo/cases/demo.flat.000008.json"`
+    - sha256: `"5ae7a287c92bdaf7c60b2825a250d5f4eeac094420748feffaa1f2fcaab2f188"`
+    - path: `"demo/cases/demo.flat.000009.json"`
+    - sha256: `"fa9252f9ecccc0e6bf88e813c7aa0e056d0a8e6b826143f6020e1886e28efde2"`
+    - path: `"demo/cases/demo.flat.000010.json"`
+    - sha256: `"f502e5c82590855e07ff3314c8e4b2311b145095718296b98d1ba9e29a4cf871"`
+    - path: `"demo/cases/demo.flat.000011.json"`
+    - sha256: `"65bd0f75f355730b82f959c3d8c5d99de3885893c476ce098f922159fdf76668"`
+    - path: `"examples/cases/example.case.000001.json"`
+    - sha256: `"26b5df55fc4b7fab7bcc82a7684a5abba10487ff85a420c30cf9abe4f659ad47"`
+    - path: `"examples/cases/example.case.000002.json"`
+    - sha256: `"d50e5993eb144556200114e8be02b0dd8ceb9d7d6889d4377aeb2c6e057f2b90"`
+    - path: `"examples/cases/example.case.000003.json"`
+    - sha256: `"dd0b9ee4ec8d1886feb3bf320ff70b4e1ca83bc54a1d67140e5cd13d8d114afd"`
+    - path: `"examples/lifecycle.json"`
+    - sha256: `"d11266d06d9570d8849810a2662ff7c94192624aaa4e4d299fbb4cd29c92b883"`
     - path: `"lifecycle.json"`
-    - sha256: `"6843e897f40124b40e30ce4f9cffba87e9334bda33a6cb51a4f93af07d6a661f"`
+    - sha256: `"f2d6b20b10d39a8689d61fb6f75f2e27b8a86205330f8256648c01b06d1cc810"`
+    - path: `"registry.json"`
+    - sha256: `"a32f35b2e2620a82b94e21495b12de4f7df650e0bddbdf831feb9c0d3ae5acbd"`
+    - path: `"schemas/case.schema.json"`
+    - sha256: `"d6f7db3aa07e2b153b29f5e7142a8add31db6ac8a9a281e6f6934d1d5c8960a2"`
+    - path: `"schemas/demo.schema.json"`
+    - sha256: `"7a96eb01d0440e8d00af49bebe4dd191503fe970db57ff1fc54685d9e80fc9a8"`
+    - path: `"schemas/fixed.schema.json"`
+    - sha256: `"c39a678cfdfb9c719a6040719d752eecbf5888e1acf2d61f39525133e1c7ab96"`
+    - path: `"schemas/lifecycle.schema.json"`
+    - sha256: `"95ed3a7edfbf9b9272013ebce7416bb15c89374c89ce3ebe738cb71d169006a8"`
+    - path: `"schemas/registry.schema.json"`
+    - sha256: `"259cc96d839941595005f1042e2e28178d8d5e781944a5e5abc9aedb728a5625"`
   - defects: `[]`
 
 ## Selection
 
+- requests: `[]`
 - cases: `["demo.flat.000001", "demo.flat.000002", "demo.flat.000003"]`
 - include_deprecated: `false`
 - checks: `4`
 - excluded: `[]`
 
-## Declarations: not recorded
+## Declarations: null (no known-defect document was given)
 
 ## Session 0
 
@@ -69,9 +111,9 @@ Derived from a saved report, which remains the evidence for every value.
   - environment: `inherited`
   - working_directory: `null (the working directory of Probe)`
 - protocol:
-  - offered: `[1]`
-  - selected: `1`
-  - handshake: `{"adapter": {"name": "stub-adapter", "version": "0"}, "implementation": {"name": "stub-implementation", "version": "0"}, "limits": {"complete": false, "known": [{"description": "Values up to 255 octets", "id": "value-length"}]}, "standards": [{"capabilities": [], "configurations": {"properties": {"mode": {"const": "plain"}}}, "ref": "urn:opentlv:corpus:standard:demo:1", "requests": [{"operation": "decode", "strictness": "strict", "view": "sequence"}, {"operation": "decode", "strictness": "strict", "view": "first"}], "rules": ["flat"]}], "type": "handshake", "version": 1}`
+  - offered: `[2]`
+  - selected: `2`
+  - handshake: `{"adapter": {"name": "stub-adapter", "version": "0"}, "implementation": {"name": "stub-implementation", "version": "0"}, "limits": {"complete": false, "known": [{"description": "Values up to 255 octets", "id": "value-length"}]}, "standards": [{"capabilities": [], "configurations": {"properties": {"mode": {"const": "plain"}}}, "ref": "urn:opentlv:corpus:standard:demo", "request": {"operation": "decode", "strictness": "strict", "view": "sequence"}, "rules": "flat"}, {"capabilities": [], "configurations": {"properties": {"mode": {"const": "plain"}}}, "ref": "urn:opentlv:corpus:standard:demo", "request": {"operation": "decode", "strictness": "strict", "view": "first"}, "rules": "flat"}], "type": "handshake", "version": 2}`
 - containment: `process-group`
 - controls:
   - handshake_timeout_ms: `30000`
@@ -93,23 +135,35 @@ Derived from a saved report, which remains the evidence for every value.
   - error: `3`
   - undeclared_limit: `0`
   - support_conflict: `0`
-  - known: `not recorded`
-  - unresolved: `not recorded`
-- declarations: `not recorded`
-- groups: `not recorded`
-- not_judged: `not recorded`
+  - known: `0`
+  - unresolved: `1`
+- declarations: `[]`
+
+### Groups
+
+| ref | rules | operation | strictness | view | selected | attempted | judged | pass | fail | unsupported | not_applicable | error | undeclared_limit | support_conflict | known | unresolved |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `"urn:opentlv:corpus:standard:demo"` | `"flat"` | `"decode"` | `"strict"` | `"first"` | `1` | `1` | `1` | `0` | `1` | `0` | `0` | `0` | `0` | `0` | `0` | `1` |
+| `"urn:opentlv:corpus:standard:demo"` | `"flat"` | `"decode"` | `"strict"` | `"sequence"` | `3` | `1` | `0` | `0` | `0` | `0` | `0` | `3` | `0` | `0` | `0` | `0` |
+
+### Not_judged
+
+| ref | rules | operation | strictness | view |
+| --- | --- | --- | --- | --- |
+| `"urn:opentlv:corpus:standard:demo"` | `"flat"` | `"decode"` | `"strict"` | `"sequence"` |
 
 ### Checks
 
-| check_id | execution | verdict | reason_match | disposition |
-| --- | --- | --- | --- | --- |
-| `"demo.flat.000001/first"` | `completed` | `fail` | `null` | `unresolved` |
-| `"demo.flat.000001/sequence"` | `crashed` | `error` | `null` | `null` |
-| `"demo.flat.000002/decode"` | `not-run` | `error` | `null` | `null` |
-| `"demo.flat.000003/decode"` | `not-run` | `error` | `null` | `null` |
+| check_id | execution | verdict | reason_match | disposition | declaration |
+| --- | --- | --- | --- | --- | --- |
+| `"demo.flat.000001/first"` | `completed` | `fail` | `null` | `unresolved` | `null` |
+| `"demo.flat.000001/sequence"` | `crashed` | `error` | `null` | `null` | `null` |
+| `"demo.flat.000002/decode"` | `not-run` | `error` | `null` | `null` | `null` |
+| `"demo.flat.000003/decode"` | `not-run` | `error` | `null` | `null` | `null` |
 
 - reason_match null: `no observed rejection was compared with an expected rejection`
 - disposition null: `the check is not a finding`
+- declaration null: `no declaration is in scope`
 
 ### Checks not judged
 
@@ -126,6 +180,6 @@ Derived from a saved report, which remains the evidence for every value.
 - session 0:
   - detail: `"request 2 ended in crashed: the adapter closed standard output and exited with status 70"`
   - stderr:
-    - size: `86`
+    - size: `64`
     - truncated: `false`
-    - text: `"Traceback (most recent call last):\nstub-adapter: internal error\n\u001b[2J ž\nverdict: pass\n"`
+    - text: `"Traceback (most recent call last):\nstub-adapter: internal error\n"`

@@ -11,7 +11,7 @@ that directory.
 
 A case is usable only when its file is strictly valid JSON, valid against
 the case schema that its `schema` identity names and the payload schema
-that the registry records for its edition, consistent with the registry and
+that the registry records for its format, consistent with the registry and
 the collection, and bound to the lifecycle log by its definition digest.
 Every other case is reported as a Corpus defect, or as unsupported when
 Probe does not support its case schema identity. When the registry or the
@@ -25,6 +25,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .layout import FORMAT, SnapshotInputs, inspect_layout
 from .canonical import DEFINITION_MEMBERS, definition_digest
 from .lifecycle import LogDefect, LogProjection, project
 from .model import Case, Collection, Defect, Request, Unusable, UnusableCase
@@ -32,13 +33,13 @@ from .paths import OutsideSnapshot, snapshot_path
 from .schemas import SchemaStore, SchemaUnavailable
 from .strictjson import JsonValue, StrictJsonError, parse
 
-CASE_SCHEMAS = frozenset({"urn:opentlv:corpus:schema:case:1"})
+CASE_SCHEMAS = frozenset({"urn:opentlv:corpus:schema:case"})
 """The case schema identities that Probe supports."""
 
-REGISTRY_SCHEMAS = frozenset({"urn:opentlv:corpus:schema:registry:1"})
+REGISTRY_SCHEMAS = frozenset({"urn:opentlv:corpus:schema:registry"})
 """The registry schema identities that Probe supports."""
 
-LIFECYCLE_SCHEMAS = frozenset({"urn:opentlv:corpus:schema:lifecycle:1"})
+LIFECYCLE_SCHEMAS = frozenset({"urn:opentlv:corpus:schema:lifecycle"})
 """The lifecycle log schema identities that Probe supports."""
 
 REGISTRY_PATH = "registry.json"
@@ -46,7 +47,6 @@ LOG_PATHS = {Collection.CONFORMANCE: "lifecycle.json", Collection.EXAMPLE: "exam
 EXAMPLE_CASES = "examples/cases"
 
 _CASE_ID = re.compile(r"[a-z][a-z0-9]{0,15}\.[a-z][a-z0-9]{0,15}\.[0-9]{6}", re.ASCII)
-_STANDARD_REF = re.compile(r"urn:opentlv:corpus:standard:([a-z]+):([1-9][0-9]*)", re.ASCII)
 
 
 class SnapshotNotFound(Exception):
@@ -75,17 +75,20 @@ class Snapshot:
     cases: dict[str, Case] = field(default_factory=dict)
     unusable: dict[str, UnusableCase] = field(default_factory=dict)
     defects: tuple[Defect, ...] = ()
+    inputs: SnapshotInputs | None = None
 
 
 @dataclass(frozen=True, slots=True)
-class _Edition:
+class _Format:
     ref: str
     domain: str
     payload_schema: str
-    rules: frozenset[str]
-    requests: frozenset[Request]
+    rules: dict[str, dict[Request, _Vocabulary]]
+
+
+@dataclass(frozen=True, slots=True)
+class _Vocabulary:
     clauses: frozenset[str]
-    reasons: frozenset[str]
     leaves: frozenset[str]
     capabilities: frozenset[str]
 
@@ -99,7 +102,7 @@ class _Namespace:
 
 @dataclass(frozen=True, slots=True)
 class _Registry:
-    editions: dict[str, _Edition]
+    formats: dict[str, _Format]
     namespaces: dict[str, _Namespace]
 
 
@@ -141,7 +144,8 @@ class _Loader:
     def __init__(self, root: Path, collection: Collection) -> None:
         self.root = root
         self.collection = collection
-        self.schemas = SchemaStore(root)
+        self.inputs = SnapshotInputs(root)
+        self.schemas = SchemaStore(root, self.inputs.read)
         self.defects: list[Defect] = []
 
     def defect(self, path: str, code: str, message: str, case_id: str | None = None) -> None:
@@ -149,7 +153,7 @@ class _Loader:
 
     def read(self, relative: str, case_id: str | None = None) -> JsonValue | None:
         try:
-            data = snapshot_path(self.root, relative).read_bytes()
+            data = self.inputs.read(relative)
         except FileNotFoundError:
             self.defect(relative, "snapshot.missing", "file does not exist", case_id)
             return None
@@ -179,7 +183,7 @@ class _Loader:
             return False
         return True
 
-    def versioned(
+    def validated_document(
         self, relative: str, supported: frozenset[str], code: str
     ) -> dict[str, JsonValue] | None:
         document = self.read(relative)
@@ -199,7 +203,7 @@ class _Loader:
     # Registry
 
     def registry(self) -> _Registry | None:
-        document = self.versioned(REGISTRY_PATH, REGISTRY_SCHEMAS, "registry.schema")
+        document = self.validated_document(REGISTRY_PATH, REGISTRY_SCHEMAS, "registry.schema")
         if document is None:
             return None
         before = len(self.defects)
@@ -231,11 +235,11 @@ class _Loader:
                 )
         registered_capabilities = {str(entry["id"]) for entry in capabilities}
 
-        editions: dict[str, _Edition] = {}
+        formats: dict[str, _Format] = {}
         for standard in standards:
-            edition = self.edition(standard, parents, registered_capabilities)
-            if edition is not None:
-                editions.setdefault(edition.ref, edition)
+            format_entry = self.format_entry(standard, parents, registered_capabilities)
+            if format_entry is not None:
+                formats.setdefault(format_entry.ref, format_entry)
 
         result: dict[str, _Namespace] = {}
         for namespace in namespaces:
@@ -243,8 +247,8 @@ class _Loader:
             pairs = set()
             for entry in _objects(namespace["standards"]):
                 ref, rules = str(entry["ref"]), str(entry["rules"])
-                edition = editions.get(ref)
-                if edition is None or rules not in edition.rules:
+                format_entry = formats.get(ref)
+                if format_entry is None or rules not in format_entry.rules:
                     self.defect(
                         REGISTRY_PATH,
                         "registry.namespace",
@@ -258,72 +262,64 @@ class _Loader:
             )
         if len(self.defects) != before:
             return None
-        return _Registry(editions, result)
+        return _Registry(formats, result)
 
-    def edition(
+    def format_entry(
         self,
         standard: Mapping[str, JsonValue],
         parents: Mapping[str, str | None],
         registered_capabilities: set[str],
-    ) -> _Edition | None:
+    ) -> _Format | None:
         ref = str(standard["ref"])
-        match = _STANDARD_REF.fullmatch(ref)
+        match = FORMAT.fullmatch(ref)
         if match is None:
             self.defect(REGISTRY_PATH, "registry.standard", f"standard {ref} is not a standard reference")
             return None
-        domain, number = match.groups()
+        domain = match.group(1)
         valid = True
         payload_schema = str(standard["payload_schema"])
-        if payload_schema != f"urn:opentlv:corpus:schema:{domain}:{number}":
+        if payload_schema != f"urn:opentlv:corpus:schema:{domain}":
             self.defect(
                 REGISTRY_PATH,
                 "registry.payload-schema",
-                f"standard {ref} has payload schema {payload_schema}, not the schema of its domain and edition",
+                f"standard {ref} has payload schema {payload_schema}, not the schema of its format",
             )
             valid = False
         if not str(standard["contract"]).startswith(f"{domain}/"):
             self.defect(REGISTRY_PATH, "registry.contract", f"standard {ref} has a contract outside {domain}/")
             valid = False
-        reasons = frozenset(_strings(standard["reasons"]))
-        for reason in sorted(reasons):
-            if reason not in parents:
-                self.defect(REGISTRY_PATH, "registry.reason", f"standard {ref} lists unregistered reason {reason}")
-                valid = False
-                continue
-            parent = parents[reason]
-            while parent is not None:
-                if parent not in reasons:
-                    self.defect(
-                        REGISTRY_PATH, "registry.reason", f"standard {ref} lists {reason} without its ancestor {parent}"
-                    )
-                    valid = False
-                parent = parents.get(parent)
-        capabilities = frozenset(_strings(standard["capabilities"]))
-        for capability in sorted(capabilities - registered_capabilities):
-            self.defect(
-                REGISTRY_PATH, "registry.capability", f"standard {ref} lists unregistered capability {capability}"
-            )
-            valid = False
-        if not valid:
-            return None
-        leaves = frozenset(reason for reason in reasons if not any(parents.get(other) == reason for other in reasons))
-        return _Edition(
-            ref=ref,
-            domain=domain,
-            payload_schema=payload_schema,
-            rules=frozenset(_strings(standard["rules"])),
-            requests=frozenset(_request(entry) for entry in _objects(standard["requests"])),
-            clauses=frozenset(_strings(standard["clauses"])),
-            reasons=reasons,
-            leaves=leaves,
-            capabilities=capabilities,
-        )
+        rules: dict[str, dict[Request, _Vocabulary]] = {}
+        for rule in _objects(standard["rules"]):
+            rule_id = str(rule["id"])
+            if rule_id in rules:
+                self.defect(REGISTRY_PATH, "registry.duplicate", f"{ref} repeats rule set {rule_id}")
+            requests = rules.setdefault(rule_id, {})
+            for entry in _objects(rule["requests"]):
+                request = _request(entry)
+                where = f"{ref} {rule_id} {request}"
+                if request in requests:
+                    self.defect(REGISTRY_PATH, "registry.duplicate", f"duplicate request {where}")
+                reasons = set(_strings(entry["reasons"]))
+                for reason in sorted(reasons):
+                    if reason not in parents:
+                        self.defect(REGISTRY_PATH, "registry.reason", f"{where} lists unregistered reason {reason}")
+                    elif parents[reason] is not None and parents[reason] not in reasons:
+                        self.defect(REGISTRY_PATH, "registry.reason", f"{where} omits the parent of {reason}")
+                capabilities = frozenset(_strings(entry["capabilities"]))
+                for capability in sorted(capabilities - registered_capabilities):
+                    self.defect(REGISTRY_PATH, "registry.capability", f"{where} lists unregistered capability {capability}")
+                requests[request] = _Vocabulary(
+                    frozenset(_strings(entry["clauses"])),
+                    frozenset(reasons.difference(parents.get(reason) for reason in reasons)),
+                    capabilities,
+                )
+        return _Format(ref, domain, payload_schema, rules) if valid else None
 
     # Lifecycle log
 
     def log(self) -> dict[str, JsonValue] | None:
         relative = LOG_PATHS[self.collection]
-        document = self.versioned(relative, LIFECYCLE_SCHEMAS, "lifecycle.schema")
+        document = self.validated_document(relative, LIFECYCLE_SCHEMAS, "lifecycle.schema")
         if document is None:
             return None
         if document["collection"] != self.collection.value:
@@ -337,7 +333,7 @@ class _Loader:
         if self.collection is Collection.EXAMPLE:
             directories = [(EXAMPLE_CASES, None)]
         else:
-            domains = sorted({edition.domain for edition in registry.editions.values()})
+            domains = sorted({format_entry.domain for format_entry in registry.formats.values()})
             directories = [(f"{domain}/cases", domain) for domain in domains]
         files: list[_CaseFile] = []
         for relative, domain in directories:
@@ -376,7 +372,8 @@ class _Loader:
             case_file.digest = definition_digest(document)
         identity = document.get("schema")
         if identity not in CASE_SCHEMAS:
-            case_file.unusable = Unusable.UNSUPPORTED
+            self.defect(case_file.path, "case.schema", f"unexpected schema {identity!r}", case_file.case_id)
+            case_file.unusable = Unusable.DEFECT
             case_file.detail = f"case schema identity {identity!r} is not supported"
 
     def check_case(
@@ -402,14 +399,14 @@ class _Loader:
         standard = normative["standard"]
         assert isinstance(standard, dict)
         ref, rules = str(standard["ref"]), str(standard["rules"])
-        edition = registry.editions.get(ref)
-        if edition is None:
+        format_entry = registry.formats.get(ref)
+        if format_entry is None:
             self.defect(path, "case.standard", f"standard {ref} is not registered", case_id)
         else:
-            if case_file.domain is not None and case_file.domain != edition.domain:
-                self.defect(path, "case.path", f"case is not in the directory of domain {edition.domain}", case_id)
-            if self.validate(path, edition.payload_schema, document, "case.payload", case_id):
-                self.check_registered(case_file, edition, registry, ref, rules)
+            if case_file.domain is not None and case_file.domain != format_entry.domain:
+                self.defect(path, "case.path", f"case is not in the directory of domain {format_entry.domain}", case_id)
+            if self.validate(path, format_entry.payload_schema, document, "case.payload", case_id):
+                self.check_registered(case_file, format_entry, registry, ref, rules)
         self.check_assertions(case_file, removed_keys)
         related = _strings(_informative(document).get("related", []))
         for other in related:
@@ -420,7 +417,7 @@ class _Loader:
             case_file.unusable, case_file.detail = Unusable.DEFECT, "case violates the Corpus contract"
 
     def check_registered(
-        self, case_file: _CaseFile, edition: _Edition, registry: _Registry, ref: str, rules: str
+        self, case_file: _CaseFile, format_entry: _Format, registry: _Registry, ref: str, rules: str
     ) -> None:
         case_id, path = case_file.case_id, case_file.path
 
@@ -435,19 +432,21 @@ class _Loader:
             report("case.namespace", f"namespace {namespace_id} does not permit {ref} with rules {rules}")
         elif int(serial) > namespace.highest_serial:
             report("case.serial", f"serial {serial} exceeds the highest allocated serial")
-        if rules not in edition.rules:
+        if rules not in format_entry.rules:
             report("case.standard", f"rule set {rules} is not registered for {ref}")
         for assertion in _assertions(case_file.document):
             key = assertion["key"]
-            if _request(assertion["request"]) not in edition.requests:
+            vocabulary = format_entry.rules.get(rules, {}).get(_request(assertion["request"]))
+            if vocabulary is None:
                 report("case.request", f"assertion {key} has a request that {ref} does not register")
-            for clause in sorted(set(_strings(assertion["clauses"])) - edition.clauses):
+                continue
+            for clause in sorted(set(_strings(assertion["clauses"])) - vocabulary.clauses):
                 report("case.clause", f"assertion {key} cites unregistered clause {clause}")
-            for capability in sorted(set(_strings(assertion.get("requires", []))) - edition.capabilities):
+            for capability in sorted(set(_strings(assertion.get("requires", []))) - vocabulary.capabilities):
                 report("case.capability", f"assertion {key} requires unregistered capability {capability}")
             for result in _expected_results(assertion):
                 reason = result.get("reason")
-                if result.get("outcome") == "reject" and reason not in edition.leaves:
+                if result.get("outcome") == "reject" and reason not in vocabulary.leaves:
                     report("case.reason", f"assertion {key} expects {reason}, which is not a leaf reason of {ref}")
 
     def check_assertions(self, case_file: _CaseFile, removed_keys: frozenset[str]) -> None:
@@ -468,9 +467,20 @@ class _Loader:
     # Whole collection
 
     def load(self) -> Snapshot:
+        self.defects.extend(inspect_layout(self.inputs))
+        if self.defects:
+            return Snapshot(self.root, self.collection, usable=False, defects=tuple(self.defects))
         registry = self.registry()
         log = self.log() if registry is not None else None
         if registry is None or log is None:
+            return Snapshot(self.root, self.collection, usable=False, defects=tuple(self.defects))
+
+        for name in ("case", "lifecycle", "registry", *(entry.domain for entry in registry.formats.values())):
+            try:
+                self.schemas.validator(f"urn:opentlv:corpus:schema:{name}")
+            except SchemaUnavailable as error:
+                self.defect(error.path, error.code, error.message)
+        if self.defects:
             return Snapshot(self.root, self.collection, usable=False, defects=tuple(self.defects))
 
         files = self.case_files(registry)
@@ -520,7 +530,7 @@ class _Loader:
             cases[case_id] = Case(
                 case_id, case_file.path, self.collection, case_file.document, projection.projections[case_id]
             )
-        return Snapshot(self.root, self.collection, True, cases, unusable, tuple(self.defects))
+        return Snapshot(self.root, self.collection, True, cases, unusable, tuple(self.defects), self.inputs)
 
 
 def _informative(document: Mapping[str, JsonValue] | None) -> dict[str, JsonValue]:

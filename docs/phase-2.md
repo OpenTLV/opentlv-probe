@@ -5,6 +5,9 @@ SPDX-License-Identifier: MIT
 
 # Reproduce the Probe CLI handoff
 
+This handoff documents the pinned numbered toolchain. For current runs
+use the [release-scoped upgrade guide](release-scoped-upgrade.md).
+
 The default selection covers 18 active Fixed edition 1 checks,
 `fixed.flat.000001/decode` through `fixed.flat.000018/decode`. The
 adapter in this execution is Probe's scripted stub. Its observations

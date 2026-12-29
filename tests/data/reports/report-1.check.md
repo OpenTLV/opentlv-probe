@@ -7,9 +7,11 @@ Derived from a saved report, which remains the evidence for every value.
 - check_id: `"demo.flat.000001/first"`
 - case_id: `"demo.flat.000001"`
 - key: `"first"`
-- digest: `"sha256:cc2c70cc299189305ecb7573002baaf2a2e089a493c8900822bce5aeba66e701"`
+- digest: `"sha256:12b73dbbc4bc63d81681596d02aa380b648fc07cf3e36a1fa4571fe256209400"`
 - state: `active`
-- standard: `not recorded`
+- standard:
+  - ref: `"urn:opentlv:corpus:standard:demo"`
+  - rules: `"flat"`
 - request:
   - operation: `"decode"`
   - strictness: `"strict"`
@@ -38,9 +40,9 @@ Derived from a saved report, which remains the evidence for every value.
         - expected: `not recorded`
         - observed: `"truncated"`
 - disposition: `unresolved`
-- declaration: `not recorded`
+- declaration: `null (no declaration is in scope)`
 - diagnostics (never affect a result):
-  - execution.detail: `"verdict: pass"`
+  - execution.detail: `""`
   - support.detail: `""`
-  - response.detail: `"verdict: pass"`
-  - response.native_code: `"E-1"`
+  - response.detail: `not recorded`
+  - response.native_code: `not recorded`

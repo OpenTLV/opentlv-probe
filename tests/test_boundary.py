@@ -59,17 +59,17 @@ class LinkTest(unittest.TestCase):
         self.assertIn(("snapshot.link", path), [(defect.code, defect.path) for defect in snapshot.defects])
 
     def test_schema_file_linked_outside(self) -> None:
-        symbolic_link(self, *self.move_out("schemas/case-1.schema.json"))
+        symbolic_link(self, *self.move_out("schemas/case.schema.json"))
         snapshot = self.load()
-        self.assert_link_defect(snapshot, "schemas/case-1.schema.json")
+        self.assert_link_defect(snapshot, "schemas/case.schema.json")
         self.assertEqual(snapshot.cases, {})
 
     def test_case_file_linked_outside(self) -> None:
         symbolic_link(self, *self.move_out(EXAMPLE_2))
         snapshot = self.load()
         self.assert_link_defect(snapshot, EXAMPLE_2)
-        self.assertEqual(snapshot.unusable["example.case.000002"].reason, Unusable.DEFECT)
-        self.assertEqual(sorted(snapshot.cases), ["example.case.000001", "example.case.000003"])
+        self.assertFalse(snapshot.usable)
+        self.assertEqual(snapshot.cases, {})
 
     def test_registry_linked_outside(self) -> None:
         symbolic_link(self, *self.move_out(REGISTRY))
@@ -78,13 +78,13 @@ class LinkTest(unittest.TestCase):
         self.assert_link_defect(snapshot, REGISTRY)
 
     def test_link_inside_the_snapshot_is_also_refused(self) -> None:
-        original = self.copy.path("schemas/fixed-1.schema.json")
+        original = self.copy.path("schemas/fixed.schema.json")
         moved = self.copy.path("store/fixed-1.schema.json")
         moved.parent.mkdir()
         shutil.move(original, moved)
         symbolic_link(self, moved, original)
         snapshot = self.load()
-        self.assert_link_defect(snapshot, "schemas/fixed-1.schema.json")
+        self.assert_link_defect(snapshot, "schemas/fixed.schema.json")
         self.assertEqual(snapshot.cases, {})
 
     def test_cases_directory_linked_outside(self) -> None:
@@ -133,7 +133,7 @@ class EntryKindTest(unittest.TestCase):
         self.copy.path(EXAMPLE_2).unlink()
         self.copy.path(EXAMPLE_2).mkdir()
         snapshot = load_snapshot(self.copy.root, Collection.EXAMPLE)
-        self.assertEqual(snapshot.unusable["example.case.000002"].reason, Unusable.DEFECT)
+        self.assertFalse(snapshot.usable)
         self.assertIn("snapshot.file", codes(snapshot))
 
     def test_only_plain_relative_paths(self) -> None:
@@ -145,7 +145,7 @@ class EntryKindTest(unittest.TestCase):
 
     def test_plain_paths_resolve_inside_the_root(self) -> None:
         root = self.copy.root.resolve()
-        self.assertEqual(snapshot_path(root, "schemas/case-1.schema.json"), root / "schemas" / "case-1.schema.json")
+        self.assertEqual(snapshot_path(root, "schemas/case.schema.json"), root / "schemas" / "case.schema.json")
         self.assertEqual(snapshot_path(root, "examples/cases", directory=True), root / "examples" / "cases")
         with self.assertRaises(FileNotFoundError):
             snapshot_path(root, "registry.json/inner")

@@ -643,7 +643,7 @@
             },
             "schema": {
               "type": "string",
-              "pattern": "^urn:opentlv:probe:schema:report:[123]$"
+              "pattern": "^urn:opentlv:probe:schema:report:5$"
             },
             "sha256": {
               "description": "The SHA-256 of the bytes of the report.",
@@ -693,7 +693,8 @@
             "conformance_evidence",
             "usable",
             "files",
-            "defects"
+            "defects",
+            "snapshot"
           ],
           "properties": {
             "collection": {
@@ -743,6 +744,38 @@
               "items": {
                 "$ref": "#/$defs/defect"
               }
+            },
+            "snapshot": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "required": [
+                "sha256",
+                "commit",
+                "release"
+              ],
+              "properties": {
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "commit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+                },
+                "release": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
+                }
+              },
+              "additionalProperties": false
             }
           },
           "additionalProperties": false,
@@ -779,7 +812,8 @@
             "cases",
             "include_deprecated",
             "checks",
-            "excluded"
+            "excluded",
+            "requests"
           ],
           "properties": {
             "cases": {
@@ -824,6 +858,37 @@
                   }
                 },
                 "additionalProperties": false
+              }
+            },
+            "requests": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "array",
+                "minItems": 5,
+                "maxItems": 5,
+                "prefixItems": [
+                  {
+                    "type": "string",
+                    "pattern": "^urn:opentlv:corpus:standard:[a-z]+$"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9]{0,15}$"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+                  }
+                ]
               }
             }
           },

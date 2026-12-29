@@ -161,7 +161,7 @@ def _session(
     results = [
         (execution, evaluate(snapshot.cases[execution.check.case_id], execution)) for execution in session.executions
     ]
-    matches = match_evaluated(known_defects, session, results)
+    matches = match_evaluated(known_defects, session, results, snapshot.inputs.content if snapshot.inputs else None)
     in_scope = {
         match.declaration.check_id: match for match in matches if match.outcome is not DeclarationOutcome.OUT_OF_SCOPE
     }

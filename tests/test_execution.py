@@ -47,7 +47,7 @@ STUB = Path(__file__).resolve().parent / "stub_adapter.py"
 # on Windows is a launcher that runs the base interpreter as a child and
 # holds its standard streams, so the stub runs on the base interpreter.
 PYTHON = getattr(sys, "_base_executable", sys.executable)
-FIXED = "urn:opentlv:corpus:standard:fixed:1"
+FIXED = "urn:opentlv:corpus:standard:fixed"
 CONTROLS = ExecutionControls(handshake_timeout=30, response_timeout=30, exit_timeout=30)
 SHORT = 0.5
 
@@ -55,14 +55,14 @@ SHORT = 0.5
 def stub_handshake(**standard: Any) -> dict[str, Any]:
     return {
         "type": "handshake",
-        "version": 1,
+        "version": 2,
         "adapter": {"name": "stub-adapter", "version": "0"},
         "implementation": {"name": "stub-implementation", "version": "0"},
         "standards": [
             {
                 "ref": FIXED,
-                "rules": ["flat"],
-                "requests": [{"operation": "decode", "strictness": "strict", "view": "sequence"}],
+                "rules": "flat",
+                "request": {"operation": "decode", "strictness": "strict", "view": "sequence"},
                 "configurations": True,
                 "capabilities": [],
                 **standard,
@@ -156,7 +156,7 @@ class SessionTest(ExecutionTestCase):
         result = self.run_stub("ok")
         self.assertEqual(result.controls, CONTROLS)
         self.assertEqual(result.containment, "job-object" if sys.platform == "win32" else "process-group")
-        self.assertEqual(result.offered_versions, (1,))
+        self.assertEqual(result.offered_versions, (2,))
         self.assertEqual(ExecutionControls(), ExecutionControls(30.0, 30.0, 10.0, 4 * 1024 * 1024, 64 * 1024))
 
     def test_controls_must_be_positive(self) -> None:
@@ -179,7 +179,7 @@ class SessionTest(ExecutionTestCase):
         self.assertTrue(data.endswith(b"\n"))
         self.assertNotIn(b"\r", data)
         lines = [json.loads(line) for line in data.splitlines()]
-        self.assertEqual(lines[0], {"type": "hello", "versions": [1]})
+        self.assertEqual(lines[0], {"type": "hello", "versions": [2]})
         self.assertEqual(len(lines), 4)
         for check, request in zip(self.checks, lines[1:]):
             case = self.snapshot.cases[check.case_id]
@@ -246,7 +246,7 @@ class SupportDecisionTest(ExecutionTestCase):
         self.assertIsNone(result.executions[2].decision)
 
     def test_session_without_applicable_checks(self) -> None:
-        handshake = stub_handshake(ref="urn:opentlv:corpus:standard:other:1")
+        handshake = stub_handshake(ref="urn:opentlv:corpus:standard:other")
         result = self.run_stub("ok", handshake=self.handshake_file(handshake))
         self.assertEqual(result.status, SessionStatus.COMPLETED, result.detail)
         self.assertEqual(self.statuses(result), [ExecutionStatus.UNSUPPORTED] * 3)
@@ -295,9 +295,9 @@ class HandshakeFailureTest(ExecutionTestCase):
     def test_invalid_declarations(self) -> None:
         standard = stub_handshake()["standards"][0]
         cases = {
-            "version 2": (dict(stub_handshake(), version=2), "version 2, which hello did not offer"),
+            "version 2": (dict(stub_handshake(), version=1), "version 1, which hello did not offer"),
             "schema": (dict(stub_handshake(), standards=[]), "invalid handshake"),
-            "repeated standard": (dict(stub_handshake(), standards=[standard, standard]), "repeats the standard"),
+            "repeated standard": (dict(stub_handshake(), standards=[standard, standard]), "repeats the request"),
             "repeated limit": (
                 dict(stub_handshake(), limits={"complete": True, "known": [{"id": "a", "description": "b"}] * 2}),
                 "repeats the limit a",
@@ -520,7 +520,7 @@ class ArgumentTest(ExecutionTestCase):
             {"digest": "sha256:" + "0" * 64},
             {"request": Request("decode", "strict", "first")},
             {"requires": frozenset({"view-first"})},
-            {"standard_ref": "urn:opentlv:corpus:standard:other:1"},
+            {"standard_ref": "urn:opentlv:corpus:standard:other"},
             {"state": State.DEPRECATED},
             {"collection": Collection.CONFORMANCE},
         ):

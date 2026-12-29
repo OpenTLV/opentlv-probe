@@ -21,6 +21,7 @@ import unittest.mock
 from pathlib import Path
 from typing import Any
 
+from comparison_workflows import example_collection
 from reference_runs import DEPRECATED, check_id
 from test_compare import CompareTestCase, checks, encode
 from test_inspect import CODE, OFFLINE, SAVED, STRUCTURE, run
@@ -33,7 +34,7 @@ from opentlv_probe.views import comparison_view
 
 EXPECTED = DATA / "comparisons"
 BASELINE = ("--baseline", "report-1.json", "--candidate", "report-2.json")
-PEERS = ("--peers", "report-1.json", "report-2.json", "report-3.json")
+PEERS = ("--peers", "report-1.json", "report-2.json", "report-special.json")
 DIRECTED = re.compile(r"regress|improve|gained|lost|baseline|candidate|now-known|no-longer")
 
 
@@ -100,7 +101,7 @@ class CommandTestCase(CompareTestCase):
 class SavedReportTest(CommandTestCase):
     def test_outputs_equal_the_expected_files(self) -> None:
         # Real processes that refuse network access, child processes, and writing.
-        names = ("report-1.json", "report-2.json", "report-3.json")
+        names = ("report-1.json", "report-2.json", "report-special.json")
         for name in names:
             shutil.copyfile(SAVED / name, self.directory / name)
         version = json.dumps(package_version("opentlv-probe"))
@@ -230,7 +231,6 @@ class MarkdownTest(CommandTestCase):
                 session[member] = session["handshake"][member] = {"name": name, "version": name, "revision": name}
             document["reproduction"]["platform"] = document["probe"]["version"] = text
             document["reproduction"]["dependencies"][text] = text
-            document["corpus"]["files"][0]["path"] = text
 
         changed = self.file(self.changed("mismatch-v1", untrusted))
         document, markdown = self.compared("--peers", self.file("success-v1"), changed)
@@ -264,16 +264,13 @@ class ExitCodeTest(CommandTestCase):
         )
 
     def test_reports_that_cannot_be_compared(self) -> None:
-        def example(document: dict[str, Any]) -> None:
-            document["corpus"].update(collection="example", conformance_evidence=False)
-
         good = self.file("success-v1")
         invalid, unsupported = self.file(b"{}", "invalid"), self.file(
-            encode({"schema": "urn:opentlv:probe:schema:report:5"}), "unsupported"
+            encode({"schema": "urn:opentlv:probe:schema:report:1"}), "unsupported"
         )
         # The reader accepts version 4, but its comparison is not specified yet.
         later = str(SAVED / "report-4.json")
-        other = self.file(self.changed("success-v1", example), "example")
+        other = self.file(self.changed("success-v1", example_collection), "example")
         target = self.directory / "comparison.out"
         for second, messages in (
             (invalid, [f"{invalid}: report.schema: "]),

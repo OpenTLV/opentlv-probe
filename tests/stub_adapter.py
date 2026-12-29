@@ -38,17 +38,17 @@ import sys
 import threading
 import time
 
-FIXED = "urn:opentlv:corpus:standard:fixed:1"
+FIXED = "urn:opentlv:corpus:standard:fixed"
 HANDSHAKE = {
     "type": "handshake",
-    "version": 1,
+    "version": 2,
     "adapter": {"name": "stub-adapter", "version": "0"},
     "implementation": {"name": "stub-implementation", "version": "0"},
     "standards": [
         {
             "ref": FIXED,
-            "rules": ["flat"],
-            "requests": [{"operation": "decode", "strictness": "strict", "view": "sequence"}],
+            "rules": "flat",
+            "request": {"operation": "decode", "strictness": "strict", "view": "sequence"},
             "configurations": True,
             "capabilities": [],
         }
@@ -106,7 +106,7 @@ def main() -> None:
             file.write(str(grandchild.pid))
 
     hello = json.loads(read())
-    if mode == "no-version" or 1 not in hello["versions"]:
+    if mode == "no-version" or 2 not in hello["versions"]:
         sys.stderr.write("stub-adapter: no common protocol version\n")
         sys.exit(3)
     if mode == "slow-handshake":

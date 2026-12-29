@@ -201,9 +201,9 @@ def _scope(checked: Preflight) -> tuple[SelectionPolicy, Selection]:
     assert checked.source.document is not None and checked.snapshot is not None
     recorded = checked.source.document["selection"]
     if checked.focus is None:
-        policy = SelectionPolicy.of(recorded["cases"], recorded["include_deprecated"])
+        policy = SelectionPolicy.of(recorded["cases"], recorded["include_deprecated"], recorded["requests"])
         return policy, select(checked.snapshot, policy)
-    policy = SelectionPolicy.of([checked.checks[0].case_id], recorded["include_deprecated"])
+    policy = SelectionPolicy.of([checked.checks[0].case_id], recorded["include_deprecated"], recorded["requests"])
     return policy, Selection(checked.checks, (), ())
 
 
@@ -247,7 +247,7 @@ def replay(
         command=command_line,
         known_defects=checked.known_defects,
         known_defects_path=known_defects_path,
-        report_version=3 if source.document["schema"] == GROUPED_REPORT_SCHEMA else None,
+        report_version=5 if source.document["schema"] == GROUPED_REPORT_SCHEMA else None,
     )
 
     document = cast(dict[str, Any], report.document)
@@ -256,7 +256,7 @@ def replay(
     items = (
         *(item for item in checked.items if item.stage is not Stage.HANDSHAKE),
         *verify_handshake(source, session.handshake),
-        *verify_files(source, document),
+        *verify_files(source, checked.snapshot),
     )
     found = {
         *replay_reasons(items),

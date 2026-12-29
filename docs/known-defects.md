@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 
 # Known-defect declarations
 
-This document specifies version 1 of the known-defect declaration contract:
+This document specifies version 2 of the known-defect declaration contract:
 the JSON document that lists reviewed, known defects of implementations, the
 rules that make a document valid, and how Probe matches its declarations
 against the results of a test execution. With this document, the
@@ -47,7 +47,7 @@ the evidence:
 - Only a reviewed declaration tolerates a finding. Execution errors,
   unsupported checks, and zero judged checks are never tolerated.
 
-The contract is generic. It depends on no domain, no Corpus edition, no
+The contract is generic. It depends on no domain, no particular Corpus release, no
 issue tracker, and no hosting service. A finding reference is an opaque
 string, and Probe never resolves it or contacts anything. Probe reads
 declarations offline, and nothing in a declaration is sent to an adapter.
@@ -73,12 +73,8 @@ API provides:
 
 `opentlv-probe run --known-defects FILE` reads a document, refuses an
 invalid one before it starts the adapter, applies the declarations, and
-writes [report version 2][report declarations], which records the
-document, the outcome of each declaration, and the disposition of each
-finding ([#32]). With `--report-version 3`, it writes
-[report version 3](report.md#editions-and-requests) instead, which records the
-same. Without either option, `run` reads no declarations, writes
-report version 1, and every finding in its report is `unresolved`.
+writes report version 5 with the declarations, per-check dispositions and request
+groups. Isolation uses report version 6.
 
 The installed command line is verified in CI with synthetic mismatches and
 their declarations, for each outcome of the CI policy; see the
@@ -88,9 +84,9 @@ their declarations, for each outcome of the CI policy; see the
 
 | File | Content |
 | --- | --- |
-| [`known-defects-1.schema.json`][schema] | The document, `urn:opentlv:probe:schema:known-defects:1` |
-| [`examples/1/valid/`][valid examples] | Valid documents |
-| [`examples/1/invalid/`][invalid examples] | Documents that the contract refuses, one rule each |
+| [`known-defects-2.schema.json`][schema] | The document, `urn:opentlv:probe:schema:known-defects:2` |
+| [`examples/2/valid/`][valid examples] | Valid documents |
+| [`examples/2/invalid/`][invalid examples] | Documents that the contract refuses, one rule each |
 
 The schema uses JSON Schema Draft 2020-12, refers only within itself, and
 is part of the Probe package together with the examples. Every object that
@@ -103,13 +99,15 @@ A document is one JSON object:
 
 ```json
 {
-  "schema": "urn:opentlv:probe:schema:known-defects:1",
+  "schema": "urn:opentlv:probe:schema:known-defects:2",
   "declarations": [
     {
       "finding": "EX-2026-001",
       "implementation": {"name": "example-library", "version": "2.4.1", "revision": "0123456789abcdef0123456789abcdef01234567"},
       "check_id": "example.case.000001/decode",
       "digest": "sha256:d9b1d4f77ae609c1ceea8e298c9ebc2818bb70b788bd15b83cfb82269d33febe",
+      "descriptor": ["urn:opentlv:corpus:standard:fixed", "flat", "decode", "strict", "sequence"],
+      "snapshot_sha256": "2e30ad1ce2bd0596019718ac2a226f7b674182c43242f9c25e91e9e0e2cdae5f",
       "observation": {"outcome": "accept", "elements": [{"tag": "1234", "value": "aa"}, {"tag": "1234", "value": "bbcc"}]},
       "review": {"status": "reviewed", "reviewers": ["example-reviewer"], "date": "2026-12-15"},
       "required": true
@@ -120,7 +118,7 @@ A document is one JSON object:
 
 | Member | Content |
 | --- | --- |
-| `schema` | `urn:opentlv:probe:schema:known-defects:1` |
+| `schema` | `urn:opentlv:probe:schema:known-defects:2` |
 | `declarations` | The declarations, possibly none, in any order |
 
 The document is strict JSON with the rules of the Corpus
@@ -140,6 +138,8 @@ check:
 | `implementation` | The exact [implementation identity](#implementation-identity): `name`, `version`, and optional `revision` |
 | `check_id` | The check, as the report records it: the case ID and the assertion key |
 | `digest` | The definition digest of the case when the defect was observed, `sha256:` and 64 lowercase hexadecimal digits |
+| `descriptor` | Format URN, rule set, operation, strictness and view, in that order |
+| `snapshot_sha256` | The content pin of the reviewed snapshot |
 | `observation` | The exact [observation](#observation) of the defect |
 | `review` | The [review](#review) of the declaration |
 | `required` | Whether the defect [must be reproduced](#required-declarations) |
@@ -248,7 +248,7 @@ A document is valid when all of these rules hold:
 1. **Strict JSON.** It is a strict JSON object, as [Document](#document)
    defines.
 2. **Version.** `schema` is an identity that Probe reads. This revision of
-   Probe reads only `urn:opentlv:probe:schema:known-defects:1`.
+   Probe reads only `urn:opentlv:probe:schema:known-defects:2`.
 3. **Schema.** It is valid against the schema of that identity, with
    formats, such as the review date, checked.
 4. **One declaration for each implementation and check.** No two
@@ -308,6 +308,7 @@ Probe decides each declaration in scope from its check, in this order:
 | Outcome | Condition |
 | --- | --- |
 | `stale`, cause `digest-changed` | `digest` differs from the verified current definition digest of the check |
+| `stale`, cause `binding-changed` | The definition digest matches, but the snapshot content hash or full request descriptor differs |
 | `missing-evidence` | The check is not judged: its verdict is `unsupported`, `not-applicable`, or `error` |
 | `stale`, cause `passed` | The verdict is `pass`: the declared defect is no longer observed |
 | `matched` | The verdict is `fail`, and the canonical observation equals the declared one |
@@ -360,10 +361,7 @@ In the order of the reasons, both follow `no-judged-checks` and precede
   declaration document.
 
 The report records the declarations that were read, the outcome of each
-declaration, and the disposition of each finding. Because the objects of
-report version 1 are closed, they are recorded in
-[report version 2][report declarations], which Probe writes whenever a
-document is given, unless version 3 is requested, which records them too.
+declaration, and the disposition of each finding. See [report declarations][] for the recorded evidence.
 
 ## Matching examples
 
@@ -427,7 +425,8 @@ publication its security policy does not yet permit.
 ## Examples
 
 The examples use the fictitious `example-library`, the Corpus example
-cases, and their published definition digests.
+cases, and their published definition digests. Their snapshot hash binds
+them to the test fixture that contains those cases.
 
 | Example | Shows |
 | --- | --- |
@@ -439,7 +438,7 @@ Each invalid example breaks one rule:
 
 | Example | Code | Rule |
 | --- | --- | --- |
-| `unsupported-version.json` | `known-defects.unsupported` | Version 2 is not read |
+| `unsupported-version.json` | `known-defects.unsupported` | Version 1 is unsupported |
 | `duplicate.json` | `known-defects.duplicate` | A declaration is repeated with its members in another order |
 | `conflict-observation.json` | `known-defects.conflict` | Two observations for one implementation and check |
 | `conflict-finding.json` | `known-defects.conflict` | Two findings for one implementation and check |
@@ -456,15 +455,14 @@ Each invalid example breaks one rule:
 | `wildcard-member.json` | `known-defects.invalid` | No member widens a match |
 
 [#31]: https://github.com/OpenTLV/opentlv-probe/issues/31
-[#32]: https://github.com/OpenTLV/opentlv-probe/issues/32
 [#33]: https://github.com/OpenTLV/opentlv-probe/issues/33
 [RFC 2119]: https://www.rfc-editor.org/rfc/rfc2119
 [adapter protocol]: adapter-protocol.md
 [report]: report.md
 [report declarations]: report.md#known-defect-declarations
 [representation]: https://github.com/OpenTLV/opentlv-corpus/blob/main/docs/test-case-contract.md#representation
-[schema]: ../src/opentlv_probe/declarations/schemas/known-defects-1.schema.json
-[valid examples]: ../src/opentlv_probe/declarations/examples/1/valid/
-[invalid examples]: ../src/opentlv_probe/declarations/examples/1/invalid/
-[reviewed example]: ../src/opentlv_probe/declarations/examples/1/valid/reviewed.json
-[proposed example]: ../src/opentlv_probe/declarations/examples/1/valid/proposed.json
+[schema]: ../src/opentlv_probe/declarations/schemas/known-defects-2.schema.json
+[valid examples]: ../src/opentlv_probe/declarations/examples/2/valid/
+[invalid examples]: ../src/opentlv_probe/declarations/examples/2/invalid/
+[reviewed example]: ../src/opentlv_probe/declarations/examples/2/valid/reviewed.json
+[proposed example]: ../src/opentlv_probe/declarations/examples/2/valid/proposed.json

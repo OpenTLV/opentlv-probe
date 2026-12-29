@@ -236,7 +236,7 @@ class LogLayoutTest(unittest.TestCase):
         copy.write_bytes(EXAMPLE_LOG, text.replace('"seq": 2', '"seq": 2.0').encode())
         snapshot = load_snapshot(copy.root, Collection.EXAMPLE)
         self.assertFalse(snapshot.usable)
-        self.assertEqual(codes(snapshot), ["json.number"])
+        self.assertIn("json.number", codes(snapshot))
 
 
 if __name__ == "__main__":

@@ -37,8 +37,9 @@ from .known_defects import DeclarationOutcome, StaleCause
 from .policy import CiReason, ci_result
 from .reporting import (
     GROUPED_REPORT_SCHEMA,
-    REPORT_SCHEMA,
     REPORT_SCHEMAS,
+    snapshot_error,
+    selected_files_error,
     SESSIONS_REPORT_SCHEMA,
     group_errors,
     recorded_declarations,
@@ -199,6 +200,8 @@ def _read(data: bytes) -> tuple[ReadStatus, dict[str, Any] | None, list[Diagnost
         return ReadStatus.INVALID, None, [Diagnostic("report.schema", escape(shorten(violation.message)), location)]
 
     document = cast(dict[str, Any], value)
+    if problem := snapshot_error(document["corpus"]):
+        return ReadStatus.INVALID, None, [Diagnostic("report.snapshot", problem, "/corpus/snapshot")]
     unsupported = [
         Diagnostic(
             "report.unsupported",
@@ -213,6 +216,8 @@ def _read(data: bytes) -> tuple[ReadStatus, dict[str, Any] | None, list[Diagnost
     diagnostics = _Rules(document).run()
     if diagnostics:
         return ReadStatus.INVALID, None, diagnostics
+    if problem := selected_files_error(document):
+        return ReadStatus.INVALID, None, [Diagnostic("report.snapshot", problem, "/corpus/files")]
     return ReadStatus.VALID, document, []
 
 
@@ -376,7 +381,6 @@ class _Rules:
 
     def __init__(self, document: dict[str, Any]) -> None:
         self.document = document
-        self.declares = document["schema"] != REPORT_SCHEMA
         self.sessions = document["schema"] == SESSIONS_REPORT_SCHEMA
         self.groups = self.sessions or document["schema"] == GROUPED_REPORT_SCHEMA
         self.found: list[tuple[str, Path, str]] = []
@@ -391,8 +395,7 @@ class _Rules:
             for path, message in group_errors(self.document):  # 7 to 10
                 if path not in located:  # Rules 1 to 6 already report a wrong total.
                     self._add("report.count", path, message)
-        if self.declares:
-            self._declarations()
+        self._declarations()
         self._ci()
         self.found.sort(key=lambda item: (self._position(item[1]), _CONSISTENCY_CODES.index(item[0])))
         return [Diagnostic(code, message, pointer(path)) for code, path, message in self.found]
@@ -487,6 +490,10 @@ class _Rules:
             path = (*base, "checks", index)
             check_id, case_id = check["check_id"], check["case_id"]
             name = _brief(check_id)
+            descriptor = [check["standard"]["ref"], check["standard"]["rules"],
+                          *(check["request"][part] for part in ("operation", "strictness", "view"))]
+            if selection["requests"] and descriptor not in selection["requests"]:
+                self._add("report.selection", (*path, "request"), f"{name} is outside the selected requests")
             composed = f"{case_id}/{check['key']}"
             if check_id != composed:  # 1
                 message = (
@@ -1105,10 +1112,9 @@ class _Rules:
             required[verdict.replace("-", "_")] = (verdicts.count(verdict), f"has {words}", f"have {words}")
         for flag in ("undeclared_limit", "support_conflict"):  # 5
             required[flag] = (sum(check[flag] for check in checks), f"has {flag} true", f"have {flag} true")
-        if self.declares:  # 6
-            for disposition in ("known", "unresolved"):
-                words = f"the disposition {disposition}"
-                required[disposition] = (dispositions.count(disposition), f"has {words}", f"have {words}")
+        for disposition in ("known", "unresolved"):
+            words = f"the disposition {disposition}"
+            required[disposition] = (dispositions.count(disposition), f"has {words}", f"have {words}")
         for member, (number, one, many) in required.items():
             if counts[member] != number:
                 message = f"recorded {counts[member]}, but {_count(number, f'check {one}', f'checks {many}')}"
@@ -1170,6 +1176,11 @@ class _Rules:
             outcome = DeclarationOutcome.OUT_OF_SCOPE
         elif declared["digest"] != check["digest"]:
             cause = StaleCause.DIGEST_CHANGED
+        elif declared["snapshot_sha256"] != (self.document["corpus"]["snapshot"] or {}).get("sha256") or declared["descriptor"] != [
+            check["standard"]["ref"], check["standard"]["rules"],
+            *(check["request"][key] for key in ("operation", "strictness", "view")),
+        ]:
+            cause = StaleCause.BINDING_CHANGED
         elif not _judged(check):
             outcome = DeclarationOutcome.MISSING_EVIDENCE
         elif check["verdict"] == Verdict.PASS:

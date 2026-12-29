@@ -98,7 +98,8 @@ def project(
         elif digest != track.digest:
             raise LogDefect("lifecycle.digest", f"{where} is not bound to the current digest {track.digest}")
         permitted = _PERMITTED_FROM.get(kind)
-        if permitted is None or track.state not in permitted:
+        migration = kind == "revise" and reason == "migration"
+        if not migration and (permitted is None or track.state not in permitted):
             raise LogDefect("lifecycle.transition", f"{where} is not permitted from state {track.state}")
 
         replacement = _text(event, "replacement")

@@ -24,18 +24,18 @@ from opentlv_probe.adapter import (
 )
 from opentlv_probe.execution import subject
 
-FIXED = "urn:opentlv:corpus:standard:fixed:1"
+FIXED = "urn:opentlv:corpus:standard:fixed"
 SEQUENCE = {"operation": "decode", "strictness": "strict", "view": "sequence"}
 HANDSHAKE: dict[str, Any] = {
     "type": "handshake",
-    "version": 1,
+    "version": 2,
     "adapter": {"name": "a", "version": "1", "revision": "abc"},
     "implementation": {"name": "b", "version": "2"},
     "standards": [
         {
             "ref": FIXED,
-            "rules": ["flat"],
-            "requests": [SEQUENCE],
+            "rules": "flat",
+            "request": SEQUENCE,
             "configurations": {"properties": {"tag": {"properties": {"width": {"enum": [1, 2]}}}}},
             "capabilities": ["view-first"],
         }
@@ -88,7 +88,7 @@ class ReadRecordTest(unittest.TestCase):
 
 class WriteRecordTest(unittest.TestCase):
     def test_hello(self) -> None:
-        self.assertEqual(hello_record(), {"type": "hello", "versions": [1]})
+        self.assertEqual(hello_record(), {"type": "hello", "versions": [2]})
 
     def test_encode(self) -> None:
         data = encode({"type": "hello", "text": "é€"})
@@ -99,15 +99,15 @@ class WriteRecordTest(unittest.TestCase):
 class HandshakeTest(unittest.TestCase):
     def test_valid(self) -> None:
         result = parse_handshake(handshake())
-        self.assertEqual(result.version, 1)
+        self.assertEqual(result.version, 2)
         self.assertEqual((result.adapter.name, result.adapter.version, result.adapter.revision), ("a", "1", "abc"))
         self.assertIsNone(result.implementation.revision)
         self.assertFalse(result.limits.complete)
         self.assertEqual(result.limits.ids, {"value-length"})
-        support = result.declaration.standard(FIXED)
+        support = result.declaration.standard(FIXED, "flat", Request(**SEQUENCE))
         assert support is not None
-        self.assertEqual(support.rules, {"flat"})
-        self.assertEqual(support.requests, {Request("decode", "strict", "sequence")})
+        self.assertEqual(support.rules, "flat")
+        self.assertEqual(support.request, Request("decode", "strict", "sequence"))
         self.assertEqual(support.capabilities, {"view-first"})
         self.assertTrue(support.supports_configuration({"tag": {"width": 2}}))
         self.assertFalse(support.supports_configuration({"tag": {"width": 4}}))
@@ -124,15 +124,15 @@ class HandshakeTest(unittest.TestCase):
         parse_handshake(handshake(standards=[standard(configurations=schema)]))
 
     def test_violations(self) -> None:
-        second = standard(ref="urn:opentlv:corpus:standard:other:1")
+        second = standard(ref="urn:opentlv:corpus:standard:other")
         cases: dict[str, tuple[dict[str, Any], str]] = {
             "type": (handshake(type="response"), "expected a handshake, got 'response' record"),
             "untyped": ({"version": 1}, "got an untyped record"),
-            "version not offered": (handshake(version=2), "version 2, which hello did not offer"),
+            "version not offered": (handshake(version=1), "version 1, which hello did not offer"),
             "boolean version": (handshake(version=True), "version True, which hello did not offer"),
             "missing limits": ({k: v for k, v in handshake().items() if k != "limits"}, "invalid handshake"),
             "unknown member": (handshake(verdict="pass"), "invalid handshake"),
-            "repeated standard": (handshake(standards=[standard(), second, standard()]), f"repeats the standard {FIXED}"),
+            "repeated standard": (handshake(standards=[standard(), second, standard()]), "repeats the request"),
             "repeated limit": (
                 handshake(limits={"complete": True, "known": [{"id": "x", "description": "y"}] * 2}),
                 "repeats the limit x",
@@ -157,7 +157,7 @@ class HandshakeTest(unittest.TestCase):
 
     def test_offered_versions(self) -> None:
         with self.assertRaises(ProtocolViolation):
-            parse_handshake(handshake(), offered=(2,))
+            parse_handshake(handshake(), offered=(1,))
 
 
 class ResponseTest(unittest.TestCase):

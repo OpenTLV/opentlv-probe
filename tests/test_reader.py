@@ -70,7 +70,7 @@ class ReaderTestCase(unittest.TestCase):
 
 class ValidReportTest(ReaderTestCase):
     def test_every_reference_report_is_valid(self) -> None:
-        self.assertEqual({report["schema"][-1] for report in REPORTS.values()}, {"1", "2", "3"})
+        self.assertEqual({report["schema"][-1] for report in REPORTS.values()}, {"5"})
         for name, document in REPORTS.items():
             with self.subTest(name):
                 report = read_report(encode(document))
@@ -153,7 +153,7 @@ class StageTest(ReaderTestCase):
 
     def test_versions(self) -> None:
         document = REPORTS["success-v1"]
-        for identity in ("urn:opentlv:probe:schema:report:5", "x"):
+        for identity in ("urn:opentlv:probe:schema:report:1", "x"):
             data = encode({**document, "schema": identity})
             self.assertEqual(self.one(data, ReadStatus.UNSUPPORTED)[:2], ("report.unsupported", "/schema"))
         for value, location in (([], "(document)"), ({}, "(document)"), ({"schema": 1}, "/schema")):
@@ -161,13 +161,13 @@ class StageTest(ReaderTestCase):
 
     def test_unknown_protocol_version(self) -> None:
         changed = copy.deepcopy(document := REPORTS["success-v1"])
-        session(changed)["handshake"]["version"] = 2
-        session(changed)["session"]["protocol"]["selected"] = 2
+        session(changed)["handshake"]["version"] = 1
+        session(changed)["session"]["protocol"]["selected"] = 1
         self.assertEqual(
             self.one(encode(changed), ReadStatus.UNSUPPORTED)[:2],
             ("report.unsupported", f"{S}/session/protocol/selected"),
         )
-        self.assertEqual(session(document)["handshake"]["version"], 1)
+        self.assertEqual(session(document)["handshake"]["version"], 2)
 
     def test_schema(self) -> None:
         # Version 1 has no such reason. Later stages do not run.
@@ -235,12 +235,13 @@ RULES: tuple[tuple[str, str, Any, Found], ...] = (
         True,
         [
             ("report.count", f"{S}/counts/undeclared_limit"),
+            ("report.count", f"{S}/groups/0/counts/undeclared_limit"),
             ("report.execution", f"{S}/checks/0/undeclared_limit"),
         ],
     ),
     # Protocol records
     ("success-v1", f"{S}/handshake/limits/complete", 1, [("report.record", f"{S}/handshake")]),
-    ("success-v1", f"{S}/session/protocol/offered", [2], [("report.record", f"{S}/handshake")]),
+    ("success-v1", f"{S}/session/protocol/offered", [1], [("report.record", f"{S}/handshake")]),
     ("success-v1", f"{S}/checks/0/response/extra", 1, [("report.record", f"{S}/checks/0/response")]),
     # Evaluation
     ("success-v1", f"{S}/checks/3/reason_match", "mismatch", [("report.evaluation", f"{S}/checks/3/reason_match")]),
@@ -321,6 +322,8 @@ class ConsistencyTest(ReaderTestCase):
             [
                 ("report.count", f"{S}/counts/pass"),
                 ("report.count", f"{S}/counts/fail"),
+                ("report.count", f"{S}/counts/unresolved"),
+                *(("report.count", f"{S}/groups/0/counts/{member}") for member in ("pass", "fail", "unresolved")),
                 ("report.evaluation", f"{S}/checks/0/verdict"),
             ],
         )
@@ -366,6 +369,8 @@ class ConsistencyTest(ReaderTestCase):
             [
                 ("report.count", f"{S}/counts/known"),
                 ("report.count", f"{S}/counts/unresolved"),
+                ("report.count", f"{S}/groups/0/counts/known"),
+                ("report.count", f"{S}/groups/0/counts/unresolved"),
                 ("report.declaration", f"{S}/checks/0/disposition"),
                 ("report.ci", "/ci/result"),
                 ("report.ci", "/ci/reasons"),
@@ -431,7 +436,7 @@ class ReportErrorTest(unittest.TestCase):
     def test_accepts_what_only_the_reader_refuses(self) -> None:
         changed = copy.deepcopy(REPORTS["known-defects-v2"])
         session(changed)["counts"]["judged"] = 99
-        self.assertIsNone(report_error(changed))
+        self.assertIn("counts/judged", report_error(changed) or "")
         session(changed)["declarations"][1]["index"] = 0
         self.assertEqual(report_error(changed), f"{S}/declarations/1/index: 0 is not the position 1")
 

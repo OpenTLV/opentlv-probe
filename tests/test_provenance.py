@@ -29,10 +29,10 @@ from helpers import CONFORMANCE_LOG, REGISTRY, SnapshotCopy
 from reference_runs import INVALID, MISMATCHES, PYTHON, SCENARIOS, STUB, Capture, Scenario, case_id, check_id
 from test_inspect import OFFLINE
 
-from opentlv_probe import AdapterCommand, ExecutionControls, Identity, InvalidKnownDefects, execute
+from opentlv_probe import AdapterCommand, ExecutionControls, Identity, InvalidKnownDefects, execute, load_snapshot
 from opentlv_probe.adapter import Handshake
 from opentlv_probe.cli import main
-from opentlv_probe.provenance import Item, ItemState, Preflight, ReplayReason, preflight, verify_handshake
+from opentlv_probe.provenance import Item, ItemState, Preflight, ReplayReason, preflight, verify_files, verify_handshake
 from opentlv_probe.reader import SavedReport, read_report
 
 VERIFIED, CHANGED, MISSING_INPUT, UNAVAILABLE, UNCHECKED = ItemState
@@ -46,7 +46,7 @@ RUNS = {
         "empty-selection", "unusable-collection",
     )
 }
-VERSION_3 = ("--report-version", "3")
+VERSION_3 = ("--report-version", "5")
 RUNS["success-v3"] = Scenario("success-v3", 0, options=VERSION_3)
 RUNS["known-defects-v3"] = Scenario(
     "known-defects-v3", 0, options=VERSION_3, answers=MISMATCHES, declarations={name: {} for name in MISMATCHES}
@@ -151,13 +151,47 @@ class UnchangedInputTest(ProvenanceTestCase):
         self.assertEqual({item.check_id for item in result.items}, {None, name})
         self.assertFalse({"selection", "corpus-defects"} & {item.name for item in result.items})
 
-    def test_a_focused_check_ignores_other_cases(self) -> None:
+    def test_a_focused_check_requires_the_complete_snapshot(self) -> None:
         corpus = self.corpus()
         case = corpus.read(CASE_2)
         case["normative"]["input"]["octets"] = "ff"
         corpus.write(CASE_2, case)
-        self.assertEqual(self.verify("mismatch-v1", corpus, check=check_id(3)).reasons, ())
+        self.assert_refused(self.verify("mismatch-v1", corpus, check=check_id(3)), "input-changed")
         self.assert_refused(self.verify("mismatch-v1", corpus, check=check_id(2)), "input-changed")
+
+
+class AfterRunManifestTest(ProvenanceTestCase):
+    def test_consumed_input_outside_the_layout_scan(self) -> None:
+        corpus = self.corpus()
+        snapshot = load_snapshot(corpus.root)
+        assert snapshot.inputs is not None
+        # Model a loader input consumed after layout inspection, before the report is built.
+        path = "supplement.json"
+        corpus.write_bytes(path, b"{}")
+        snapshot.inputs.read(path)
+        document = self.document("success-v1")
+        document["corpus"]["files"].append({"path": path, "sha256": snapshot.inputs.hashes[path]})
+        document["corpus"]["snapshot"]["sha256"] = snapshot.inputs.content
+        source = self.source(document)
+
+        pin = self.item(verify_files(source, snapshot), "snapshot-content")
+        self.assertIs(pin.state, VERIFIED)
+        self.assertEqual(pin.found, snapshot.inputs.content)
+        corpus.write_bytes(path, b"{}\n")
+        self.assertIs(self.item(verify_files(source, snapshot), "snapshot-content").state, CHANGED)
+        corpus.path(path).unlink()
+        self.assertIs(self.item(verify_files(source, snapshot), "snapshot-content").state, MISSING_INPUT)
+
+    def test_added_case_outside_the_replayed_collection(self) -> None:
+        corpus = self.corpus()
+        checked = self.verify("success-v1", corpus, check=check_id(2))
+        self.assertFalse(checked.refused)
+        assert checked.snapshot is not None
+        extra = corpus.read("examples/cases/example.case.000001.json")
+        extra["id"] = "example.case.000099"
+        corpus.write("examples/cases/example.case.000099.json", extra)
+        pin = self.item(verify_files(checked.source, checked.snapshot), "snapshot-content")
+        self.assertIs(pin.state, CHANGED)
 
 
 class SnapshotTest(ProvenanceTestCase):
@@ -168,7 +202,7 @@ class SnapshotTest(ProvenanceTestCase):
         corpus.write(CASE_2, case)
         result = self.verify("mismatch-v1", corpus)
         self.assert_refused(result, "input-changed")
-        self.assertEqual(self.unverified(result), {("check-definition", check_id(2)): CHANGED})
+        self.assertEqual(self.unverified(result), {("snapshot-content", None): CHANGED, ("check-definition", check_id(2)): CHANGED})
         item = self.item(result, "check-definition", check_id(2))
         self.assertEqual(item.detail, "differs in digest")
         self.assertNotEqual(item.recorded, item.found)
@@ -180,9 +214,9 @@ class SnapshotTest(ProvenanceTestCase):
         self.assert_refused(result, "input-missing", "input-changed")
         self.assertEqual(
             self.unverified(result),
-            {("selection", None): CHANGED, ("check-definition", check_id(2)): MISSING_INPUT},
+            {("snapshot-content", None): CHANGED, ("selection", None): CHANGED, ("check-definition", check_id(2)): MISSING_INPUT},
         )
-        self.assert_refused(self.verify("mismatch-v1", corpus, check=check_id(2)), "input-missing")
+        self.assert_refused(self.verify("mismatch-v1", corpus, check=check_id(2)), "input-missing", "input-changed")
 
     def test_a_missing_assertion(self) -> None:
         corpus = self.corpus()
@@ -198,15 +232,9 @@ class SnapshotTest(ProvenanceTestCase):
         corpus = self.corpus()
         corpus.write_bytes(CASE_2, b"{")
         result = self.verify("mismatch-v1", corpus)
-        self.assertEqual(
-            self.unverified(result),
-            {
-                ("selection", None): CHANGED,
-                ("corpus-defects", None): CHANGED,
-                ("check-definition", check_id(2)): CHANGED,
-            },
-        )
-        self.assertIn("json.syntax", self.item(result, "check-definition", check_id(2)).detail)
+        self.assert_refused(result, "input-changed")
+        self.assertIs(self.item(result, "check-definition", check_id(2)).state, UNCHECKED)
+        self.assertIn("json.syntax", self.item(result, "collection").detail)
 
     def test_a_changed_registry_that_concerns_no_check(self) -> None:
         corpus = self.corpus()
@@ -214,7 +242,7 @@ class SnapshotTest(ProvenanceTestCase):
         for check in (None, check_id(2)):
             result = self.verify("success-v1", corpus, check=check)
             self.assert_refused(result, "input-changed")
-            self.assertEqual(self.unverified(result), {("registry-file", None): CHANGED})
+            self.assertEqual(self.unverified(result), {("snapshot-content", None): CHANGED, ("registry-file", None): CHANGED})
 
     def test_an_unusable_collection(self) -> None:
         for relative, name in ((REGISTRY, "registry-file"), (CONFORMANCE_LOG, "lifecycle-file")):
@@ -234,6 +262,7 @@ class SnapshotTest(ProvenanceTestCase):
                         self.unverified(result),
                         {
                             ("collection", None): state,
+                            ("snapshot-content", None): UNCHECKED,
                             (name, None): state,
                             ("check-definition", check_id(2)): UNCHECKED,
                         },
@@ -253,9 +282,7 @@ class SnapshotTest(ProvenanceTestCase):
                     del files[0]
                 else:
                     files.append(entry)
-                result = self.verify(document)
-                self.assertEqual((result.reasons, result.refused), (("evidence-unavailable",), False))
-                self.assertEqual(self.unverified(result), {("registry-file", None): UNAVAILABLE})
+                self.assertIsNone(read_report(encode(document)).document)
 
     def test_a_consistently_changed_expectation_is_found(self) -> None:
         # The digest is still the one of the snapshot, so only the comparison of the members shows it.
@@ -557,7 +584,7 @@ class CommandTest(ProvenanceTestCase):
         arguments = ("--corpus", str(self.capture.snapshot.root), "--check", check_id(99))
         for source, diagnostic in (
             (document, "report.count: "),
-            ({"schema": "urn:opentlv:probe:schema:report:5"}, "report.unsupported: "),
+            ({"schema": "urn:opentlv:probe:schema:report:1"}, "report.unsupported: "),
         ):
             code, out, err = self.run_cli(self.write(source), *arguments)
             self.assertEqual((code, out), (1, ""))
@@ -581,7 +608,6 @@ class CommandTest(ProvenanceTestCase):
         document = self.document("known-defects-v2")
         document["reproduction"]["command"] = [hostile]
         document["corpus"].update(path=hostile, root=str(marker))
-        document["corpus"]["files"].append({"path": str(marker), "sha256": "0" * 64})
         document["known_defects"]["path"] = hostile
         command = document["implementations"][0]["command"]
         command.update(program=PYTHON, arguments=["-c", f"open({str(marker)!r}, 'w')", hostile])

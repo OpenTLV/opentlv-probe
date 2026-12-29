@@ -35,8 +35,8 @@ PUBLISHED_CANONICAL_FORM = (
     '"value":""},{"tag":"1234","value":"aa"},{"tag":"1234","value":"bbcc"}],"outcome":"accept"}},"key":"decode",'
     '"request":{"operation":"decode","strictness":"strict","view":"sequence"}}],"configuration":{"length":'
     '{"byte_order":"big-endian","width":2},"tag":{"byte_order":"little-endian","width":2}},"input":{"octets":'
-    '"0000000034120001aa34120002bbcc"},"standard":{"ref":"urn:opentlv:corpus:standard:fixed:1","rules":"flat"}},'
-    '"schema":"urn:opentlv:corpus:schema:case:1"}'
+    '"0000000034120001aa34120002bbcc"},"standard":{"ref":"urn:opentlv:corpus:standard:fixed","rules":"flat"}},'
+    '"schema":"urn:opentlv:corpus:schema:case"}'
 )
 
 

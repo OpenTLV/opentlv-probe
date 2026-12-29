@@ -41,7 +41,7 @@ from test_run import KNOWN_DEFECTS_1, REVIEW, STUB_IMPLEMENTATION
 
 import opentlv_probe
 from opentlv_probe import (
-    REPORT_SCHEMA,
+    GROUPED_REPORT_SCHEMA,
     SESSIONS_REPORT_SCHEMA,
     AdapterCommand,
     Isolation,
@@ -248,7 +248,8 @@ class FailureTest(CommandTestCase):
         wrong = f"responses={self.write('responses.json', [{'subject': subject, 'response': response}])}"
         declarations = [
             {"finding": check.case_id, "implementation": STUB_IMPLEMENTATION, "check_id": check.check_id,
-             "digest": check.digest, "observation": OTHER, "review": REVIEW, "required": True}
+             "descriptor": list(check.descriptor), "snapshot_sha256": self.snapshot.inputs.content,
+                "digest": check.digest, "observation": OTHER, "review": REVIEW, "required": True}
             for check in self.selection.checks
         ]  # fmt: skip
         path = self.write("known.json", {"schema": KNOWN_DEFECTS_1, "declarations": declarations})
@@ -306,8 +307,8 @@ class OptionTest(CommandTestCase):
         for options in (
             ("--isolation", "none"),
             ("--restart-budget", "0"),
-            ("--report-version", "4"),
-            ("--isolation", "none", "--report-version", "4"),
+            ("--report-version", "6"),
+            ("--isolation", "none", "--report-version", "6"),
         ):
             with self.subTest(options):
                 run = self.inside(*options)
@@ -328,14 +329,14 @@ class OptionTest(CommandTestCase):
 
     def test_the_default_keeps_its_session_report_and_output(self) -> None:
         with unittest.mock.patch("opentlv_probe.cli.execute_sessions", side_effect=AssertionError):
-            run = self.inside(schema=REPORT_SCHEMA)
+            run = self.inside(schema=GROUPED_REPORT_SCHEMA)
             self.assertEqual(run.code, 0)
             self.assertEqual(run.err.splitlines()[0], "session: completed")
             self.assertNotIn("not run", run.err)
-            run = self.inside("--report-version", "3", scripts=(CRASH_B,), schema="urn:opentlv:probe:schema:report:3")
+            run = self.inside("--report-version", "5", scripts=(CRASH_B,), schema="urn:opentlv:probe:schema:report:5")
         self.assertEqual((run.code, run.statuses, self.started()), (1, CRASHED, 1))
         # One session of version 4 has the same evidence of each check that was sent, and the same CI result.
-        four = self.inside("--report-version", "4", scripts=(CRASH_B,))
+        four = self.inside("--report-version", "6", scripts=(CRASH_B,))
         self.assertEqual(four.document["ci"], run.document["ci"])
         for new, old in zip(four.execution["checks"][:2], run.execution["checks"][:2], strict=True):
             self.assertEqual({name: value for name, value in new.items() if name != "session"}, old)
@@ -356,10 +357,10 @@ class OptionTest(CommandTestCase):
             (("--memory-limit", "9" * 5000), "--memory-limit"),
             (("--best-effort-limits",), "--best-effort-limits needs --cpu-time-limit or --memory-limit"),
             (("--best-effort-limits", "--isolation", "check"), "--best-effort-limits needs"),
-            (("--report-version", "3", "--isolation", "none"), "--isolation needs report version 4"),
-            (("--report-version", "3", "--restart-budget", "0"), "--restart-budget needs report version 4"),
-            (("--report-version", "3", "--cpu-time-limit", "1"), "--cpu-time-limit needs report version 4"),
-            (("--report-version", "3", *limits), "--memory-limit needs report version 4"),
+            (("--report-version", "5", "--isolation", "none"), "--isolation needs report version 6"),
+            (("--report-version", "5", "--restart-budget", "0"), "--restart-budget needs report version 6"),
+            (("--report-version", "5", "--cpu-time-limit", "1"), "--cpu-time-limit needs report version 6"),
+            (("--report-version", "5", *limits), "--memory-limit needs report version 6"),
         ):
             with self.subTest(options=[option[:20] for option in options]):
                 out, err = io.StringIO(), io.StringIO()
@@ -417,7 +418,7 @@ class ApiTest(CommandTestCase):
         )
         self.assertIs(result.stop, StopReason.FINISHED)
         self.assertFalse(result.complete)
-        report = build_report(self.snapshot, SelectionPolicy(), self.selection, [result], report_version=4)
+        report = build_report(self.snapshot, SelectionPolicy(), self.selection, [result], report_version=6)
         document = json.loads(report.to_json())
         for name in ("implementations", "selection", "ci", "schema"):
             self.assertEqual(document[name], run.document[name])

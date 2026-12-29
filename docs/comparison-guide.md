@@ -28,7 +28,7 @@ adapter, and no network.
 | `alpha-1-windows.json` | Alpha 1.0 | `win32` | The same evidence on another platform |
 | `alpha-1-known.json` | Alpha 1.0 | `linux` | The same evidence with a declaration for the finding |
 | `alpha-2-linux.json` | Alpha 2.0 | `linux` | A fix, a new finding, a less specific reason, and lost support |
-| `beta-macos.json` | Beta 5 | `darwin` | Another implementation, in a report of version 1 |
+| `beta-macos.json` | Beta 5 | `darwin` | Another implementation, in a report of version 5 |
 | `beta-revised.json` | Beta 5 | `darwin` | 3 cases of a Corpus with a changed definition |
 | `gamma-linux.json` | Gamma 1 | `linux` | Declared support, but no judged check |
 
@@ -151,7 +151,7 @@ comparison: different; reasons: definition-changed, check-missing, ci-differs
 
 ## No shared check
 
-Gamma declares support for the edition, but reports a limit for every request:
+Gamma declares support for the selected requests, but reports a limit for every request:
 
 ```sh
 opentlv-probe compare --peers tests/data/comparisons/workflows/alpha-1-linux.json tests/data/comparisons/workflows/gamma-linux.json --json nothing.json --markdown nothing.md
@@ -294,9 +294,9 @@ It can compare them without an evaluator of its own:
    `selected` count of each run. Take a difference to the triage only from the
    source report. A comparison is not a finding.
 
-The Probe that compares can be newer than the one that made the reports. It
-accepts report versions 1 to 3, so reports of Probe v0.1.0 can be compared
-without running an adapter again. `compare` itself is not part of v0.1.0.
+Comparison accepts version 5 reports with verifiable manifests and matching
+registry and schema hashes. For archived reports use the
+[matching toolchain](release-scoped-upgrade.md).
 
 The names under `reports/` are placeholders, so no test runs these three
 commands.

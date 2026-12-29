@@ -17,19 +17,49 @@ from typing import Any
 
 from opentlv_probe import file_digest
 
-CORPUS_REVISION = "07e8541618ca216a83d4c7d995eadf5e58291cbb"
-SNAPSHOT = Path(os.environ.get("OPENTLV_CORPUS", Path(__file__).resolve().parents[2] / "opentlv-corpus")).resolve()
+CORPUS_REVISION = "44a0a7e36f51ed8c184e5421658b55aca58b0a82"
+PINNED = Path(os.environ.get("OPENTLV_CORPUS", Path(__file__).resolve().parents[2] / "opentlv-corpus")).resolve()
 """The external Corpus checkout used by the tests, see data/README.md."""
+# Unit tests exercise isolated lifecycle transitions on a deliberately small collection.
+# The workflow tests load PINNED in full and compare all fourteen request totals.
+_fixture = tempfile.TemporaryDirectory(prefix="probe-unit-corpus-")
+SNAPSHOT = Path(_fixture.name)
+shutil.copytree(PINNED / "schemas", SNAPSHOT / "schemas")
+for collection, count in (("fixed", 18), ("examples", 3)):
+    directory = Path(collection, "cases")
+    (SNAPSHOT / directory).mkdir(parents=True)
+    for case in sorted((PINNED / directory).glob("*.json"))[:count]:
+        shutil.copyfile(case, SNAPSHOT / directory / case.name)
+
+
+def _fixture_document(name: str, value: Any) -> None:
+    (SNAPSHOT / name).write_bytes((json.dumps(value, indent=2) + "\n").encode())
+
+
+_registry = json.loads((PINNED / "registry.json").read_bytes())
+for _namespace in _registry["namespaces"]:
+    _namespace["highest_serial"] = 3 if _namespace["collection"] == "example" else 18
+_fixture_document("registry.json", _registry)
+_log = json.loads((PINNED / "examples/lifecycle.json").read_bytes())
+_log["events"] = _log["events"][:2]
+_fixture_document("lifecycle.json", {"schema": _log["schema"], "collection": "conformance", "events": []})
+_example = json.loads((SNAPSHOT / "examples/cases/example.case.000001.json").read_bytes())
+_log["events"][0]["revised_digest"] = file_digest(json.dumps(_example).encode())
+_example["normative"]["assertions"][0]["clauses"].remove("representation.tag")
+_log["events"][0]["digest"] = file_digest(json.dumps(_example).encode())
+_log["events"][1]["digest"] = file_digest((SNAPSHOT / "examples/cases/example.case.000003.json").read_bytes())
+_fixture_document("examples/lifecycle.json", _log)
+
 INSTALLED_CLI = Path(sysconfig.get_path("scripts")) / ("opentlv-probe.exe" if os.name == "nt" else "opentlv-probe")
 """The console script that the installation of Probe provides."""
 
 # Definition digests published in the digest vectors of the universal test
 # case contract. They are expected values, never computed by Probe.
-DIGEST_COMPLETE = "sha256:d9b1d4f77ae609c1ceea8e298c9ebc2818bb70b788bd15b83cfb82269d33febe"
-DIGEST_CLAUSE_REMOVED = "sha256:3709db8a51e8ef7ebcc3a14be0bfb4845fe77ce71efcfb54b3dd63c2ed177f2d"
-DIGEST_SUBJECT_CHANGED = "sha256:e2b7955c2fc270d74d2657d4541657ad37228cfb0b76532d39ad35a355d8d4e9"
-DIGEST_EXAMPLE_2 = "sha256:0ee7d06e6e6200492a9756e47f6d579c07c595036a3d5eb3f55a48f68960138b"
-DIGEST_EXAMPLE_3 = "sha256:18cb32c903251a2020432e4adecd12b8d856b8f7502fe78514b1ec678ef906fe"
+DIGEST_COMPLETE = "sha256:b409eb4522ccd9bf53000b27fbec8bac1802c963555dba9f3a3b7ca830be0163"
+DIGEST_CLAUSE_REMOVED = "sha256:608d7806040c07a4a9a94a3f1b9670b3fc49514e36f3e87e3212c75edb18bc45"
+DIGEST_SUBJECT_CHANGED = "sha256:e0536763368586c89e4a0a245b0f5e9d949607ab3ddfb3f80e1da33471d23aee"
+DIGEST_EXAMPLE_2 = "sha256:a91ec2827b83c82722269503debb5dbe3afe7e9d10e69cb9682a8da15ea6a6b5"
+DIGEST_EXAMPLE_3 = "sha256:38156e78f38fbfdc541acca650ca680ad3e242878f2de1977cccce5e9c5921d1"
 
 EXAMPLE_1 = "examples/cases/example.case.000001.json"
 EXAMPLE_2 = "examples/cases/example.case.000002.json"
@@ -38,8 +68,8 @@ EXAMPLE_LOG = "examples/lifecycle.json"
 CONFORMANCE_LOG = "lifecycle.json"
 REGISTRY = "registry.json"
 
-DEMO_REF = "urn:opentlv:corpus:standard:demo:1"
-DEMO_SCHEMA = "urn:opentlv:corpus:schema:demo:1"
+DEMO_REF = "urn:opentlv:corpus:standard:demo"
+DEMO_SCHEMA = "urn:opentlv:corpus:schema:demo"
 SEQUENCE = {"operation": "decode", "strictness": "strict", "view": "sequence"}
 FIRST = {"operation": "decode", "strictness": "strict", "view": "first"}
 
@@ -114,11 +144,10 @@ class SnapshotCopy:
                 "title": "Demo, edition 1",
                 "contract": "demo/README.md",
                 "payload_schema": DEMO_SCHEMA,
-                "rules": ["flat"],
-                "requests": [SEQUENCE, FIRST],
-                "clauses": ["demo.layout", "demo.first"],
-                "reasons": ["truncated", "truncated.value"],
-                "capabilities": ["view-first"],
+                "rules": [{"id": "flat", "requests": [
+                    {**request, "clauses": ["demo.layout", "demo.first"], "reasons": ["truncated", "truncated.value"],
+                     "capabilities": ["view-first"]} for request in (SEQUENCE, FIRST)
+                ]}],
             }
         )
         registry["namespaces"].append(
@@ -134,7 +163,7 @@ class SnapshotCopy:
         registry["capabilities"].append({"id": "view-first", "description": "Decodes only the first element"})
         self.write(REGISTRY, registry)
         self.write(
-            "schemas/demo-1.schema.json",
+            "schemas/demo.schema.json",
             {
                 "$schema": "https://json-schema.org/draft/2020-12/schema",
                 "$id": DEMO_SCHEMA,
@@ -163,7 +192,7 @@ def demo_case(case_id: str, assertions: list[dict[str, Any]] | None = None) -> d
     if assertions is None:
         assertions = [demo_assertion("decode")]
     return {
-        "schema": "urn:opentlv:corpus:schema:case:1",
+        "schema": "urn:opentlv:corpus:schema:case",
         "id": case_id,
         "normative": {
             "standard": {"ref": DEMO_REF, "rules": "flat"},

@@ -34,7 +34,7 @@ from .schemas import external_reference, shorten
 from .strictjson import JsonValue, StrictJsonError, parse
 from .support import StandardSupport, SupportDeclaration
 
-PROTOCOL_VERSIONS: tuple[int, ...] = (1,)
+PROTOCOL_VERSIONS: tuple[int, ...] = (2,)
 """The protocol versions that Probe supports and offers in hello."""
 
 _SCHEMAS = files("opentlv_probe") / "protocol" / "schemas"
@@ -191,7 +191,7 @@ def parse_handshake(record: dict[str, JsonValue], offered: Sequence[int] = PROTO
     if record.get("type") != "handshake":
         raise ProtocolViolation(f"expected a handshake, got {_type(record)} record")
     version = record.get("version")
-    if not isinstance(version, int) or isinstance(version, bool) or version not in offered:
+    if not isinstance(version, int) or isinstance(version, bool) or version not in offered or version not in PROTOCOL_VERSIONS:
         raise ProtocolViolation(f"the handshake selects version {version!r}, which hello did not offer")
     error = _first_error(f"adapter-handshake-{version}", record)
     if error is not None:
@@ -202,10 +202,6 @@ def parse_handshake(record: dict[str, JsonValue], offered: Sequence[int] = PROTO
     assert isinstance(standards, list) and isinstance(limits, dict)
     known = limits["known"]
     assert isinstance(known, list)
-    refs = [str(standard["ref"]) for standard in standards if isinstance(standard, dict)]
-    repeated = _duplicates(refs)
-    if repeated:
-        raise ProtocolViolation(f"the handshake repeats the standard {', '.join(repeated)}")
     ids = [str(limit["id"]) for limit in known if isinstance(limit, dict)]
     repeated = _duplicates(ids)
     if repeated:
@@ -216,21 +212,16 @@ def parse_handshake(record: dict[str, JsonValue], offered: Sequence[int] = PROTO
         assert isinstance(standard, dict)
         ref = str(standard["ref"])
         _configurations(ref, standard["configurations"])
-        rules, requests, capabilities = standard["rules"], standard["requests"], standard["capabilities"]
-        assert isinstance(rules, list) and isinstance(requests, list) and isinstance(capabilities, list)
-        supports.append(
-            StandardSupport(
-                ref=ref,
-                rules=frozenset(str(rule) for rule in rules),
-                requests=frozenset(
-                    Request(str(item["operation"]), str(item["strictness"]), str(item["view"]))
-                    for item in requests
-                    if isinstance(item, dict)
-                ),
-                capabilities=frozenset(str(capability) for capability in capabilities),
-                configurations=standard["configurations"],
-            )
+        item = standard["request"]
+        capabilities = standard["capabilities"]
+        assert isinstance(item, dict) and isinstance(capabilities, list)
+        declaration = StandardSupport(
+            ref, str(standard["rules"]), Request(str(item["operation"]), str(item["strictness"]), str(item["view"])),
+            frozenset(str(capability) for capability in capabilities), standard["configurations"],
         )
+        if any(other.key == declaration.key for other in supports):
+            raise ProtocolViolation(f"the handshake repeats the request {declaration.key}")
+        supports.append(declaration)
     return Handshake(
         version=version,
         adapter=_identity(record["adapter"]),
@@ -273,7 +264,7 @@ def request_record(request_id: str, subject: Subject) -> dict[str, JsonValue]:
         "input": subject.input,
         "request": subject.request,
     }
-    error = _first_error("adapter-request-1", record)
+    error = _first_error("adapter-request-2", record)
     if error is not None:
         raise ValueError(f"request {request_id} is invalid: {error}")
     return record

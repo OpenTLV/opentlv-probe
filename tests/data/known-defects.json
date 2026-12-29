@@ -1,5 +1,5 @@
 {
-  "schema": "urn:opentlv:probe:schema:known-defects:1",
+  "schema": "urn:opentlv:probe:schema:known-defects:2",
   "declarations": [
     {
       "finding": "SYN-001",
@@ -8,7 +8,7 @@
         "version": "0"
       },
       "check_id": "fixed.flat.000003/decode",
-      "digest": "sha256:10410d5c04fa2b44ea053fc7ce5c8d6774f5aa4598caa82e4d46151ff13e8fcb",
+      "digest": "sha256:620ddbb1b649797d923e85e4693e1bc79ffb61940e18aef845ad5641a6b56604",
       "observation": {
         "outcome": "accept",
         "elements": [
@@ -29,7 +29,15 @@
         ],
         "date": "2026-12-16"
       },
-      "required": true
+      "required": true,
+      "descriptor": [
+        "urn:opentlv:corpus:standard:fixed",
+        "flat",
+        "decode",
+        "strict",
+        "sequence"
+      ],
+      "snapshot_sha256": "2e30ad1ce2bd0596019718ac2a226f7b674182c43242f9c25e91e9e0e2cdae5f"
     },
     {
       "finding": "SYN-002",
@@ -38,7 +46,7 @@
         "version": "0"
       },
       "check_id": "fixed.flat.000005/decode",
-      "digest": "sha256:a2fbcfdb85b63a9a3949f424ac829dbfe1bba4f5f73552ce696c065c4b174b01",
+      "digest": "sha256:0a60b107e43b542f874565a22def9bdb499f31e0d562272ed3fde204f8c39d75",
       "observation": {
         "outcome": "reject",
         "reason": "truncated.value"
@@ -50,7 +58,15 @@
         ],
         "date": "2026-12-16"
       },
-      "required": true
+      "required": true,
+      "descriptor": [
+        "urn:opentlv:corpus:standard:fixed",
+        "flat",
+        "decode",
+        "strict",
+        "sequence"
+      ],
+      "snapshot_sha256": "2e30ad1ce2bd0596019718ac2a226f7b674182c43242f9c25e91e9e0e2cdae5f"
     },
     {
       "finding": "SYN-003",
@@ -59,7 +75,7 @@
         "version": "0"
       },
       "check_id": "fixed.flat.000016/decode",
-      "digest": "sha256:e1ca5b3d8229f3216d10ff5d80cab31874ccb69dfd0bd7780124b7c3e460afdd",
+      "digest": "sha256:58db053d873d95d40e3750aba7ebac4614b3da6932e2ed2e42caf0c2333e373d",
       "observation": {
         "outcome": "accept",
         "elements": [
@@ -76,7 +92,15 @@
         ],
         "date": "2026-12-16"
       },
-      "required": true
+      "required": true,
+      "descriptor": [
+        "urn:opentlv:corpus:standard:fixed",
+        "flat",
+        "decode",
+        "strict",
+        "sequence"
+      ],
+      "snapshot_sha256": "2e30ad1ce2bd0596019718ac2a226f7b674182c43242f9c25e91e9e0e2cdae5f"
     }
   ]
 }

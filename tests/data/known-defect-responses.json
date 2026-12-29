@@ -2,7 +2,7 @@
   {
     "subject": {
       "standard": {
-        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "ref": "urn:opentlv:corpus:standard:fixed",
         "rules": "flat"
       },
       "configuration": {
@@ -35,7 +35,7 @@
   {
     "subject": {
       "standard": {
-        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "ref": "urn:opentlv:corpus:standard:fixed",
         "rules": "flat"
       },
       "configuration": {
@@ -73,7 +73,7 @@
   {
     "subject": {
       "standard": {
-        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "ref": "urn:opentlv:corpus:standard:fixed",
         "rules": "flat"
       },
       "configuration": {
@@ -115,7 +115,7 @@
   {
     "subject": {
       "standard": {
-        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "ref": "urn:opentlv:corpus:standard:fixed",
         "rules": "flat"
       },
       "configuration": {
@@ -165,7 +165,7 @@
   {
     "subject": {
       "standard": {
-        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "ref": "urn:opentlv:corpus:standard:fixed",
         "rules": "flat"
       },
       "configuration": {
@@ -198,7 +198,7 @@
   {
     "subject": {
       "standard": {
-        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "ref": "urn:opentlv:corpus:standard:fixed",
         "rules": "flat"
       },
       "configuration": {
@@ -244,7 +244,7 @@
   {
     "subject": {
       "standard": {
-        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "ref": "urn:opentlv:corpus:standard:fixed",
         "rules": "flat"
       },
       "configuration": {
@@ -290,7 +290,7 @@
   {
     "subject": {
       "standard": {
-        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "ref": "urn:opentlv:corpus:standard:fixed",
         "rules": "flat"
       },
       "configuration": {
@@ -328,7 +328,7 @@
   {
     "subject": {
       "standard": {
-        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "ref": "urn:opentlv:corpus:standard:fixed",
         "rules": "flat"
       },
       "configuration": {
@@ -366,7 +366,7 @@
   {
     "subject": {
       "standard": {
-        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "ref": "urn:opentlv:corpus:standard:fixed",
         "rules": "flat"
       },
       "configuration": {
@@ -404,7 +404,7 @@
   {
     "subject": {
       "standard": {
-        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "ref": "urn:opentlv:corpus:standard:fixed",
         "rules": "flat"
       },
       "configuration": {
@@ -442,7 +442,7 @@
   {
     "subject": {
       "standard": {
-        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "ref": "urn:opentlv:corpus:standard:fixed",
         "rules": "flat"
       },
       "configuration": {
@@ -475,7 +475,7 @@
   {
     "subject": {
       "standard": {
-        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "ref": "urn:opentlv:corpus:standard:fixed",
         "rules": "flat"
       },
       "configuration": {
@@ -508,7 +508,7 @@
   {
     "subject": {
       "standard": {
-        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "ref": "urn:opentlv:corpus:standard:fixed",
         "rules": "flat"
       },
       "configuration": {
@@ -541,7 +541,7 @@
   {
     "subject": {
       "standard": {
-        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "ref": "urn:opentlv:corpus:standard:fixed",
         "rules": "flat"
       },
       "configuration": {
@@ -574,7 +574,7 @@
   {
     "subject": {
       "standard": {
-        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "ref": "urn:opentlv:corpus:standard:fixed",
         "rules": "flat"
       },
       "configuration": {
@@ -612,7 +612,7 @@
   {
     "subject": {
       "standard": {
-        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "ref": "urn:opentlv:corpus:standard:fixed",
         "rules": "flat"
       },
       "configuration": {
@@ -645,7 +645,7 @@
   {
     "subject": {
       "standard": {
-        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "ref": "urn:opentlv:corpus:standard:fixed",
         "rules": "flat"
       },
       "configuration": {

@@ -3,7 +3,7 @@
 
 """Generic support and applicability decisions before execution.
 
-A `SupportDeclaration` states, for each normative contract edition, which
+A `SupportDeclaration` states, for each request, which
 rule sets, requests, and format configurations an implementation supports
 and which capabilities it has. The decision compares only these common
 members of a check, so it needs no domain-specific logic:
@@ -11,7 +11,7 @@ members of a check, so it needs no domain-specific logic:
 1. A check whose standard, rule set, request, or configuration the
    declaration does not support is unsupported.
 2. Otherwise, a check that requires a capability that the declaration of
-   its edition lacks is not applicable.
+   its request lacks is not applicable.
 3. Otherwise, the check is applicable and may be executed.
 
 The adapter handshake populates the declaration, see `adapter`. The
@@ -54,19 +54,23 @@ def _configuration_validator(schema: str) -> Draft202012Validator:
 
 @dataclass(frozen=True, slots=True)
 class StandardSupport:
-    """Support for one normative contract edition.
+    """Support for one request.
 
     `configurations` is a JSON Schema Draft 2020-12 schema, an object or a
     boolean, that every supported format configuration satisfies. `True`
     supports every configuration. `capabilities` are the capabilities of
-    the edition that the implementation has.
+    the request that the implementation has.
     """
 
     ref: str
-    rules: frozenset[str]
-    requests: frozenset[Request]
+    rules: str
+    request: Request
     capabilities: frozenset[str] = frozenset()
     configurations: JsonValue = True
+
+    @property
+    def key(self) -> tuple[str, str, Request]:
+        return self.ref, self.rules, self.request
 
     def supports_configuration(self, configuration: JsonValue) -> bool:
         """Whether a format configuration satisfies `configurations`.
@@ -90,12 +94,13 @@ class SupportDeclaration:
 
     standards: tuple[StandardSupport, ...] = ()
 
-    def standard(self, ref: str) -> StandardSupport | None:
-        """Return the declared support for an edition, if any."""
-        for standard in self.standards:
-            if standard.ref == ref:
-                return standard
-        return None
+    def __post_init__(self) -> None:
+        keys = [entry.key for entry in self.standards]
+        if len(set(keys)) != len(keys):
+            raise InvalidDeclaration("duplicate format, rule set and request")
+
+    def standard(self, ref: str, rules: str, request: Request) -> StandardSupport | None:
+        return next((entry for entry in self.standards if entry.key == (ref, rules, request)), None)
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,16 +118,12 @@ def decide(check: Check, declaration: SupportDeclaration, configuration: JsonVal
     `normative.configuration`. Raises `InvalidDeclaration` when the
     declared configuration schema cannot be applied to it.
     """
-    standard = declaration.standard(check.standard_ref)
+    standard = declaration.standard(check.standard_ref, check.rules, check.request)
     if standard is None:
-        return SupportDecision(Applicability.UNSUPPORTED, f"standard {check.standard_ref} is not supported")
-    if check.rules not in standard.rules:
-        return SupportDecision(Applicability.UNSUPPORTED, f"rule set {check.rules} is not supported")
-    if check.request not in standard.requests:
         request = check.request
         return SupportDecision(
             Applicability.UNSUPPORTED,
-            f"request {request.operation}/{request.strictness}/{request.view} is not supported",
+            f"{check.standard_ref} {check.rules} request {request.operation}/{request.strictness}/{request.view} is not supported",
         )
     if not standard.supports_configuration(configuration):
         return SupportDecision(Applicability.UNSUPPORTED, "the format configuration is not supported")

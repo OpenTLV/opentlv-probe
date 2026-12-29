@@ -21,7 +21,7 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-from helpers import INSTALLED_CLI, SNAPSHOT
+from helpers import INSTALLED_CLI, PINNED
 
 from opentlv_probe.reader import read_report
 from opentlv_probe.replay import record_error
@@ -36,7 +36,7 @@ FINDINGS = {f"fixed.flat.{serial:06d}/decode" for serial in (3, 5, 16)}
 
 def local(text: str) -> str:
     """Return a part of an example with the paths of this machine."""
-    text = text.replace("../opentlv-corpus", SNAPSHOT.as_posix())
+    text = text.replace("../opentlv-corpus", PINNED.as_posix())
     return re.sub(r"\btests/", f"{ROOT.as_posix()}/tests/", text)
 
 
@@ -87,15 +87,13 @@ class ReplayGuideTest(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(str(code), stated, err)
 
-    def test_source_and_new_reports_have_every_version(self) -> None:
-        for name, version in (
-            ("source-1", 1), ("full-1", 1), ("source-2", 2), ("full-2", 2), ("focused-2", 2),
-            ("source-3", 3), ("focused-3", 3), ("changed-3", 3), ("source-api", 3), ("api", 3),
-        ):
+    def test_source_and_new_reports_use_the_release_contract(self) -> None:
+        for name in ("source-1", "full-1", "source-2", "full-2", "focused-2",
+                     "source-3", "focused-3", "changed-3", "source-api", "api"):
             with self.subTest(name):
                 data = (self.directory / f"{name}.json").read_bytes()
                 self.assertEqual(read_report(data).diagnostics, ())
-                self.assertEqual(json.loads(data)["schema"], f"urn:opentlv:probe:schema:report:{version}")
+                self.assertEqual(json.loads(data)["schema"], "urn:opentlv:probe:schema:report:5")
 
     def test_the_quoted_output(self) -> None:
         (quoted,) = re.findall(r"^```text\n(.*?)^```", GUIDE.read_text(encoding="utf-8"), re.MULTILINE | re.DOTALL)

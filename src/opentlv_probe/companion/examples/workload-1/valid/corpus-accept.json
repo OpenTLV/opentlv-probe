@@ -1,11 +1,11 @@
 {
   "schema": "urn:opentlv:probe:schema:workload:1",
   "name": "Corpus example messages, accepted",
-  "digest": "sha256:034f22a873cc2d26afe0891f97220203b6e10cc74e8d5977c162e03c8380124f",
+  "digest": "sha256:69465dbfce8d1cd45691b5b475af7f8eadc898931e7b314da873c33a381b708e",
   "definition": {
     "operation": {
       "standard": {
-        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "ref": "urn:opentlv:corpus:standard:fixed",
         "rules": "flat"
       },
       "request": {
@@ -32,7 +32,7 @@
         },
         "check": {
           "check_id": "example.case.000001/decode",
-          "digest": "sha256:d9b1d4f77ae609c1ceea8e298c9ebc2818bb70b788bd15b83cfb82269d33febe"
+          "digest": "sha256:b409eb4522ccd9bf53000b27fbec8bac1802c963555dba9f3a3b7ca830be0163"
         }
       },
       {
@@ -50,7 +50,7 @@
         },
         "check": {
           "check_id": "example.case.000002/decode",
-          "digest": "sha256:0ee7d06e6e6200492a9756e47f6d579c07c595036a3d5eb3f55a48f68960138b"
+          "digest": "sha256:a91ec2827b83c82722269503debb5dbe3afe7e9d10e69cb9682a8da15ea6a6b5"
         }
       },
       {
@@ -68,7 +68,7 @@
         },
         "check": {
           "check_id": "example.case.000001/decode",
-          "digest": "sha256:d9b1d4f77ae609c1ceea8e298c9ebc2818bb70b788bd15b83cfb82269d33febe"
+          "digest": "sha256:b409eb4522ccd9bf53000b27fbec8bac1802c963555dba9f3a3b7ca830be0163"
         }
       }
     ],

@@ -38,7 +38,7 @@ from opentlv_probe.session import HandshakeRejected, Plan, SessionOutcome, run_s
 
 SUBJECTS = tuple(
     Subject(
-        standard={"ref": "urn:opentlv:corpus:standard:synthetic:1", "rules": "any"},
+        standard={"ref": "urn:opentlv:corpus:standard:synthetic", "rules": "any"},
         configuration={"number": number},
         input={"text": "ž"},
         request={"operation": "echo", "strictness": "none", "view": "whole"},
@@ -121,7 +121,7 @@ class RequestTest(SessionTestCase):
         self.assertEqual(
             self.received(),
             [
-                {"type": "hello", "versions": [1]},
+                {"type": "hello", "versions": [2]},
                 *(
                     {"type": "request", "id": str(number), **dataclasses.asdict(subject)}
                     for number, subject in enumerate(SUBJECTS, start=1)
