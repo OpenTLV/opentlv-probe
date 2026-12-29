@@ -38,7 +38,7 @@ WORKLOAD_SCHEMA = "urn:opentlv:probe:schema:workload:1"
 """The schema identity of the workload that Probe reads."""
 
 DOCUMENT_LIMIT = 16 * 1024 * 1024
-"""The largest workload, profile, or calibration in bytes that Probe reads."""
+"""The largest companion artifact in bytes that Probe reads."""
 
 _SCHEMAS = files("opentlv_probe") / "companion" / "schemas"
 

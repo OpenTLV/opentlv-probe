@@ -31,7 +31,9 @@ interpreted as described in [RFC 2119].
 The schema and the examples are published with the package. The function
 `read_workload` of the module `opentlv_probe.workload` checks the
 [rules](#valid-workloads) ([#94]). The command `opentlv-probe energy` reads the
-workload in each [profile](energy-evidence.md#comparing-energy). No conformance
+workload in each [profile](energy-evidence.md#comparing-energy), and the module
+`opentlv_probe.performance` the one in each
+[measurement](performance-evidence.md#reading-measurements). No conformance
 report depends on it.
 
 | File | Content |
