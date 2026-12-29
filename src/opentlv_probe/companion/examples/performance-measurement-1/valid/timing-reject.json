@@ -1,0 +1,133 @@
+{
+  "schema": "urn:opentlv:probe:schema:performance-measurement:1",
+  "evidence": "synthetic",
+  "workload": {
+    "schema": "urn:opentlv:probe:schema:workload:1",
+    "name": "Corpus example message, rejected",
+    "digest": "sha256:56719121c54ec1b4d9084c0caaeedc05233664647f9c02ce040a6254f068993f",
+    "definition": {
+      "operation": {
+        "standard": {
+          "ref": "urn:opentlv:corpus:standard:fixed",
+          "rules": "flat"
+        },
+        "request": {
+          "operation": "decode",
+          "strictness": "strict",
+          "view": "sequence"
+        },
+        "semantics": "Decode one message until it is rejected. The elements before the error are not reported."
+      },
+      "outcome": "reject",
+      "inputs": [
+        {
+          "sha256": "a4414757d0d2e0b4b470d87e87ef1f6be48781c7cc1dab31c300ada999bd5122",
+          "bytes": 10,
+          "configuration": {
+            "tag": {
+              "width": 1,
+              "byte_order": "big-endian"
+            },
+            "length": {
+              "width": 8,
+              "byte_order": "big-endian"
+            }
+          },
+          "check": {
+            "check_id": "example.case.000003/decode",
+            "digest": "sha256:38156e78f38fbfdc541acca650ca680ad3e242878f2de1977cccce5e9c5921d1"
+          }
+        }
+      ],
+      "warm_up": 1,
+      "repetitions": 100000,
+      "operations": 100000,
+      "bytes": 1000000,
+      "region": {
+        "loop": true,
+        "setup": true,
+        "result_read": false,
+        "release": true
+      }
+    }
+  },
+  "source": {
+    "run": "example-timing-3",
+    "collector": {
+      "name": "example-collector",
+      "version": "1.0.0"
+    },
+    "raw_sha256": "3dad75b09022633962e33bc17f678aa11e51e7426e0b9f71d15024d221af8069",
+    "report": {
+      "schema": "urn:opentlv:probe:schema:report:6",
+      "sha256": "bbd565b111ae3978ac153db249d4573a7e4e970e3567280722ce4a6ad877303c"
+    },
+    "selection": {
+      "snapshot_sha256": "cb13b89842b4b5e5502f69d9eeb95f73de260168fd2ab6fb6c449bd162f9a25a",
+      "excluded": [
+        {
+          "check": {
+            "check_id": "example.case.000004/decode",
+            "digest": "sha256:2fd27968f81efc383261875481ffba24430f22a4699a297aa720b5a628e5c6f7"
+          },
+          "reason": "the library does not support the length width"
+        }
+      ]
+    }
+  },
+  "implementation": {
+    "name": "example-library",
+    "version": "1.0.0"
+  },
+  "build": {
+    "sha256": "ea01aafb1ecbca4e275bfffbad3820b331c9a84c0b169e6e0bb5451071408645",
+    "compiler": {
+      "name": "gcc",
+      "version": "13.3.0"
+    },
+    "options": [
+      "-O2"
+    ]
+  },
+  "platform": {
+    "architecture": "x86_64",
+    "system": "linux"
+  },
+  "environment": {
+    "cpu": "Example CPU 1000",
+    "system_version": "6.8.0",
+    "configuration": "fixed frequency, turbo off, one core in use",
+    "runtime": [
+      {
+        "name": "glibc",
+        "version": "2.39"
+      }
+    ]
+  },
+  "kind": "timing",
+  "method": {
+    "tool": {
+      "name": "example-timer",
+      "version": "1.0.0"
+    },
+    "clock": {
+      "name": "CLOCK_MONOTONIC",
+      "resolution_ns": 1
+    },
+    "process": "fresh"
+  },
+  "samples": [
+    {
+      "id": "sample-1",
+      "elapsed_ns": 9000000
+    },
+    {
+      "id": "sample-2",
+      "elapsed_ns": 9100000
+    },
+    {
+      "id": "sample-3",
+      "elapsed_ns": 8950000
+    }
+  ]
+}

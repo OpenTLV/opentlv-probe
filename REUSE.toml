@@ -116,7 +116,8 @@ path = [
   "src/opentlv_probe/comparison/schemas/comparison-1.schema.json",
   "src/opentlv_probe/comparison/schemas/energy-comparison-1.schema.json",
   # Companion artifact schemas and examples (JSON), which have no comment
-  # syntax. See docs/workload.md and docs/energy-evidence.md.
+  # syntax. See docs/workload.md, docs/energy-evidence.md, and
+  # docs/performance-evidence.md.
   "src/opentlv_probe/companion/examples/callgrind-profile-1/invalid.json",
   "src/opentlv_probe/companion/examples/callgrind-profile-1/valid/all-events.json",
   "src/opentlv_probe/companion/examples/callgrind-profile-1/valid/ir-only.json",
@@ -126,12 +127,22 @@ path = [
   "src/opentlv_probe/companion/examples/energy-calibration-1/invalid.json",
   "src/opentlv_probe/companion/examples/energy-calibration-1/valid/minimal.json",
   "src/opentlv_probe/companion/examples/energy-calibration-1/valid/two-events.json",
+  "src/opentlv_probe/companion/examples/performance-measurement-1/compatibility.json",
+  "src/opentlv_probe/companion/examples/performance-measurement-1/invalid.json",
+  "src/opentlv_probe/companion/examples/performance-measurement-1/valid/allocation.json",
+  "src/opentlv_probe/companion/examples/performance-measurement-1/valid/allocation-partial.json",
+  "src/opentlv_probe/companion/examples/performance-measurement-1/valid/allocation-zero.json",
+  "src/opentlv_probe/companion/examples/performance-measurement-1/valid/process-memory.json",
+  "src/opentlv_probe/companion/examples/performance-measurement-1/valid/timing.json",
+  "src/opentlv_probe/companion/examples/performance-measurement-1/valid/timing-reject.json",
+  "src/opentlv_probe/companion/examples/performance-measurement-1/valid/timing-small.json",
   "src/opentlv_probe/companion/examples/workload-1/invalid.json",
   "src/opentlv_probe/companion/examples/workload-1/valid/corpus-accept.json",
   "src/opentlv_probe/companion/examples/workload-1/valid/corpus-reject.json",
   "src/opentlv_probe/companion/examples/workload-1/valid/synthetic.json",
   "src/opentlv_probe/companion/schemas/callgrind-profile-1.schema.json",
   "src/opentlv_probe/companion/schemas/energy-calibration-1.schema.json",
+  "src/opentlv_probe/companion/schemas/performance-measurement-1.schema.json",
   "src/opentlv_probe/companion/schemas/workload-1.schema.json",
 ]
 precedence = "aggregate"

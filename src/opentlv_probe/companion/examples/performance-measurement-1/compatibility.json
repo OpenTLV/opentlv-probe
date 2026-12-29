@@ -1,0 +1,564 @@
+[
+  {
+    "name": "other-build-and-runtime",
+    "first": "timing.json",
+    "second": "timing.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/implementation",
+        "value": {
+          "name": "other-library",
+          "version": "2.0.0"
+        }
+      },
+      {
+        "op": "replace",
+        "path": "/build/sha256",
+        "value": "c62a6b4115609f87b1ceb233bd15054b13a202095e920e28fc77925c869323a3"
+      },
+      {
+        "op": "replace",
+        "path": "/environment/runtime",
+        "value": []
+      },
+      {
+        "op": "replace",
+        "path": "/method/tool",
+        "value": {
+          "name": "other-timer",
+          "version": "1.0.0"
+        }
+      }
+    ],
+    "metrics": {
+      "elapsed_ns": []
+    }
+  },
+  {
+    "name": "other-warm-up",
+    "first": "timing.json",
+    "second": "timing.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/workload",
+        "value": {
+          "schema": "urn:opentlv:probe:schema:workload:1",
+          "name": "synthetic messages mix",
+          "digest": "sha256:6c9136ce82a875b82562c67c1e680ecf76186805bc7a58e89053186492b74220",
+          "definition": {
+            "operation": {
+              "standard": null,
+              "request": {
+                "operation": "decode",
+                "strictness": "strict",
+                "view": "sequence"
+              },
+              "semantics": "Decode one message and visit every element in order. The tag and the value of each element are read and not copied."
+            },
+            "outcome": "accept",
+            "inputs": [
+              {
+                "sha256": "6d49aa954e32f5ae364d1d2771432c288ae6dd1561970d25aa4791895200ec5e",
+                "bytes": 4096,
+                "configuration": null,
+                "check": null
+              },
+              {
+                "sha256": "8666ac31abc89e381348d00d0d0ebdaab4779736c16cc7614cb516011416ca19",
+                "bytes": 2048,
+                "configuration": null,
+                "check": null
+              }
+            ],
+            "warm_up": 2,
+            "repetitions": 250000,
+            "operations": 500000,
+            "bytes": 1536000000,
+            "region": {
+              "loop": true,
+              "setup": true,
+              "result_read": false,
+              "release": true
+            }
+          }
+        }
+      }
+    ],
+    "metrics": {
+      "elapsed_ns": [
+        "workload"
+      ]
+    }
+  },
+  {
+    "name": "other-mix",
+    "first": "timing.json",
+    "second": "timing-small.json",
+    "patch": [],
+    "metrics": {
+      "elapsed_ns": [
+        "workload"
+      ]
+    }
+  },
+  {
+    "name": "accepted-and-rejected",
+    "first": "timing-reject.json",
+    "second": "timing-reject.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/workload",
+        "value": {
+          "schema": "urn:opentlv:probe:schema:workload:1",
+          "name": "Corpus example message, rejected",
+          "digest": "sha256:9df5d2991765955ce36c20df408a9073ef522f7af9ca692860367854c56917ce",
+          "definition": {
+            "operation": {
+              "standard": {
+                "ref": "urn:opentlv:corpus:standard:fixed",
+                "rules": "flat"
+              },
+              "request": {
+                "operation": "decode",
+                "strictness": "strict",
+                "view": "sequence"
+              },
+              "semantics": "Decode one message until it is rejected. The elements before the error are not reported."
+            },
+            "outcome": "accept",
+            "inputs": [
+              {
+                "sha256": "a4414757d0d2e0b4b470d87e87ef1f6be48781c7cc1dab31c300ada999bd5122",
+                "bytes": 10,
+                "configuration": {
+                  "tag": {
+                    "width": 1,
+                    "byte_order": "big-endian"
+                  },
+                  "length": {
+                    "width": 8,
+                    "byte_order": "big-endian"
+                  }
+                },
+                "check": {
+                  "check_id": "example.case.000003/decode",
+                  "digest": "sha256:38156e78f38fbfdc541acca650ca680ad3e242878f2de1977cccce5e9c5921d1"
+                }
+              }
+            ],
+            "warm_up": 1,
+            "repetitions": 100000,
+            "operations": 100000,
+            "bytes": 1000000,
+            "region": {
+              "loop": true,
+              "setup": true,
+              "result_read": false,
+              "release": true
+            }
+          }
+        }
+      }
+    ],
+    "metrics": {
+      "elapsed_ns": [
+        "workload"
+      ]
+    }
+  },
+  {
+    "name": "other-exclusions",
+    "first": "timing-reject.json",
+    "second": "timing-reject.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/source/selection/excluded",
+        "value": []
+      }
+    ],
+    "metrics": {
+      "elapsed_ns": []
+    }
+  },
+  {
+    "name": "native-and-synthetic",
+    "first": "timing.json",
+    "second": "timing.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/evidence",
+        "value": "native"
+      }
+    ],
+    "metrics": {
+      "elapsed_ns": [
+        "evidence"
+      ]
+    }
+  },
+  {
+    "name": "other-system",
+    "first": "timing.json",
+    "second": "timing.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/platform/system",
+        "value": "windows"
+      },
+      {
+        "op": "replace",
+        "path": "/environment/system_version",
+        "value": "10.0.26100"
+      },
+      {
+        "op": "replace",
+        "path": "/method/clock",
+        "value": {
+          "name": "QueryPerformanceCounter",
+          "resolution_ns": 100
+        }
+      }
+    ],
+    "metrics": {
+      "elapsed_ns": [
+        "platform",
+        "environment",
+        "method"
+      ]
+    }
+  },
+  {
+    "name": "other-cpu-for-time",
+    "first": "timing.json",
+    "second": "timing.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/environment/cpu",
+        "value": "Example CPU 2000"
+      }
+    ],
+    "metrics": {
+      "elapsed_ns": [
+        "environment"
+      ]
+    }
+  },
+  {
+    "name": "other-cpu-for-allocations",
+    "first": "allocation.json",
+    "second": "allocation.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/environment/cpu",
+        "value": "Example CPU 2000"
+      }
+    ],
+    "metrics": {
+      "allocations": [],
+      "allocated_bytes": [],
+      "peak_live_bytes": []
+    }
+  },
+  {
+    "name": "shared-process",
+    "first": "timing.json",
+    "second": "timing.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/method/process",
+        "value": "shared"
+      }
+    ],
+    "metrics": {
+      "elapsed_ns": [
+        "sample-process"
+      ]
+    }
+  },
+  {
+    "name": "resolution-at-limit",
+    "first": "timing-small.json",
+    "second": "timing-small.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/method/clock/resolution_ns",
+        "value": 20000
+      }
+    ],
+    "metrics": {
+      "elapsed_ns": []
+    }
+  },
+  {
+    "name": "coarse-clock",
+    "first": "timing-small.json",
+    "second": "timing-small.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/method/clock/resolution_ns",
+        "value": 20001
+      }
+    ],
+    "metrics": {
+      "elapsed_ns": [
+        "timer-resolution"
+      ]
+    }
+  },
+  {
+    "name": "time-and-allocations",
+    "first": "timing.json",
+    "second": "allocation.json",
+    "patch": [],
+    "metrics": {
+      "elapsed_ns": [
+        "metric"
+      ],
+      "allocations": [
+        "metric"
+      ],
+      "allocated_bytes": [
+        "metric"
+      ],
+      "peak_live_bytes": [
+        "metric"
+      ]
+    }
+  },
+  {
+    "name": "live-and-process-peak",
+    "first": "allocation.json",
+    "second": "process-memory.json",
+    "patch": [],
+    "metrics": {
+      "peak_live_bytes": [
+        "metric"
+      ],
+      "peak_process_bytes": [
+        "metric"
+      ]
+    }
+  },
+  {
+    "name": "counted-zero",
+    "first": "allocation.json",
+    "second": "allocation-zero.json",
+    "patch": [],
+    "metrics": {
+      "allocations": [],
+      "allocated_bytes": [],
+      "peak_live_bytes": []
+    }
+  },
+  {
+    "name": "missing-is-not-zero",
+    "first": "allocation-zero.json",
+    "second": "allocation.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/samples/0/allocations",
+        "value": {
+          "status": "unsupported"
+        }
+      },
+      {
+        "op": "replace",
+        "path": "/samples/1/allocations",
+        "value": {
+          "status": "unsupported"
+        }
+      },
+      {
+        "op": "replace",
+        "path": "/samples/2/allocations",
+        "value": {
+          "status": "unsupported"
+        }
+      }
+    ],
+    "metrics": {
+      "allocations": [
+        "counter-unavailable"
+      ],
+      "allocated_bytes": [],
+      "peak_live_bytes": []
+    }
+  },
+  {
+    "name": "one-missing-sample",
+    "first": "allocation.json",
+    "second": "allocation.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/samples/2/peak_live_bytes",
+        "value": {
+          "status": "not-recorded"
+        }
+      }
+    ],
+    "metrics": {
+      "allocations": [],
+      "allocated_bytes": [],
+      "peak_live_bytes": [
+        "counter-unavailable"
+      ]
+    }
+  },
+  {
+    "name": "reserved-bytes",
+    "first": "allocation.json",
+    "second": "allocation.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/method/byte_basis",
+        "value": "reserved"
+      }
+    ],
+    "metrics": {
+      "allocations": [],
+      "allocated_bytes": [
+        "byte-basis"
+      ],
+      "peak_live_bytes": [
+        "byte-basis"
+      ]
+    }
+  },
+  {
+    "name": "other-threads",
+    "first": "allocation.json",
+    "second": "allocation.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/method/threads",
+        "value": "all"
+      }
+    ],
+    "metrics": {
+      "allocations": [
+        "method"
+      ],
+      "allocated_bytes": [
+        "method"
+      ],
+      "peak_live_bytes": [
+        "method"
+      ]
+    }
+  },
+  {
+    "name": "other-tool",
+    "first": "allocation.json",
+    "second": "allocation.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/method/tool/version",
+        "value": "1.1.0"
+      }
+    ],
+    "metrics": {
+      "allocations": [
+        "tool"
+      ],
+      "allocated_bytes": [
+        "tool"
+      ],
+      "peak_live_bytes": [
+        "tool"
+      ]
+    }
+  },
+  {
+    "name": "other-technique",
+    "first": "allocation.json",
+    "second": "allocation-partial.json",
+    "patch": [],
+    "metrics": {
+      "allocations": [
+        "tool",
+        "method",
+        "counter-unavailable"
+      ],
+      "allocated_bytes": [
+        "tool",
+        "method",
+        "counter-unavailable"
+      ],
+      "peak_live_bytes": [
+        "tool",
+        "method",
+        "counter-unavailable"
+      ]
+    }
+  },
+  {
+    "name": "other-interface",
+    "first": "process-memory.json",
+    "second": "process-memory.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/method/interface",
+        "value": "/proc/self/status VmHWM"
+      },
+      {
+        "op": "replace",
+        "path": "/method/tool/version",
+        "value": "2.0.0"
+      }
+    ],
+    "metrics": {
+      "peak_process_bytes": []
+    }
+  },
+  {
+    "name": "other-window",
+    "first": "process-memory.json",
+    "second": "process-memory.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/method/window",
+        "value": "measured-region"
+      }
+    ],
+    "metrics": {
+      "peak_process_bytes": [
+        "method"
+      ]
+    }
+  },
+  {
+    "name": "other-quantity",
+    "first": "process-memory.json",
+    "second": "process-memory.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/method/quantity",
+        "value": "peak-cgroup-memory"
+      }
+    ],
+    "metrics": {
+      "peak_process_bytes": [
+        "method"
+      ]
+    }
+  }
+]

@@ -17,11 +17,14 @@ from importlib.resources import files
 from typing import Any
 
 from companion_rules import (
+    METRICS,
     calibration_violations,
     comparison_refusals,
     energy,
     estimate_refusals,
     insufficient,
+    measurement_refusals,
+    measurement_violations,
     per_operation,
     profile_violations,
     workload_digest,
@@ -41,6 +44,19 @@ ARTIFACTS: dict[str, tuple[str, Any, tuple[str, ...]]] = {
     "workload": ("workload", workload_violations, ("corpus-accept", "corpus-reject", "synthetic")),
     "callgrind-profile": ("profile", profile_violations, ("all-events", "ir-only", "not-recorded")),
     "energy-calibration": ("calibration", calibration_violations, ("minimal", "two-events")),
+    "performance-measurement": (
+        "measurement",
+        measurement_violations,
+        (
+            "allocation",
+            "allocation-partial",
+            "allocation-zero",
+            "process-memory",
+            "timing",
+            "timing-reject",
+            "timing-small",
+        ),
+    ),
 }
 
 
@@ -106,7 +122,7 @@ class SchemaTest(CompanionTest):
         )
         for name, (_, _, examples) in ARTIFACTS.items():
             found = sorted(entry.name for entry in (EXAMPLES / f"{name}-1" / "valid").iterdir())
-            self.assertEqual(found, [f"{example}.json" for example in examples])
+            self.assertEqual(found, sorted(f"{example}.json" for example in examples))
 
     def test_schemas_are_closed_and_self_contained(self) -> None:
         for name in ARTIFACTS:
@@ -120,17 +136,25 @@ class SchemaTest(CompanionTest):
                     if isinstance(item, dict):
                         if "$ref" in item:
                             self.assertIn(item["$ref"].removeprefix("#/$defs/"), schema["$defs"])
-                        if "properties" in item and "role" not in item["properties"]:
+                        # A condition or its consequence has no type and only narrows a closed object.
+                        if "properties" in item and item.get("type") == "object":
                             self.assertIs(item["additionalProperties"], False)
                         pending.extend(item.values())
                     elif isinstance(item, list):
                         pending.extend(item)
 
     def test_shared_definitions_are_equal(self) -> None:
-        workload, profile, calibration = (load(f"schemas/{name}-1.schema.json")["$defs"] for name in ARTIFACTS)
+        workload, profile, calibration, measurement = (
+            load(f"schemas/{name}-1.schema.json")["$defs"] for name in ARTIFACTS
+        )
         self.assertLessEqual(workload.items(), profile.items())
         self.assertLessEqual({"profile", "workload"}, calibration.keys())
         self.assertLessEqual(profile.items(), calibration.items())
+        self.assertLessEqual(workload.items(), measurement.items())
+        for name in ("identity", "platform"):
+            self.assertEqual(measurement[name], profile[name])
+        members = [defs[name]["properties"] for defs, name in ((profile, "profile"), (measurement, "measurement"))]
+        self.assertEqual(members[0]["build"], members[1]["build"])
 
     def test_companions_are_not_reports(self) -> None:
         self.assertFalse({identity(name) for name in ARTIFACTS} & set(REPORT_SCHEMAS))
@@ -161,8 +185,9 @@ class ExampleTest(CompanionTest):
                 self.assertEqual(insufficient(calibration), case["reasons"])
 
     def test_examples_claim_no_native_evidence(self) -> None:
-        for name in ARTIFACTS["energy-calibration"][2]:
-            self.assertEqual(valid("energy-calibration", f"{name}.json")["evidence"], "synthetic")
+        for artifact in ("energy-calibration", "performance-measurement"):
+            for name in ARTIFACTS[artifact][2]:
+                self.assertEqual(valid(artifact, f"{name}.json")["evidence"], "synthetic")
 
 
 class CompatibilityTest(CompanionTest):
@@ -195,6 +220,53 @@ class CompatibilityTest(CompanionTest):
                 self.assert_valid("callgrind-profile", second)
                 self.assertEqual(comparison_refusals(first, second), case["reasons"])
                 self.assertEqual(comparison_refusals(second, first), case["reasons"])
+
+
+class MeasurementTest(CompanionTest):
+    def test_comparisons(self) -> None:
+        for case in load("examples/performance-measurement-1/compatibility.json"):
+            first = valid("performance-measurement", case["first"])
+            second = patched(valid("performance-measurement", case["second"]), case["patch"])
+            self.assert_valid("performance-measurement", second)
+            for metric, reasons in case["metrics"].items():
+                with self.subTest(case["name"], metric=metric):
+                    self.assertEqual(measurement_refusals(first, second, metric), reasons)
+                    self.assertEqual(measurement_refusals(second, first, metric), reasons)
+
+    def test_every_reason_has_an_example(self) -> None:
+        cases = load("examples/performance-measurement-1/compatibility.json")
+        found = {reason for case in cases for reasons in case["metrics"].values() for reason in reasons}
+        text = "metric evidence workload platform environment tool method byte-basis sample-process"
+        self.assertEqual(found, {*text.split(), "timer-resolution", "counter-unavailable"})
+
+    def test_each_metric_belongs_to_one_kind(self) -> None:
+        definitions = load("schemas/performance-measurement-1.schema.json")["$defs"]
+        for kind, metrics in METRICS.items():
+            sample = definitions[f"{kind.replace('-', '_')}_sample"]
+            self.assertEqual(sample["required"], ["id", *metrics])
+        names = [name for metrics in METRICS.values() for name in metrics]
+        self.assertEqual(len(names), len(set(names)))
+
+    def test_time_and_throughput_of_the_small_example(self) -> None:
+        measurement = valid("performance-measurement", "timing-small.json")
+        definition = measurement["workload"]["definition"]
+        elapsed = measurement["samples"][0]["elapsed_ns"]
+        self.assertEqual((definition["operations"], definition["bytes"], elapsed), (1000, 64_000, 2_000_000))
+        self.assertEqual(Fraction(elapsed, definition["operations"]), 2000)
+        self.assertEqual(Fraction(definition["bytes"] * 1000, elapsed), 32)
+
+    def test_energy_evidence_has_the_same_workload(self) -> None:
+        profile = valid("callgrind-profile", "all-events.json")
+        for name in ("timing", "allocation", "process-memory"):
+            measurement = valid("performance-measurement", f"{name}.json")
+            self.assertEqual(measurement["workload"]["digest"], profile["workload"]["digest"])
+
+    def test_zero_and_unavailable_counters_differ(self) -> None:
+        zero = valid("performance-measurement", "allocation-zero.json")["samples"][0]
+        partial = valid("performance-measurement", "allocation-partial.json")["samples"]
+        self.assertEqual(zero["allocations"], {"status": "counted", "value": 0})
+        self.assertEqual(partial[0]["allocations"], {"status": "unsupported"})
+        self.assertEqual(partial[1]["allocated_bytes"], {"status": "not-recorded"})
 
 
 class WorkloadIdentityTest(CompanionTest):

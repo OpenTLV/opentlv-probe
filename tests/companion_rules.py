@@ -3,8 +3,8 @@
 
 """The rules of the companion artifacts that a JSON Schema cannot express.
 
-A plain transcription of `docs/workload.md` and `docs/energy-evidence.md`
-that checks the published examples. It is not part of the package and expects
+A plain transcription of `docs/workload.md`, `docs/energy-evidence.md`, and
+`docs/performance-evidence.md` that checks the published examples. It is not part of the package and expects
 documents that are valid against their schemas. All arithmetic is exact.
 """
 
@@ -270,3 +270,87 @@ def _in_range(profile: Any, calibration: Any, events: Sequence[str]) -> bool:
 
     ranges = zip(*(features(sample["profile"]) for sample in with_role(calibration, "holdout")), strict=True)
     return all(min(r) <= value <= max(r) for value, r in zip(features(profile), ranges, strict=True))
+
+
+# Performance measurements
+
+ALLOCATION_METRICS = ("allocations", "allocated_bytes", "peak_live_bytes")
+METRICS = {
+    "timing": ("elapsed_ns",),
+    "allocation": ALLOCATION_METRICS,
+    "process-memory": ("peak_process_bytes",),
+}
+# The members of the method that must be equal, without the tool, the byte basis, and the process.
+METHOD = {
+    "timing": lambda method: method["clock"]["name"],
+    "allocation": lambda method: (method["technique"], method["threads"]),
+    "process-memory": lambda method: (method["quantity"], method["processes"], method["window"]),
+}
+
+
+def measurement_violations(measurement: Any) -> Iterator[Violation]:
+    yield from workload_violations(measurement["workload"], "/workload")
+
+    selection = measurement["source"]["selection"]
+    checks = [item["check"] for item in measurement["workload"]["definition"]["inputs"]]
+    seen = {check["check_id"] for check in checks if check is not None}
+    if (selection is not None) is not bool(seen):
+        yield "measurement.selection", "/source/selection"
+    for i, excluded in enumerate(selection["excluded"] if selection is not None else ()):
+        if excluded["check"]["check_id"] in seen:
+            yield "measurement.selection", f"/source/selection/excluded/{i}"
+        seen.add(excluded["check"]["check_id"])
+
+    method, samples = measurement["method"], measurement["samples"]
+    if method.get("window") == "process-lifetime" and method["process"] != "fresh":
+        yield "measurement.method", "/method/process"
+    ids: set[str] = set()
+    for i, sample in enumerate(samples):
+        if sample["id"] in ids:
+            yield "measurement.sample", f"/samples/{i}/id"
+        ids.add(sample["id"])
+    if measurement["kind"] == "timing":
+        return
+
+    for i, sample in enumerate(samples):
+        for metric in METRICS[measurement["kind"]]:
+            first = samples[0][metric]["status"] == "unsupported"
+            if (sample[metric]["status"] == "unsupported") is not first:
+                yield "measurement.counter", f"/samples/{i}/{metric}"
+    if measurement["kind"] == "allocation":
+        for i, sample in enumerate(samples):
+            allocations, cumulative, peak = (sample[metric].get("value") for metric in ALLOCATION_METRICS)
+            if allocations == 0 and cumulative:
+                yield "measurement.count", f"/samples/{i}/allocated_bytes"
+            if peak and (allocations == 0 or (cumulative is not None and peak > cumulative)):
+                yield "measurement.count", f"/samples/{i}/peak_live_bytes"
+
+
+def measurement_refusals(first: Any, second: Any, metric: str) -> list[str]:
+    """Why one metric of two valid measurements cannot be compared."""
+    if any(metric not in METRICS[item["kind"]] for item in (first, second)):
+        return ["metric"]
+    kind = first["kind"]
+    a, b = first["method"], second["method"]
+    environments = [
+        [item["environment"][name] for name in ("cpu", "system_version", "configuration")] for item in (first, second)
+    ]
+    conditions = {
+        "evidence": first["evidence"] == second["evidence"],
+        "workload": first["workload"]["digest"] == second["workload"]["digest"],
+        "platform": first["platform"] == second["platform"],
+        "environment": kind == "allocation" or environments[0] == environments[1],
+        "tool": kind != "allocation" or a["tool"] == b["tool"],
+        "method": METHOD[kind](a) == METHOD[kind](b),
+        "byte-basis": metric not in ("allocated_bytes", "peak_live_bytes") or a["byte_basis"] == b["byte_basis"],
+        "sample-process": a["process"] == b["process"],
+        "timer-resolution": kind != "timing"
+        or all(
+            sample["elapsed_ns"] >= 100 * item["method"]["clock"]["resolution_ns"]
+            for item in (first, second)
+            for sample in item["samples"]
+        ),
+        "counter-unavailable": kind == "timing"
+        or all(sample[metric]["status"] == "counted" for item in (first, second) for sample in item["samples"]),
+    }
+    return [name for name, met in conditions.items() if not met]

@@ -7,8 +7,8 @@ SPDX-License-Identifier: MIT
 
 This document specifies version 1 of the workload identity: what a performance
 or energy measurement ran, in a form that two measurements can compare ([#93]).
-The [energy evidence](energy-evidence.md) uses it, and the measurements of time
-and memory of [#51] are to use the same identity unchanged.
+The [energy evidence](energy-evidence.md) and the
+[performance evidence](performance-evidence.md) use the same identity.
 
 The key words "must", "must not", "should", and "may" are to be
 interpreted as described in [RFC 2119].
@@ -178,7 +178,6 @@ a mix of invented messages. `invalid.json` lists refused documents. Each entry
 has a `rule`, the `base` in `valid/`, a `patch` with operations of [RFC 6902],
 and the expected `code` and `pointer`.
 
-[#51]: https://github.com/OpenTLV/opentlv-probe/issues/51
 [#93]: https://github.com/OpenTLV/opentlv-probe/issues/93
 [#94]: https://github.com/OpenTLV/opentlv-probe/issues/94
 [RFC 2119]: https://www.rfc-editor.org/rfc/rfc2119

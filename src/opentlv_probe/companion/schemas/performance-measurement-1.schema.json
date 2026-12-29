@@ -1,0 +1,941 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:opentlv:probe:schema:performance-measurement:1",
+  "title": "OpenTLV Probe performance measurement, version 1",
+  "description": "Samples of the elapsed time, the heap allocations, or the process memory of one build for one workload, as a companion of a run. It is no conformance report. Rules that a schema cannot express are in docs/performance-evidence.md.",
+  "$ref": "#/$defs/measurement",
+  "$defs": {
+    "measurement": {
+      "description": "The samples of one build for one workload, all taken with one method in one environment.",
+      "type": "object",
+      "required": [
+        "schema",
+        "evidence",
+        "workload",
+        "source",
+        "implementation",
+        "build",
+        "platform",
+        "environment",
+        "kind",
+        "method",
+        "samples"
+      ],
+      "properties": {
+        "schema": {
+          "const": "urn:opentlv:probe:schema:performance-measurement:1"
+        },
+        "evidence": {
+          "description": "native for measured values, or synthetic for invented values in tests and examples.",
+          "enum": [
+            "native",
+            "synthetic"
+          ]
+        },
+        "workload": {
+          "$ref": "#/$defs/workload"
+        },
+        "source": {
+          "description": "Where the samples come from.",
+          "type": "object",
+          "required": [
+            "run",
+            "collector",
+            "raw_sha256",
+            "report",
+            "selection"
+          ],
+          "properties": {
+            "run": {
+              "description": "The run of the collector, as an opaque reference.",
+              "$ref": "#/$defs/label"
+            },
+            "collector": {
+              "description": "The program that wrote this document.",
+              "$ref": "#/$defs/identity"
+            },
+            "raw_sha256": {
+              "description": "The SHA-256 of the raw output with the samples.",
+              "$ref": "#/$defs/sha256"
+            },
+            "report": {
+              "description": "The conformance report of the same implementation, or null when there is none.",
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "description": "A saved report.",
+                  "type": "object",
+                  "required": [
+                    "schema",
+                    "sha256"
+                  ],
+                  "properties": {
+                    "schema": {
+                      "type": "string",
+                      "pattern": "^urn:opentlv:probe:schema:report:[1-9][0-9]*$"
+                    },
+                    "sha256": {
+                      "$ref": "#/$defs/sha256"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "selection": {
+              "description": "The Corpus selection that the inputs come from, or null when no input is from the Corpus.",
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/selection"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "implementation": {
+          "description": "The implementation, as its adapter handshake identifies it.",
+          "$ref": "#/$defs/identity"
+        },
+        "build": {
+          "description": "The measured build.",
+          "type": "object",
+          "required": [
+            "sha256",
+            "compiler",
+            "options"
+          ],
+          "properties": {
+            "sha256": {
+              "description": "The SHA-256 of the executable or library file with the measured code.",
+              "$ref": "#/$defs/sha256"
+            },
+            "compiler": {
+              "description": "The compiler.",
+              "type": "object",
+              "required": [
+                "name",
+                "version"
+              ],
+              "properties": {
+                "name": {
+                  "$ref": "#/$defs/label"
+                },
+                "version": {
+                  "$ref": "#/$defs/label"
+                }
+              },
+              "additionalProperties": false
+            },
+            "options": {
+              "description": "The options that affect the generated code, in command-line order.",
+              "type": "array",
+              "maxItems": 256,
+              "items": {
+                "$ref": "#/$defs/label"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "platform": {
+          "description": "The platform that the build is for and that the samples were taken on.",
+          "$ref": "#/$defs/platform"
+        },
+        "environment": {
+          "$ref": "#/$defs/environment"
+        },
+        "kind": {
+          "description": "What the samples measure. Each kind has its own method and samples.",
+          "enum": [
+            "timing",
+            "allocation",
+            "process-memory"
+          ]
+        },
+        "method": {
+          "description": "The method of the kind."
+        },
+        "samples": {
+          "description": "The samples of the kind."
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "timing"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "method": {
+                "$ref": "#/$defs/timing_method"
+              },
+              "samples": {
+                "$ref": "#/$defs/timing_samples"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "allocation"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "method": {
+                "$ref": "#/$defs/allocation_method"
+              },
+              "samples": {
+                "$ref": "#/$defs/allocation_samples"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "process-memory"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "method": {
+                "$ref": "#/$defs/process_memory_method"
+              },
+              "samples": {
+                "$ref": "#/$defs/process_memory_samples"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "selection": {
+      "description": "The Corpus snapshot and the selected checks that are not in the input mix.",
+      "type": "object",
+      "required": [
+        "snapshot_sha256",
+        "excluded"
+      ],
+      "properties": {
+        "snapshot_sha256": {
+          "description": "The hash of the Corpus snapshot, as corpus.snapshot.sha256 of a report.",
+          "$ref": "#/$defs/sha256"
+        },
+        "excluded": {
+          "description": "Every selected check that was left out of the mix.",
+          "type": "array",
+          "maxItems": 10000,
+          "items": {
+            "description": "A check that was left out.",
+            "type": "object",
+            "required": [
+              "check",
+              "reason"
+            ],
+            "properties": {
+              "check": {
+                "$ref": "#/$defs/check"
+              },
+              "reason": {
+                "description": "Why it was left out, as one line for people.",
+                "$ref": "#/$defs/label"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "environment": {
+      "description": "The computer and the software that the measured code ran on.",
+      "type": "object",
+      "required": [
+        "cpu",
+        "system_version",
+        "configuration",
+        "runtime"
+      ],
+      "properties": {
+        "cpu": {
+          "description": "The exact processor model.",
+          "$ref": "#/$defs/label"
+        },
+        "system_version": {
+          "description": "The version of the operating system or its kernel.",
+          "$ref": "#/$defs/label"
+        },
+        "configuration": {
+          "description": "The settings that affect the samples, such as the frequency policy, turbo, and the cores in use.",
+          "$ref": "#/$defs/label"
+        },
+        "runtime": {
+          "description": "What the measured code uses at run time and the build does not have, such as the language runtime, the C library, and the allocator.",
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "$ref": "#/$defs/identity"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "sample_process": {
+      "description": "fresh: each sample has a process of its own. shared: samples share a process.",
+      "enum": [
+        "fresh",
+        "shared"
+      ]
+    },
+    "timing_method": {
+      "description": "How the elapsed time was measured.",
+      "type": "object",
+      "required": [
+        "tool",
+        "clock",
+        "process"
+      ],
+      "properties": {
+        "tool": {
+          "description": "The tool that took the samples.",
+          "$ref": "#/$defs/identity"
+        },
+        "clock": {
+          "description": "The monotonic clock.",
+          "type": "object",
+          "required": [
+            "name",
+            "resolution_ns"
+          ],
+          "properties": {
+            "name": {
+              "description": "The clock of the operating system, such as CLOCK_MONOTONIC.",
+              "$ref": "#/$defs/label"
+            },
+            "resolution_ns": {
+              "description": "The smallest difference that the clock shows, in ns, rounded up.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "additionalProperties": false
+        },
+        "process": {
+          "$ref": "#/$defs/sample_process"
+        }
+      },
+      "additionalProperties": false
+    },
+    "timing_samples": {
+      "description": "The samples in the order of measurement.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10000,
+      "items": {
+        "$ref": "#/$defs/timing_sample"
+      }
+    },
+    "timing_sample": {
+      "description": "One execution of the measured region without instrumentation.",
+      "type": "object",
+      "required": [
+        "id",
+        "elapsed_ns"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/label"
+        },
+        "elapsed_ns": {
+          "description": "The elapsed time of the whole measured region in ns.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "additionalProperties": false
+    },
+    "allocation_method": {
+      "description": "How heap allocations were counted.",
+      "type": "object",
+      "required": [
+        "tool",
+        "technique",
+        "threads",
+        "byte_basis",
+        "process"
+      ],
+      "properties": {
+        "tool": {
+          "description": "The tool that took the samples.",
+          "$ref": "#/$defs/identity"
+        },
+        "technique": {
+          "description": "interposition: replaced allocation functions. runtime-counter: counters of the language runtime. emulation: a tool that runs the program on a simulated processor.",
+          "enum": [
+            "interposition",
+            "runtime-counter",
+            "emulation"
+          ]
+        },
+        "threads": {
+          "description": "measuring: only the thread that executes the measured region. all: every thread of the process.",
+          "enum": [
+            "measuring",
+            "all"
+          ]
+        },
+        "byte_basis": {
+          "description": "requested: the sizes that the code asked for. reserved: the sizes that the allocator set aside.",
+          "enum": [
+            "requested",
+            "reserved"
+          ]
+        },
+        "process": {
+          "$ref": "#/$defs/sample_process"
+        }
+      },
+      "additionalProperties": false
+    },
+    "allocation_samples": {
+      "description": "The samples in the order of measurement.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10000,
+      "items": {
+        "$ref": "#/$defs/allocation_sample"
+      }
+    },
+    "allocation_sample": {
+      "description": "The heap allocations of one execution of the measured region.",
+      "type": "object",
+      "required": [
+        "id",
+        "allocations",
+        "allocated_bytes",
+        "peak_live_bytes"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/label"
+        },
+        "allocations": {
+          "description": "The number of allocations.",
+          "$ref": "#/$defs/counter"
+        },
+        "allocated_bytes": {
+          "description": "The cumulative bytes of all allocations, also of those already released.",
+          "$ref": "#/$defs/counter"
+        },
+        "peak_live_bytes": {
+          "description": "The most bytes that were allocated in the region and not yet released at one time.",
+          "$ref": "#/$defs/counter"
+        }
+      },
+      "additionalProperties": false
+    },
+    "process_memory_method": {
+      "description": "How the peak memory of the process was read.",
+      "type": "object",
+      "required": [
+        "tool",
+        "quantity",
+        "interface",
+        "processes",
+        "window",
+        "process"
+      ],
+      "properties": {
+        "tool": {
+          "description": "The tool that took the samples.",
+          "$ref": "#/$defs/identity"
+        },
+        "quantity": {
+          "description": "What the operating system counts.",
+          "enum": [
+            "peak-resident-set",
+            "peak-working-set",
+            "peak-cgroup-memory"
+          ]
+        },
+        "interface": {
+          "description": "Where the value was read, such as getrusage ru_maxrss.",
+          "$ref": "#/$defs/label"
+        },
+        "processes": {
+          "description": "single: the process with the measured region. tree: also its descendants.",
+          "enum": [
+            "single",
+            "tree"
+          ]
+        },
+        "window": {
+          "description": "process-lifetime: from the start of the process. measured-region: from a reset directly before the measured region.",
+          "enum": [
+            "process-lifetime",
+            "measured-region"
+          ]
+        },
+        "process": {
+          "$ref": "#/$defs/sample_process"
+        }
+      },
+      "additionalProperties": false
+    },
+    "process_memory_samples": {
+      "description": "The samples in the order of measurement.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10000,
+      "items": {
+        "$ref": "#/$defs/process_memory_sample"
+      }
+    },
+    "process_memory_sample": {
+      "description": "The peak memory of the process for one execution of the measured region.",
+      "type": "object",
+      "required": [
+        "id",
+        "peak_process_bytes"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/label"
+        },
+        "peak_process_bytes": {
+          "description": "The peak in bytes over the window.",
+          "$ref": "#/$defs/positive_counter"
+        }
+      },
+      "additionalProperties": false
+    },
+    "counter": {
+      "description": "A value, including zero, or the reason why there is none.",
+      "oneOf": [
+        {
+          "description": "The method counted the metric.",
+          "type": "object",
+          "required": [
+            "status",
+            "value"
+          ],
+          "properties": {
+            "status": {
+              "const": "counted"
+            },
+            "value": {
+              "description": "The value in the unit of the metric.",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "description": "unsupported: the method never gives the metric. not-recorded: the method gives it, but this sample does not have it.",
+          "type": "object",
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "unsupported",
+                "not-recorded"
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "positive_counter": {
+      "description": "A value of at least 1, or the reason why there is none.",
+      "oneOf": [
+        {
+          "description": "The method counted the metric.",
+          "type": "object",
+          "required": [
+            "status",
+            "value"
+          ],
+          "properties": {
+            "status": {
+              "const": "counted"
+            },
+            "value": {
+              "description": "The value in the unit of the metric.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "description": "unsupported: the method never gives the metric. not-recorded: the method gives it, but this sample does not have it.",
+          "type": "object",
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "unsupported",
+                "not-recorded"
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "platform": {
+      "description": "A platform.",
+      "type": "object",
+      "required": [
+        "architecture",
+        "system"
+      ],
+      "properties": {
+        "architecture": {
+          "description": "The machine name in lowercase, as uname -m prints it, such as x86_64 or aarch64.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$"
+        },
+        "system": {
+          "description": "The system name in lowercase, as uname -s prints it, such as linux.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "workload": {
+      "description": "What is measured, independent of who measures it and how.",
+      "type": "object",
+      "required": [
+        "schema",
+        "name",
+        "digest",
+        "definition"
+      ],
+      "properties": {
+        "schema": {
+          "const": "urn:opentlv:probe:schema:workload:1"
+        },
+        "name": {
+          "description": "A name for people. It is not part of the identity.",
+          "$ref": "#/$defs/label"
+        },
+        "digest": {
+          "description": "The identity: the SHA-256 of the canonical JSON of the object with the members schema and definition.",
+          "$ref": "#/$defs/digest"
+        },
+        "definition": {
+          "$ref": "#/$defs/definition"
+        }
+      },
+      "additionalProperties": false
+    },
+    "definition": {
+      "description": "Everything that the digest covers, fixed before anything is measured.",
+      "type": "object",
+      "required": [
+        "operation",
+        "outcome",
+        "inputs",
+        "warm_up",
+        "repetitions",
+        "operations",
+        "bytes",
+        "region"
+      ],
+      "properties": {
+        "operation": {
+          "$ref": "#/$defs/operation"
+        },
+        "outcome": {
+          "$ref": "#/$defs/outcome"
+        },
+        "inputs": {
+          "description": "The ordered input mix. An input that occurs several times is listed several times.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10000,
+          "items": {
+            "$ref": "#/$defs/input"
+          }
+        },
+        "warm_up": {
+          "description": "How often the whole input mix is processed directly before the measured region.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "repetitions": {
+          "description": "How often the whole input mix is processed in the measured region.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "operations": {
+          "description": "The operations in the measured region: the number of inputs times the repetitions.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "bytes": {
+          "description": "The message bytes in the measured region: the bytes of all inputs times the repetitions.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "region": {
+          "$ref": "#/$defs/region"
+        }
+      },
+      "additionalProperties": false
+    },
+    "operation": {
+      "description": "One counted operation: one call of the library operation with one input.",
+      "type": "object",
+      "required": [
+        "standard",
+        "request",
+        "semantics"
+      ],
+      "properties": {
+        "standard": {
+          "description": "normative.standard of the Corpus cases, or null for an operation without a Corpus standard.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/standard"
+            }
+          ]
+        },
+        "request": {
+          "$ref": "#/$defs/request"
+        },
+        "semantics": {
+          "description": "What one operation does and which result it makes available, as one line of text. Any change of the text changes the identity.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "standard": {
+      "description": "The standard, as in the adapter protocol.",
+      "type": "object",
+      "required": [
+        "ref",
+        "rules"
+      ],
+      "properties": {
+        "ref": {
+          "type": "string",
+          "pattern": "^urn:opentlv:corpus:standard:[a-z]+$"
+        },
+        "rules": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]{0,15}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "request": {
+      "description": "The request, as in the adapter protocol.",
+      "type": "object",
+      "required": [
+        "operation",
+        "strictness",
+        "view"
+      ],
+      "properties": {
+        "operation": {
+          "$ref": "#/$defs/key"
+        },
+        "strictness": {
+          "$ref": "#/$defs/key"
+        },
+        "view": {
+          "$ref": "#/$defs/key"
+        }
+      },
+      "additionalProperties": false
+    },
+    "outcome": {
+      "description": "The outcome of every operation. Acceptances and rejections are never mixed in one workload.",
+      "enum": [
+        "accept",
+        "reject"
+      ]
+    },
+    "input": {
+      "description": "One input of the mix.",
+      "type": "object",
+      "required": [
+        "sha256",
+        "bytes",
+        "configuration",
+        "check"
+      ],
+      "properties": {
+        "sha256": {
+          "description": "The SHA-256 of the encoded message: what a decoder reads or an encoder must produce.",
+          "$ref": "#/$defs/sha256"
+        },
+        "bytes": {
+          "description": "The length of the encoded message.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "configuration": {
+          "description": "normative.configuration of the case, or null when the operation has none.",
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "check": {
+          "description": "The Corpus check that the input belongs to, or null for an input that is not from the Corpus.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/check"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "check": {
+      "description": "A check ID and the definition digest of its case.",
+      "type": "object",
+      "required": [
+        "check_id",
+        "digest"
+      ],
+      "properties": {
+        "check_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]{0,15}\\.[a-z][a-z0-9]{0,15}\\.[0-9]{6}/[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+          "not": {
+            "pattern": "/[^/]{33}"
+          }
+        },
+        "digest": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "additionalProperties": false
+    },
+    "region": {
+      "description": "The work that the measured region has in addition to the operations. Process start, builds, adapter transport, validation of results, and rendering are always outside it.",
+      "type": "object",
+      "required": [
+        "loop",
+        "setup",
+        "result_read",
+        "release"
+      ],
+      "properties": {
+        "loop": {
+          "description": "The loop over the input mix and its repetitions.",
+          "type": "boolean"
+        },
+        "setup": {
+          "description": "Creating the reader, writer, or context that an operation uses.",
+          "type": "boolean"
+        },
+        "result_read": {
+          "description": "Reading the result of an operation, when the operation does not already do so.",
+          "type": "boolean"
+        },
+        "release": {
+          "description": "Releasing what an operation or its setup allocated.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "label": {
+      "description": "One line of 1 to 128 characters.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    },
+    "key": {
+      "type": "string",
+      "maxLength": 32,
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "identity": {
+      "description": "A name and version, and a revision when the version alone does not identify it.",
+      "type": "object",
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/label"
+        },
+        "version": {
+          "$ref": "#/$defs/label"
+        },
+        "revision": {
+          "$ref": "#/$defs/label"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
