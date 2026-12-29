@@ -361,7 +361,7 @@ imports or runs Corpus contributor tools.
 
 | Path | Contents |
 | --- | --- |
-| `src/opentlv_probe/` | The Probe package: command-line interface, snapshot boundary, loader, digest, lifecycle projection, selection, support decisions, adapter protocol records, bounded adapter execution in one or more sessions, evaluation, known-defect declarations and their matching, the CI policy, reports, the offline report reader with its views, the verification of recorded evidence, the replay of a recorded run, the comparison of saved reports, and the reader of [Callgrind profiles](docs/energy-evidence.md#reading-profiles), which no command uses yet |
+| `src/opentlv_probe/` | The Probe package: command-line interface, snapshot boundary, loader, digest, lifecycle projection, selection, support decisions, adapter protocol records, bounded adapter execution in one or more sessions, evaluation, known-defect declarations and their matching, the CI policy, reports, the offline report reader with its views, the verification of recorded evidence, the replay of a recorded run, the comparison of saved reports, and the reader of [Callgrind profiles](docs/energy-evidence.md#reading-profiles) with the [estimate of energy](docs/energy-evidence.md#estimating-energy), which no command uses yet |
 | `src/opentlv_probe/protocol/` | The JSON Schemas and example transcripts of the [adapter protocol] |
 | `src/opentlv_probe/report/` | The JSON Schemas of the [report](docs/report.md) versions |
 | `src/opentlv_probe/comparison/` | The JSON Schema of the [report comparison](docs/report-comparison.md#comparison-artifact) |

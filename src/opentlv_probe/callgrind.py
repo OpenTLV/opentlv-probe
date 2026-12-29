@@ -70,11 +70,15 @@ class EventStatus(StrEnum):
 
 def read_profile(data: bytes) -> SavedDocument:
     """Validate the bytes of a profile, in the order of `docs/energy-evidence.md`."""
-    return read_document(data, PROFILE_SCHEMA, "profile", _contradiction)
+    return read_document(data, PROFILE_SCHEMA, "profile", profile_contradiction)
 
 
-def _contradiction(profile: dict[str, Any]) -> Diagnostic | None:
-    found = workload_contradiction(profile["workload"], "/workload")
+def profile_contradiction(profile: dict[str, Any], at: str = "") -> Diagnostic | None:
+    """Return the first contradiction in a profile that is valid against its schema.
+
+    `at` is the JSON Pointer of the profile in its document.
+    """
+    found = workload_contradiction(profile["workload"], f"{at}/workload")
     if found is not None:
         return found
     settings, events = profile["valgrind"], profile["events"]
@@ -84,11 +88,11 @@ def _contradiction(profile: dict[str, Any]) -> Diagnostic | None:
         status = events[event]["status"]
         if (status == EventStatus.DISABLED) is counts:
             message = f"the event is {status}, but the settings {'' if counts else 'do not '}count it"
-            return Diagnostic("profile.event", message, f"/events/{event}")
+            return Diagnostic("profile.event", message, f"{at}/events/{event}")
     for event, bound in _BOUNDS.items():
         misses, limit = events[event].get("count"), events[bound].get("count")
         if misses is not None and limit is not None and misses > limit:
-            return Diagnostic("profile.count", f"{misses} is more than the {limit} of {bound}", f"/events/{event}")
+            return Diagnostic("profile.count", f"{misses} is more than the {limit} of {bound}", f"{at}/events/{event}")
     return None
 
 
