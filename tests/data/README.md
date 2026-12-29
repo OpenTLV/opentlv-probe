@@ -66,6 +66,16 @@ be compared. Do not edit them by hand:
 changes on purpose, review the diff, and update the guide and the expected
 findings in `test_comparison_guide.py`.
 
+`energy/` holds the synthetic evidence of the
+[energy guide](../../docs/energy-guide.md): Callgrind output, a profile for each,
+and a calibration. The messages are those of the pinned Fixed cases, and all
+measured values are invented. Do not edit the files by hand:
+`python tests/energy_workflows.py --write` makes them again. When changing the
+pin, update the messages and digests in that script. `energy-comparison.json` and
+`energy-comparison.md` are the outputs of the main example of the guide, where
+`VERSION` stands for the version of Probe. When they change on purpose, write
+them again with `opentlv-probe energy`, and review the diff.
+
 `reports/` contains saved reports with their expected plain-text and Markdown
 views. Fixtures 1 and 2 cover ordinary and known-defect runs. Fixture 3
 has two formats with different request coverage. Fixture 4 exercises report

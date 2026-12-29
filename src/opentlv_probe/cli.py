@@ -100,6 +100,20 @@ comparison found:
 - 2: command-line misuse, including a single peer, a baseline without a
   candidate, no output, a file that cannot be read, and an output that is
   an input or the other output. Nothing is written.
+
+`opentlv-probe energy` shows the counts of saved Callgrind profiles and,
+with `--calibration`, their estimated energy, and compares every other
+profile with the first. It is optional, runs no profiler, reads no sensor,
+and has no part in a conformance report or its CI result. It writes the
+energy comparison as JSON, its Markdown view, or both, and a summary to
+standard error. Its exit code describes the command and never what the
+comparison found:
+
+- 0: the energy comparison was written, also without any estimate.
+- 1: a profile or the calibration is invalid or unsupported, or an output
+  cannot be written.
+- 2: command-line misuse, including no output, a file that cannot be read,
+  and an output that is an input or the other output. Nothing is written.
 """
 
 from __future__ import annotations
@@ -115,7 +129,10 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import Any, TextIO, cast
 
+from .callgrind import read_profile
 from .compare import ComparisonInput, NotComparable, compare_baseline, compare_peers, comparison_text
+from .energy import read_calibration
+from .energy_compare import EnergyInput, compare_energy, energy_comparison_text
 from .execution import SessionResult, execute
 from .isolation import ExecutionResult, Isolation, IsolationMode, StopReason, execute_sessions
 from .known_defects import InvalidKnownDefects, KnownDefects, load_known_defects
@@ -128,7 +145,8 @@ from .resources import LimitState, ResourceLimits
 from .selection import Selection, SelectionPolicy, select
 from .session import AdapterCommand, Cleanup, ExecutionControls, SessionStatus
 from .snapshot import Snapshot, SnapshotNotFound, is_case_id, load_snapshot
-from .views import check_view, comparison_view, has_check, preflight_view, run_view
+from .views import check_view, comparison_view, energy_view, has_check, preflight_view, run_view
+from .workload import SavedDocument
 
 EXIT_SUCCESS = 0
 EXIT_FAILURE = 1
@@ -432,6 +450,28 @@ def _parser() -> argparse.ArgumentParser:
         "--json", metavar="FILE", help="file to write the comparison artifact to; - for standard output"
     )
     compare_parser.add_argument(
+        "--markdown", metavar="FILE", help="file to write the Markdown summary to; - for standard output"
+    )
+
+    energy_parser = commands.add_parser(
+        "energy",
+        help="show and compare the counts and estimated energy of saved Callgrind profiles",
+        description=(
+            "Read saved Callgrind profiles offline, estimate their energy with a calibration where it supports "
+            "them, and compare each with the first. An estimate is not a measurement. The exit code never says "
+            "what the comparison found: 0 it was written, 1 invalid input or output that cannot be written, 2 misuse."
+        ),
+    )
+    energy_parser.add_argument(
+        "profiles", nargs="+", metavar="PROFILE", help="a saved profile; the first is the reference for the others"
+    )
+    energy_parser.add_argument(
+        "--calibration", metavar="FILE", help="the energy calibration of the target; without it, only counts are shown"
+    )
+    energy_parser.add_argument(
+        "--json", metavar="FILE", help="file to write the energy comparison artifact to; - for standard output"
+    )
+    energy_parser.add_argument(
         "--markdown", metavar="FILE", help="file to write the Markdown summary to; - for standard output"
     )
     return parser
@@ -1047,6 +1087,78 @@ def _compare(arguments: argparse.Namespace, out: TextIO | None, err: TextIO) -> 
     return EXIT_SUCCESS
 
 
+def _read_companion(
+    name: str, kind: str, read: Callable[[bytes], SavedDocument], err: TextIO
+) -> tuple[int, EnergyInput | None]:
+    """Read and validate a profile or calibration. Return an exit code, and the document if it is valid."""
+    try:
+        saved = read(Path(name).read_bytes())
+    except OSError as error:
+        print(f"{PROGRAM}: error: cannot read the {kind} {name}: {error.strerror or error}", file=err)
+        return EXIT_USAGE, None
+    if saved.diagnostic is not None:
+        print(f"{name}: {saved.diagnostic}", file=err)
+        return EXIT_FAILURE, None
+    return EXIT_SUCCESS, EnergyInput(name, saved)
+
+
+def _energy(arguments: argparse.Namespace, out: TextIO | None, err: TextIO) -> int:
+    outputs = [
+        (path, name)
+        for path, name in ((arguments.json, "JSON output"), (arguments.markdown, "Markdown output"))
+        if path is not None
+    ]
+    try:
+        if not outputs:
+            raise ValueError("energy needs --json, --markdown, or both")
+        given = [(name, "profile") for name in arguments.profiles]
+        paths = _output_paths(outputs, [*given, (arguments.calibration, "calibration")])
+    except ValueError as error:
+        print(f"{PROGRAM}: error: {error}", file=err)
+        return EXIT_USAGE
+
+    # Every document is read, so that each problem is shown. Misuse takes precedence.
+    code, profiles, calibration = EXIT_SUCCESS, [], None
+    for name in arguments.profiles:
+        read, profile = _read_companion(name, "profile", read_profile, err)
+        code = max(code, read)
+        if profile is not None:
+            profiles.append(profile)
+    if arguments.calibration is not None:
+        read, calibration = _read_companion(arguments.calibration, "calibration", read_calibration, err)
+        code = max(code, read)
+    if code != EXIT_SUCCESS:
+        return code
+
+    try:
+        text = energy_comparison_text(compare_energy(profiles, calibration))
+        document = json.loads(text)
+        # The view shows the artifact as written, so that both outputs agree.
+        texts = {"JSON output": text, "Markdown output": energy_view(document)}
+    except ValueError as error:
+        print(f"{PROGRAM}: error: the energy comparison cannot be written: {error}", file=err)
+        return EXIT_FAILURE
+    for path, (_, output) in zip(paths, outputs, strict=True):
+        if not _write_output(texts[output], path, output, out, err):
+            return EXIT_FAILURE
+
+    for index, run in enumerate(document["runs"]):
+        found = run["estimate"]
+        if found is None:
+            print(f"run {index}: no estimate: {', '.join(reason['code'] for reason in run['reasons'])}", file=err)
+        else:
+            energy = found["per_million"]
+            print(
+                f"run {index}: {found['evidence']} estimate: {energy['value']} ({energy['low']} to {energy['high']}) "
+                f"{energy['unit']}",
+                file=err,
+            )
+    for item in document["comparisons"]:
+        reasons = ", ".join(dict.fromkeys(reason["code"] for reason in item["reasons"]))
+        print(f"run {item['run']} compared with run 0: {item['result']}{reasons and f': {reasons}'}", file=err)
+    return EXIT_SUCCESS
+
+
 def main(argv: Sequence[str] | None = None, out: TextIO | None = None, err: TextIO | None = None) -> int:
     """Run the command line and return its exit code."""
     out = out if out is not None else sys.stdout
@@ -1078,6 +1190,8 @@ def main(argv: Sequence[str] | None = None, out: TextIO | None = None, err: Text
         return _replay(arguments, arguments_list, out, err)
     if arguments.command == "compare":
         return _compare(arguments, out, err)
+    if arguments.command == "energy":
+        return _energy(arguments, out, err)
     return _select(arguments, out, err)
 
 

@@ -1,0 +1,227 @@
+{
+  "schema": "urn:opentlv:probe:schema:callgrind-profile:1",
+  "workload": {
+    "schema": "urn:opentlv:probe:schema:workload:1",
+    "name": "Fixed decode, accepted messages",
+    "digest": "sha256:5c0ffcc615f9d2724115248641987e407e46fe52fd550f35d54e181236ab33f5",
+    "definition": {
+      "operation": {
+        "standard": {
+          "ref": "urn:opentlv:corpus:standard:fixed",
+          "rules": "flat"
+        },
+        "request": {
+          "operation": "decode",
+          "strictness": "strict",
+          "view": "sequence"
+        },
+        "semantics": "Decode one message and visit every element in order. The tag and the value of each element are read and not copied."
+      },
+      "outcome": "accept",
+      "inputs": [
+        {
+          "sha256": "8eeec340a60152ff12373637204763b5d997f13ad601fbbc938182aa4e4eb220",
+          "bytes": 5,
+          "configuration": {
+            "tag": {
+              "width": 1,
+              "byte_order": "big-endian"
+            },
+            "length": {
+              "width": 1,
+              "byte_order": "big-endian"
+            }
+          },
+          "check": {
+            "check_id": "fixed.flat.000002/decode",
+            "digest": "sha256:0fdd7f6a7543f546a524a2b8f272bbd27a3d25e9807d19ca597a701af8332545"
+          }
+        },
+        {
+          "sha256": "86441ebb9933aa8e9810619e607eaaf649d4815d1b7984331598c19eca35af82",
+          "bytes": 18,
+          "configuration": {
+            "tag": {
+              "width": 2,
+              "byte_order": "big-endian"
+            },
+            "length": {
+              "width": 2,
+              "byte_order": "big-endian"
+            }
+          },
+          "check": {
+            "check_id": "fixed.flat.000003/decode",
+            "digest": "sha256:620ddbb1b649797d923e85e4693e1bc79ffb61940e18aef845ad5641a6b56604"
+          }
+        },
+        {
+          "sha256": "abb6b8fa8ad21812448d91dbf508d140718c3dbfdb5a50b85d55eed65035142f",
+          "bytes": 12,
+          "configuration": {
+            "tag": {
+              "width": 1,
+              "byte_order": "big-endian"
+            },
+            "length": {
+              "width": 1,
+              "byte_order": "big-endian"
+            }
+          },
+          "check": {
+            "check_id": "fixed.flat.000004/decode",
+            "digest": "sha256:55a669072d47aabd244086b015f8c056106f040061a41ddbe9b3852fe5b65090"
+          }
+        },
+        {
+          "sha256": "cabad8b95657986653165abb0d9057ac5041a598383581c15b41698c9306962f",
+          "bytes": 8,
+          "configuration": {
+            "tag": {
+              "width": 1,
+              "byte_order": "big-endian"
+            },
+            "length": {
+              "width": 1,
+              "byte_order": "big-endian"
+            }
+          },
+          "check": {
+            "check_id": "fixed.flat.000006/decode",
+            "digest": "sha256:205310cb073b24923f6087a0747bc0d478fd24e9e886a27a515aa58bae97fe03"
+          }
+        },
+        {
+          "sha256": "d1d9c337a76446c48af58686dc588673d5009fe11e405424dfabb9653db50276",
+          "bytes": 8,
+          "configuration": {
+            "tag": {
+              "width": 1,
+              "byte_order": "big-endian"
+            },
+            "length": {
+              "width": 1,
+              "byte_order": "big-endian"
+            }
+          },
+          "check": {
+            "check_id": "fixed.flat.000007/decode",
+            "digest": "sha256:3bb0770897e2dbc72141680257a30b6a3f1b15cbe725f5141d1214c1f32f308e"
+          }
+        }
+      ],
+      "warm_up": 1,
+      "repetitions": 100000,
+      "operations": 500000,
+      "bytes": 5100000,
+      "region": {
+        "loop": true,
+        "setup": true,
+        "result_read": false,
+        "release": true
+      }
+    }
+  },
+  "source": {
+    "run": "example-gamma-3.2",
+    "collector": {
+      "name": "example-collector",
+      "version": "1.0.0"
+    },
+    "raw_sha256": "cc5e4d93cafe8e0c30271a5b2605db16dafb9a2fac9b15f10ce99c609a5eee70",
+    "report": null
+  },
+  "implementation": {
+    "name": "Gamma",
+    "version": "3.2"
+  },
+  "build": {
+    "sha256": "67fcf05827f9d6244643cf9704626b7c6657e9cd1cc7d84eea6b5c34d40a3ad5",
+    "compiler": {
+      "name": "gcc",
+      "version": "13.3.0"
+    },
+    "options": [
+      "-O2"
+    ]
+  },
+  "platform": {
+    "architecture": "x86_64",
+    "system": "linux"
+  },
+  "valgrind": {
+    "version": "3.22.0",
+    "cache_simulation": {
+      "i1": {
+        "size": 32768,
+        "associativity": 8,
+        "line_size": 64
+      },
+      "d1": {
+        "size": 32768,
+        "associativity": 8,
+        "line_size": 64
+      },
+      "ll": {
+        "size": 8388608,
+        "associativity": 16,
+        "line_size": 64
+      },
+      "hardware_prefetch": false
+    },
+    "branch_simulation": true
+  },
+  "events": {
+    "Ir": {
+      "status": "counted",
+      "count": 8500000000
+    },
+    "Dr": {
+      "status": "not-recorded"
+    },
+    "Dw": {
+      "status": "counted",
+      "count": 450000000
+    },
+    "I1mr": {
+      "status": "counted",
+      "count": 40
+    },
+    "D1mr": {
+      "status": "counted",
+      "count": 900
+    },
+    "D1mw": {
+      "status": "counted",
+      "count": 300
+    },
+    "ILmr": {
+      "status": "counted",
+      "count": 38
+    },
+    "DLmr": {
+      "status": "counted",
+      "count": 700
+    },
+    "DLmw": {
+      "status": "counted",
+      "count": 250
+    },
+    "Bc": {
+      "status": "counted",
+      "count": 1000000000
+    },
+    "Bcm": {
+      "status": "counted",
+      "count": 9000000
+    },
+    "Bi": {
+      "status": "counted",
+      "count": 5000000
+    },
+    "Bim": {
+      "status": "counted",
+      "count": 500000
+    }
+  }
+}

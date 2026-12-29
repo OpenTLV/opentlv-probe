@@ -1,0 +1,17 @@
+# callgrind format
+version: 1
+creator: callgrind-3.22.0
+cmd: ./driver beta-2.0
+part: 1
+
+desc: I1 cache: 32768 B, 64 B, 8-way associative
+desc: D1 cache: 32768 B, 64 B, 8-way associative
+desc: LL cache: 8388608 B, 64 B, 16-way associative
+
+positions: line
+events: Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw Bc Bcm Bi Bim
+
+fn=(1) decode_region
+1 7000000000 1750000000 350000000 40 900 300 38 700 250 750000000 7500000 0 0
+
+totals: 7000000000 1750000000 350000000 40 900 300 38 700 250 750000000 7500000 0 0
