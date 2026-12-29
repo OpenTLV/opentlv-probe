@@ -153,6 +153,8 @@ opentlv-probe performance --baseline old-time.json old-heap.json --candidate new
 
 Each quantity has its own result, and too few or overlapping samples are
 `inconclusive`. Probe measures nothing itself. The
+[performance guide](docs/performance-guide.md) has examples with synthetic
+evidence and the steps to collect measurements, and the
 [performance evidence](docs/performance-evidence.md#comparing-measurements)
 specifies the results. No conformance report, verdict, or CI result depends on
 this command.
@@ -177,7 +179,7 @@ The [upgrade guide](docs/release-scoped-upgrade.md) gives the pin and digest alg
 | `tests/` | Tests and Probe-owned stub responses for the external Corpus snapshot |
 | `scripts/` | The release asset tool, which builds, verifies, and attaches the release assets; see [releasing](docs/releasing.md) |
 | `pyproject.toml` | Package metadata, the runtime dependency, and the command entry point |
-| `docs/` | The adapter protocol, [adapter isolation, continuation, and resource limits](docs/adapter-isolation.md), report, offline report reader, replay, report comparison, known-defect declaration, [workload](docs/workload.md), [energy evidence](docs/energy-evidence.md), and [performance evidence](docs/performance-evidence.md) specifications, the replay, comparison, and [energy](docs/energy-guide.md) guides, the execution boundary, contributor and release documentation, and the governance record |
+| `docs/` | The adapter protocol, [adapter isolation, continuation, and resource limits](docs/adapter-isolation.md), report, offline report reader, replay, report comparison, known-defect declaration, [workload](docs/workload.md), [energy evidence](docs/energy-evidence.md), and [performance evidence](docs/performance-evidence.md) specifications, the replay, comparison, [energy](docs/energy-guide.md), and [performance](docs/performance-guide.md) guides, the execution boundary, contributor and release documentation, and the governance record |
 | `LICENSES/` | License texts referenced by the SPDX metadata |
 | `.github/` | Workflows, including Full CI and the Release workflow, and Dependabot configuration |
 

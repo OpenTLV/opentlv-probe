@@ -1,0 +1,7 @@
+invented allocation output: beta-2.0
+sample-1 allocations=1500000 allocated_bytes=80000000 peak_live_bytes=96
+sample-2 allocations=1500000 allocated_bytes=80000000 peak_live_bytes=96
+sample-3 allocations=1500000 allocated_bytes=80000000 peak_live_bytes=96
+sample-4 allocations=1500000 allocated_bytes=80000000 peak_live_bytes=96
+sample-5 allocations=1500000 allocated_bytes=80000000 peak_live_bytes=96
+sample-6 allocations=1500000 allocated_bytes=80000000 peak_live_bytes=96

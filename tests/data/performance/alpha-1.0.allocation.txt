@@ -1,0 +1,7 @@
+invented allocation output: alpha-1.0
+sample-1 allocations=500000 allocated_bytes=32000000 peak_live_bytes=64
+sample-2 allocations=500000 allocated_bytes=32000000 peak_live_bytes=64
+sample-3 allocations=500000 allocated_bytes=32000000 peak_live_bytes=64
+sample-4 allocations=500000 allocated_bytes=32000000 peak_live_bytes=64
+sample-5 allocations=500000 allocated_bytes=32000000 peak_live_bytes=64
+sample-6 allocations=500000 allocated_bytes=32000000 peak_live_bytes=64

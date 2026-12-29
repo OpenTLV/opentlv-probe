@@ -1,0 +1,11 @@
+invented timing output: alpha-1.0-reject
+sample-1 elapsed_ns=270000000
+sample-2 elapsed_ns=272000000
+sample-3 elapsed_ns=269000000
+sample-4 elapsed_ns=271000000
+sample-5 elapsed_ns=270000000
+sample-6 elapsed_ns=273000000
+sample-7 elapsed_ns=268000000
+sample-8 elapsed_ns=270000000
+sample-9 elapsed_ns=271000000
+sample-10 elapsed_ns=269000000

@@ -1,0 +1,6 @@
+invented timing output: gamma-3.2
+sample-1 elapsed_ns=2101000000
+sample-2 elapsed_ns=2096000000
+sample-3 elapsed_ns=2108000000
+sample-4 elapsed_ns=2099000000
+sample-5 elapsed_ns=2103000000

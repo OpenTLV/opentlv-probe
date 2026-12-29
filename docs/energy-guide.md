@@ -180,6 +180,10 @@ and meets the [minimum standard](energy-evidence.md#minimum-standard), use
 `energy` without a calibration for real profiles. Renaming synthetic evidence to
 `native` is never a substitute.
 
+Time and memory of the same workload are measured in other runs, as the
+[performance guide](performance-guide.md#collect-measurements-in-testlab)
+describes. The workload digest connects them with the profiles.
+
 The command is optional. The exit code says only whether the output was written,
 so it is no gate. Conformance reports, verdicts, and the CI result do not
 depend on it.

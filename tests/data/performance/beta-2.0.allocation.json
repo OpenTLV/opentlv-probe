@@ -1,0 +1,293 @@
+{
+  "schema": "urn:opentlv:probe:schema:performance-measurement:1",
+  "evidence": "synthetic",
+  "workload": {
+    "schema": "urn:opentlv:probe:schema:workload:1",
+    "name": "Fixed decode, accepted messages",
+    "digest": "sha256:5c0ffcc615f9d2724115248641987e407e46fe52fd550f35d54e181236ab33f5",
+    "definition": {
+      "operation": {
+        "standard": {
+          "ref": "urn:opentlv:corpus:standard:fixed",
+          "rules": "flat"
+        },
+        "request": {
+          "operation": "decode",
+          "strictness": "strict",
+          "view": "sequence"
+        },
+        "semantics": "Decode one message and visit every element in order. The tag and the value of each element are read and not copied."
+      },
+      "outcome": "accept",
+      "inputs": [
+        {
+          "sha256": "8eeec340a60152ff12373637204763b5d997f13ad601fbbc938182aa4e4eb220",
+          "bytes": 5,
+          "configuration": {
+            "tag": {
+              "width": 1,
+              "byte_order": "big-endian"
+            },
+            "length": {
+              "width": 1,
+              "byte_order": "big-endian"
+            }
+          },
+          "check": {
+            "check_id": "fixed.flat.000002/decode",
+            "digest": "sha256:0fdd7f6a7543f546a524a2b8f272bbd27a3d25e9807d19ca597a701af8332545"
+          }
+        },
+        {
+          "sha256": "86441ebb9933aa8e9810619e607eaaf649d4815d1b7984331598c19eca35af82",
+          "bytes": 18,
+          "configuration": {
+            "tag": {
+              "width": 2,
+              "byte_order": "big-endian"
+            },
+            "length": {
+              "width": 2,
+              "byte_order": "big-endian"
+            }
+          },
+          "check": {
+            "check_id": "fixed.flat.000003/decode",
+            "digest": "sha256:620ddbb1b649797d923e85e4693e1bc79ffb61940e18aef845ad5641a6b56604"
+          }
+        },
+        {
+          "sha256": "abb6b8fa8ad21812448d91dbf508d140718c3dbfdb5a50b85d55eed65035142f",
+          "bytes": 12,
+          "configuration": {
+            "tag": {
+              "width": 1,
+              "byte_order": "big-endian"
+            },
+            "length": {
+              "width": 1,
+              "byte_order": "big-endian"
+            }
+          },
+          "check": {
+            "check_id": "fixed.flat.000004/decode",
+            "digest": "sha256:55a669072d47aabd244086b015f8c056106f040061a41ddbe9b3852fe5b65090"
+          }
+        },
+        {
+          "sha256": "cabad8b95657986653165abb0d9057ac5041a598383581c15b41698c9306962f",
+          "bytes": 8,
+          "configuration": {
+            "tag": {
+              "width": 1,
+              "byte_order": "big-endian"
+            },
+            "length": {
+              "width": 1,
+              "byte_order": "big-endian"
+            }
+          },
+          "check": {
+            "check_id": "fixed.flat.000006/decode",
+            "digest": "sha256:205310cb073b24923f6087a0747bc0d478fd24e9e886a27a515aa58bae97fe03"
+          }
+        },
+        {
+          "sha256": "d1d9c337a76446c48af58686dc588673d5009fe11e405424dfabb9653db50276",
+          "bytes": 8,
+          "configuration": {
+            "tag": {
+              "width": 1,
+              "byte_order": "big-endian"
+            },
+            "length": {
+              "width": 1,
+              "byte_order": "big-endian"
+            }
+          },
+          "check": {
+            "check_id": "fixed.flat.000007/decode",
+            "digest": "sha256:3bb0770897e2dbc72141680257a30b6a3f1b15cbe725f5141d1214c1f32f308e"
+          }
+        }
+      ],
+      "warm_up": 1,
+      "repetitions": 100000,
+      "operations": 500000,
+      "bytes": 5100000,
+      "region": {
+        "loop": true,
+        "setup": true,
+        "result_read": false,
+        "release": true
+      }
+    }
+  },
+  "source": {
+    "run": "example-beta-2.0-allocation",
+    "collector": {
+      "name": "example-collector",
+      "version": "1.0.0"
+    },
+    "raw_sha256": "8342c672010cd74bcc02f2e976c809c3e1519d5b3a733e450bf055f04db1d87a",
+    "report": null,
+    "selection": {
+      "snapshot_sha256": "2e30ad1ce2bd0596019718ac2a226f7b674182c43242f9c25e91e9e0e2cdae5f",
+      "excluded": [
+        {
+          "check": {
+            "check_id": "fixed.flat.000014/decode",
+            "digest": "sha256:cf30501a6b308845002e148885900ee51aacfb38c7f7f2ba3c7137a8ea6b691d"
+          },
+          "reason": "rejected messages are measured in another workload"
+        },
+        {
+          "check": {
+            "check_id": "fixed.flat.000016/decode",
+            "digest": "sha256:58db053d873d95d40e3750aba7ebac4614b3da6932e2ed2e42caf0c2333e373d"
+          },
+          "reason": "rejected messages are measured in another workload"
+        },
+        {
+          "check": {
+            "check_id": "fixed.flat.000017/decode",
+            "digest": "sha256:f6cf3637e0ebac9e97da859d6e937ef022c22f9cd7a39719d911afe192b03f29"
+          },
+          "reason": "rejected messages are measured in another workload"
+        }
+      ]
+    }
+  },
+  "implementation": {
+    "name": "Beta",
+    "version": "2.0"
+  },
+  "build": {
+    "sha256": "603114f5383bc44fb4cb5c719fba3ada9e4d67a04f26edcc5973f85c9d4ca225",
+    "compiler": {
+      "name": "gcc",
+      "version": "13.3.0"
+    },
+    "options": [
+      "-O2"
+    ]
+  },
+  "platform": {
+    "architecture": "x86_64",
+    "system": "linux"
+  },
+  "environment": {
+    "cpu": "Example CPU 1000",
+    "system_version": "6.8.0",
+    "configuration": "fixed frequency, turbo off, one core in use",
+    "runtime": [
+      {
+        "name": "glibc",
+        "version": "2.39"
+      }
+    ]
+  },
+  "kind": "allocation",
+  "method": {
+    "tool": {
+      "name": "example-heap-counter",
+      "version": "1.0.0"
+    },
+    "technique": "interposition",
+    "threads": "measuring",
+    "byte_basis": "requested",
+    "process": "fresh"
+  },
+  "samples": [
+    {
+      "id": "sample-1",
+      "allocations": {
+        "status": "counted",
+        "value": 1500000
+      },
+      "allocated_bytes": {
+        "status": "counted",
+        "value": 80000000
+      },
+      "peak_live_bytes": {
+        "status": "counted",
+        "value": 96
+      }
+    },
+    {
+      "id": "sample-2",
+      "allocations": {
+        "status": "counted",
+        "value": 1500000
+      },
+      "allocated_bytes": {
+        "status": "counted",
+        "value": 80000000
+      },
+      "peak_live_bytes": {
+        "status": "counted",
+        "value": 96
+      }
+    },
+    {
+      "id": "sample-3",
+      "allocations": {
+        "status": "counted",
+        "value": 1500000
+      },
+      "allocated_bytes": {
+        "status": "counted",
+        "value": 80000000
+      },
+      "peak_live_bytes": {
+        "status": "counted",
+        "value": 96
+      }
+    },
+    {
+      "id": "sample-4",
+      "allocations": {
+        "status": "counted",
+        "value": 1500000
+      },
+      "allocated_bytes": {
+        "status": "counted",
+        "value": 80000000
+      },
+      "peak_live_bytes": {
+        "status": "counted",
+        "value": 96
+      }
+    },
+    {
+      "id": "sample-5",
+      "allocations": {
+        "status": "counted",
+        "value": 1500000
+      },
+      "allocated_bytes": {
+        "status": "counted",
+        "value": 80000000
+      },
+      "peak_live_bytes": {
+        "status": "counted",
+        "value": 96
+      }
+    },
+    {
+      "id": "sample-6",
+      "allocations": {
+        "status": "counted",
+        "value": 1500000
+      },
+      "allocated_bytes": {
+        "status": "counted",
+        "value": 80000000
+      },
+      "peak_live_bytes": {
+        "status": "counted",
+        "value": 96
+      }
+    }
+  ]
+}

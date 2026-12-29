@@ -1,0 +1,222 @@
+{
+  "schema": "urn:opentlv:probe:schema:performance-measurement:1",
+  "evidence": "synthetic",
+  "workload": {
+    "schema": "urn:opentlv:probe:schema:workload:1",
+    "name": "Fixed decode, rejected messages",
+    "digest": "sha256:e5fa56a0a5466d1acf22bfa01fed14159717fd5f6c19667e3bbdfbe6d2447000",
+    "definition": {
+      "operation": {
+        "standard": {
+          "ref": "urn:opentlv:corpus:standard:fixed",
+          "rules": "flat"
+        },
+        "request": {
+          "operation": "decode",
+          "strictness": "strict",
+          "view": "sequence"
+        },
+        "semantics": "Decode one message until it is rejected. The elements before the error are not reported."
+      },
+      "outcome": "reject",
+      "inputs": [
+        {
+          "sha256": "cf0192804cd030beea83ada8ef0e354fa0175dec5adbeefde83e1fd4e741556b",
+          "bytes": 4,
+          "configuration": {
+            "tag": {
+              "width": 1,
+              "byte_order": "big-endian"
+            },
+            "length": {
+              "width": 1,
+              "byte_order": "big-endian"
+            }
+          },
+          "check": {
+            "check_id": "fixed.flat.000014/decode",
+            "digest": "sha256:cf30501a6b308845002e148885900ee51aacfb38c7f7f2ba3c7137a8ea6b691d"
+          }
+        },
+        {
+          "sha256": "ee54fed7b402ebb5af7971ec90f5fbda7191c55e59517b4357ed9c12238c8f36",
+          "bytes": 6,
+          "configuration": {
+            "tag": {
+              "width": 1,
+              "byte_order": "big-endian"
+            },
+            "length": {
+              "width": 1,
+              "byte_order": "big-endian"
+            }
+          },
+          "check": {
+            "check_id": "fixed.flat.000016/decode",
+            "digest": "sha256:58db053d873d95d40e3750aba7ebac4614b3da6932e2ed2e42caf0c2333e373d"
+          }
+        },
+        {
+          "sha256": "55fcf97b11bedd3445c44baa5a33c9294732d384310fe423ebe7714820f03489",
+          "bytes": 4,
+          "configuration": {
+            "tag": {
+              "width": 2,
+              "byte_order": "big-endian"
+            },
+            "length": {
+              "width": 2,
+              "byte_order": "big-endian"
+            }
+          },
+          "check": {
+            "check_id": "fixed.flat.000017/decode",
+            "digest": "sha256:f6cf3637e0ebac9e97da859d6e937ef022c22f9cd7a39719d911afe192b03f29"
+          }
+        }
+      ],
+      "warm_up": 1,
+      "repetitions": 100000,
+      "operations": 300000,
+      "bytes": 1400000,
+      "region": {
+        "loop": true,
+        "setup": true,
+        "result_read": false,
+        "release": true
+      }
+    }
+  },
+  "source": {
+    "run": "example-alpha-1.0-reject-timing",
+    "collector": {
+      "name": "example-collector",
+      "version": "1.0.0"
+    },
+    "raw_sha256": "ed7de5e983f6f6e98ba6bbde5d28209509ad970e0d4150754638e585a2883510",
+    "report": null,
+    "selection": {
+      "snapshot_sha256": "2e30ad1ce2bd0596019718ac2a226f7b674182c43242f9c25e91e9e0e2cdae5f",
+      "excluded": [
+        {
+          "check": {
+            "check_id": "fixed.flat.000002/decode",
+            "digest": "sha256:0fdd7f6a7543f546a524a2b8f272bbd27a3d25e9807d19ca597a701af8332545"
+          },
+          "reason": "accepted messages are measured in another workload"
+        },
+        {
+          "check": {
+            "check_id": "fixed.flat.000003/decode",
+            "digest": "sha256:620ddbb1b649797d923e85e4693e1bc79ffb61940e18aef845ad5641a6b56604"
+          },
+          "reason": "accepted messages are measured in another workload"
+        },
+        {
+          "check": {
+            "check_id": "fixed.flat.000004/decode",
+            "digest": "sha256:55a669072d47aabd244086b015f8c056106f040061a41ddbe9b3852fe5b65090"
+          },
+          "reason": "accepted messages are measured in another workload"
+        },
+        {
+          "check": {
+            "check_id": "fixed.flat.000006/decode",
+            "digest": "sha256:205310cb073b24923f6087a0747bc0d478fd24e9e886a27a515aa58bae97fe03"
+          },
+          "reason": "accepted messages are measured in another workload"
+        },
+        {
+          "check": {
+            "check_id": "fixed.flat.000007/decode",
+            "digest": "sha256:3bb0770897e2dbc72141680257a30b6a3f1b15cbe725f5141d1214c1f32f308e"
+          },
+          "reason": "accepted messages are measured in another workload"
+        }
+      ]
+    }
+  },
+  "implementation": {
+    "name": "Alpha",
+    "version": "1.0"
+  },
+  "build": {
+    "sha256": "15cb4fdf9a6841cf50aaac07f4e2ce320a99f190c24937923c8b856cab057f12",
+    "compiler": {
+      "name": "gcc",
+      "version": "13.3.0"
+    },
+    "options": [
+      "-O2"
+    ]
+  },
+  "platform": {
+    "architecture": "x86_64",
+    "system": "linux"
+  },
+  "environment": {
+    "cpu": "Example CPU 1000",
+    "system_version": "6.8.0",
+    "configuration": "fixed frequency, turbo off, one core in use",
+    "runtime": [
+      {
+        "name": "glibc",
+        "version": "2.39"
+      }
+    ]
+  },
+  "kind": "timing",
+  "method": {
+    "tool": {
+      "name": "example-timer",
+      "version": "1.0.0"
+    },
+    "clock": {
+      "name": "CLOCK_MONOTONIC",
+      "resolution_ns": 1
+    },
+    "process": "fresh"
+  },
+  "samples": [
+    {
+      "id": "sample-1",
+      "elapsed_ns": 270000000
+    },
+    {
+      "id": "sample-2",
+      "elapsed_ns": 272000000
+    },
+    {
+      "id": "sample-3",
+      "elapsed_ns": 269000000
+    },
+    {
+      "id": "sample-4",
+      "elapsed_ns": 271000000
+    },
+    {
+      "id": "sample-5",
+      "elapsed_ns": 270000000
+    },
+    {
+      "id": "sample-6",
+      "elapsed_ns": 273000000
+    },
+    {
+      "id": "sample-7",
+      "elapsed_ns": 268000000
+    },
+    {
+      "id": "sample-8",
+      "elapsed_ns": 270000000
+    },
+    {
+      "id": "sample-9",
+      "elapsed_ns": 271000000
+    },
+    {
+      "id": "sample-10",
+      "elapsed_ns": 269000000
+    }
+  ]
+}

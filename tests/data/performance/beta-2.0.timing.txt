@@ -1,0 +1,11 @@
+invented timing output: beta-2.0
+sample-1 elapsed_ns=1801000000
+sample-2 elapsed_ns=1796000000
+sample-3 elapsed_ns=1808000000
+sample-4 elapsed_ns=1799000000
+sample-5 elapsed_ns=2640000000
+sample-6 elapsed_ns=1803000000
+sample-7 elapsed_ns=1794000000
+sample-8 elapsed_ns=1800000000
+sample-9 elapsed_ns=1805000000
+sample-10 elapsed_ns=1798000000
