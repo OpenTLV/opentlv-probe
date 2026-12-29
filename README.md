@@ -361,12 +361,12 @@ imports or runs Corpus contributor tools.
 
 | Path | Contents |
 | --- | --- |
-| `src/opentlv_probe/` | The Probe package: command-line interface, snapshot boundary, loader, digest, lifecycle projection, selection, support decisions, adapter protocol records, bounded adapter execution in one or more sessions, evaluation, known-defect declarations and their matching, the CI policy, reports, the offline report reader with its views, the verification of recorded evidence, the replay of a recorded run, and the comparison of saved reports |
+| `src/opentlv_probe/` | The Probe package: command-line interface, snapshot boundary, loader, digest, lifecycle projection, selection, support decisions, adapter protocol records, bounded adapter execution in one or more sessions, evaluation, known-defect declarations and their matching, the CI policy, reports, the offline report reader with its views, the verification of recorded evidence, the replay of a recorded run, the comparison of saved reports, and the reader of [Callgrind profiles](docs/energy-evidence.md#reading-profiles), which no command uses yet |
 | `src/opentlv_probe/protocol/` | The JSON Schemas and example transcripts of the [adapter protocol] |
 | `src/opentlv_probe/report/` | The JSON Schemas of the [report](docs/report.md) versions |
 | `src/opentlv_probe/comparison/` | The JSON Schema of the [report comparison](docs/report-comparison.md#comparison-artifact) |
 | `src/opentlv_probe/declarations/` | The JSON Schema and examples of the [known-defect declaration contract] |
-| `src/opentlv_probe/companion/` | The JSON Schemas and examples of the [measured workload](docs/workload.md) and of the [Callgrind profile and energy calibration](docs/energy-evidence.md), which no command uses yet |
+| `src/opentlv_probe/companion/` | The JSON Schemas and examples of the [measured workload](docs/workload.md) and of the [Callgrind profile and energy calibration](docs/energy-evidence.md) |
 | `tests/` | Tests and Probe-owned stub responses for the external Corpus snapshot |
 | `scripts/` | The release asset tool, which builds, verifies, and attaches the release assets; see [releasing](docs/releasing.md) |
 | `pyproject.toml` | Package metadata, the runtime dependency, and the command entry point |

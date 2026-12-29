@@ -28,9 +28,10 @@ interpreted as described in [RFC 2119].
 
 ## Status
 
-The schema and the examples are published with the package. Probe does not read
-workloads yet; [#94] implements the reader. No report, command, or exit code
-changes.
+The schema and the examples are published with the package. The function
+`read_workload` of the module `opentlv_probe.workload` checks the
+[rules](#valid-workloads) ([#94]). No command uses it yet, and no report or exit
+code depends on it.
 
 | File | Content |
 | --- | --- |
@@ -126,6 +127,9 @@ A reader checks these rules in this order. The first that fails gives the code.
 A diagnostic has the code, the RFC 6901 JSON Pointer of the contradiction, and a
 message. The code and the pointer are stable, and the message is not. A schema
 can refuse several values. The pointer then names one of them.
+
+Probe reads at most 16 MiB and refuses a larger document with `workload.size`.
+This is a limit of the reader, not of the contract.
 
 A workload without operations is refused, so no value per operation is ever
 divided by zero.

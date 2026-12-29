@@ -74,7 +74,8 @@ _UNSAFE = re.compile(
 # Text ------------------------------------------------------------------------
 
 
-def _escape(text: str) -> str:
+def escape(text: str) -> str:
+    """Return a text with every character escaped that could control a terminal or the layout."""
     return _UNSAFE.sub(lambda match: f"\\u{ord(match.group()):04x}", text)
 
 
@@ -85,7 +86,7 @@ def json_text(value: JsonValue) -> str:
     characters that change the direction or the layout of text, are escaped.
     """
     # Outside of strings, JSON text never contains a character that needs an escape.
-    return _escape(json.dumps(value, ensure_ascii=False, sort_keys=True))
+    return escape(json.dumps(value, ensure_ascii=False, sort_keys=True))
 
 
 def _brief(text: str) -> str:
@@ -106,7 +107,7 @@ def pointer(path: Path) -> str:
     """Return the RFC 6901 JSON Pointer of a path, or `(document)` for the whole document."""
     if not path:
         return "(document)"
-    return _escape("".join("/" + str(part).replace("~", "~0").replace("/", "~1") for part in path))
+    return escape("".join("/" + str(part).replace("~", "~0").replace("/", "~1") for part in path))
 
 
 def _word(value: str | int | None) -> str:
@@ -180,7 +181,7 @@ def _read(data: bytes) -> tuple[ReadStatus, dict[str, Any] | None, list[Diagnost
     try:
         value = parse(data)
     except StrictJsonError as error:
-        return ReadStatus.INVALID, None, [_json_diagnostic(error)]
+        return ReadStatus.INVALID, None, [json_diagnostic(error)]
 
     if not isinstance(value, dict) or "schema" not in value:
         message = "the document is not an object with a report schema identity in its member schema"
@@ -195,7 +196,7 @@ def _read(data: bytes) -> tuple[ReadStatus, dict[str, Any] | None, list[Diagnost
     violation = schema_violation(identity, value)
     if violation is not None:
         location = pointer(tuple(violation.absolute_path))
-        return ReadStatus.INVALID, None, [Diagnostic("report.schema", _escape(shorten(violation.message)), location)]
+        return ReadStatus.INVALID, None, [Diagnostic("report.schema", escape(shorten(violation.message)), location)]
 
     document = cast(dict[str, Any], value)
     unsupported = [
@@ -215,7 +216,8 @@ def _read(data: bytes) -> tuple[ReadStatus, dict[str, Any] | None, list[Diagnost
     return ReadStatus.VALID, document, []
 
 
-def _json_diagnostic(error: StrictJsonError) -> Diagnostic:
+def json_diagnostic(error: StrictJsonError, document: str = "a report") -> Diagnostic:
+    """Return the diagnostic of a document that is not strict JSON. `document` names its kind."""
     message = error.message
     location = None
     if error.position is not None:
@@ -225,8 +227,8 @@ def _json_diagnostic(error: StrictJsonError) -> Diagnostic:
     elif error.member is not None:
         message = f"duplicate member name {_brief(error.member)}"
     elif error.code == "json.encoding":
-        message += "; a report is UTF-8, so a shell may have converted the file when it redirected the output"
-    return Diagnostic(error.code, _escape(shorten(message)), location)
+        message += f"; {document} is UTF-8, so a shell may have converted the file when it redirected the output"
+    return Diagnostic(error.code, escape(shorten(message)), location)
 
 
 def _unsupported_protocols(document: dict[str, Any]) -> Iterator[tuple[int, Path, int]]:
@@ -1129,7 +1131,7 @@ class _Rules:
         for path, message in reference_errors(self.document):  # 1
             if path not in reported:
                 reported.add(path)
-                self._add(code, path, self._named(path, _escape(message)))
+                self._add(code, path, self._named(path, escape(message)))
         declarations = recorded_declarations(self.document)
         keys: dict[tuple[str, str], int] = {}
         for index, declared in enumerate(declarations):  # 2
