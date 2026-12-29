@@ -18,7 +18,8 @@ from Probe. Parameters:
   a subject gets that response; any other request gets the default
   acceptance, or a bad-request response in scripted mode. Tests inject
   observations this way without any format logic in the stub.
-- `size=N`: the number of bytes for the flood and overlong modes.
+- `size=N`: the number of bytes for the flood and overlong modes, and of
+  MiB for the allocation modes.
 - `after=N`: answer the first N requests normally before the mode applies.
 """
 
@@ -26,6 +27,7 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import subprocess
 import sys
 import threading
@@ -49,6 +51,13 @@ HANDSHAKE = {
     "limits": {"complete": False, "known": [{"id": "value-length", "description": "Values up to 255 octets"}]},
 }
 FOREVER = 3600
+
+
+def spin() -> None:
+    """Use CPU time until a limit ends the process. The bound protects a run without a limit."""
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
+        pass
 
 
 def main() -> None:
@@ -88,6 +97,8 @@ def main() -> None:
         sys.exit(3)
     if mode == "slow-handshake":
         time.sleep(FOREVER)
+    if mode == "spin-handshake":
+        spin()
     if mode == "banner":
         stdout.write(b"stub-adapter 0 starting\n")
     if mode == "close-stdin":
@@ -163,6 +174,24 @@ def main() -> None:
             time.sleep(FOREVER)
         elif mode == "hang":
             time.sleep(FOREVER)
+        elif mode == "spin":
+            spin()
+        elif mode == "spin-ignoring-signal":
+            signal.signal(signal.SIGXCPU, signal.SIG_IGN)
+            spin()
+        elif mode == "spin-child":
+            # The adapter itself only waits, and answers when the child has ended.
+            subprocess.run([sys.executable, "-I", "-c", "while True: pass"], stdin=subprocess.DEVNULL)
+        elif mode == "raise-signal":
+            os.kill(os.getpid(), int(parameters["signal"]))
+            time.sleep(FOREVER)
+        elif mode == "allocate":
+            bytearray(size * 1024 * 1024)
+        elif mode == "allocate-and-answer":
+            try:
+                bytearray(size * 1024 * 1024)
+            except MemoryError:
+                response = {"type": "response", "id": request["id"], "status": "bad-request", "detail": "no memory"}
         elif mode == "overlong":
             stdout.write(b'{"type": "response",' + b" " * size + b"}\n")
             stdout.flush()
@@ -189,6 +218,8 @@ def main() -> None:
 
     if mode == "ignore-eof":
         time.sleep(FOREVER)
+    if mode == "spin-exit":
+        spin()
     if mode == "trailing-output":
         write({"type": "response", "id": "late", "status": "bad-request"})
     if mode == "exit-nonzero":

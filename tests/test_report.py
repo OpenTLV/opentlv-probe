@@ -96,6 +96,10 @@ ADDED = {
 # The members that report version 3 adds to version 2.
 ADDED_3 = {"document": (), "implementation": ("groups", "not_judged"), "counts": (), "check": ("standard",)}
 
+# Only sessions with resource controls can end in `resource-limit`, and
+# these report versions have no place for the evidence of such a limit.
+RECORDED_STATUSES = [status.value for status in ExecutionStatus if status is not ExecutionStatus.RESOURCE_LIMIT]
+
 
 def declaration(
     check: Check,
@@ -820,7 +824,7 @@ class SchemaTest(unittest.TestCase):
     def test_statuses_and_verdicts_match_the_engine(self) -> None:
         schema = json.loads(SCHEMA_FILE.read_text(encoding="utf-8"))
         check = schema["$defs"]["check"]["properties"]
-        self.assertEqual(check["execution"]["properties"]["status"]["enum"], [status.value for status in ExecutionStatus])
+        self.assertEqual(check["execution"]["properties"]["status"]["enum"], RECORDED_STATUSES)
         self.assertEqual(
             schema["$defs"]["session"]["properties"]["status"]["enum"], [status.value for status in SessionStatus]
         )
@@ -836,7 +840,7 @@ class SchemaTest(unittest.TestCase):
         schema = read_schema(SCHEMA_FILE_2)
         definitions = schema["$defs"]
         check = definitions["check"]["properties"]
-        self.assertEqual(check["execution"]["properties"]["status"]["enum"], [status.value for status in ExecutionStatus])
+        self.assertEqual(check["execution"]["properties"]["status"]["enum"], RECORDED_STATUSES)
         self.assertEqual(definitions["session"]["properties"]["status"]["enum"], [status.value for status in SessionStatus])
         self.assertEqual(
             schema["properties"]["ci"]["properties"]["reasons"]["items"]["enum"], [reason.value for reason in CiReason]
