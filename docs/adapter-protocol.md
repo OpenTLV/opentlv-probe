@@ -444,8 +444,8 @@ affects the exit code.
   members or meaning of a record, including a new optional member, needs a
   new protocol version. A published version is not changed once a Probe
   release supports it.
-- **Published protocol.** Probe first shipped version 2 in `v0.1.0-rc.1`.
-  An adapter can pin the schemas and example transcripts to that tag.
+- **Toolchain pin.** Use the [tested Probe revision](release-scoped-upgrade.md)
+  to obtain protocol 2 schemas, transcripts and the asymmetric-width example.
 - **Domains.** The members of `configuration`, `input`, and an accepted
   observation belong to the Corpus format that `standard.ref` names. A new
   domain or format needs no new protocol version, and a new protocol

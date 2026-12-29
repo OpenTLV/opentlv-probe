@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Breaking Changes
 
-- Run against the release-scoped Corpus with protocol 2 request declarations, snapshot-bound evidence and report versions 5 and 6. The [upgrade guide](docs/release-scoped-upgrade.md) gives the Corpus pin, validation and the toolchain for saved results. Tested pair: Probe `4e5bf82a6d51334c2607b95ed1d46e794321b775` and Corpus `44a0a7e36f51ed8c184e5421658b55aca58b0a82`. For published numbered runs use Probe v0.1.0 and Corpus v0.2.0. (#83)
+- Run against the release-scoped Corpus with protocol 2 request declarations, snapshot-bound evidence and report versions 5 and 6. The [upgrade guide](docs/release-scoped-upgrade.md) gives the Corpus pin, validation and the toolchain for saved results. Tested pair: Probe `cba714360db4924fa74be01b165f2cb7be41b165` and Corpus `44a0a7e36f51ed8c184e5421658b55aca58b0a82`. For published numbered runs use Probe v0.1.0 and Corpus v0.2.0. (#83)
 
 ### Added
 

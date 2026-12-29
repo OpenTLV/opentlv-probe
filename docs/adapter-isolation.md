@@ -706,16 +706,12 @@ would be `true`, `sessions` would be empty, and the stop reason would be
 - **Default.** A command without the new options keeps its one session, its
   report version, and its exit codes. The status `resource-limit`, the stop
   reasons, and the confirmation of the cleanup never appear in version 5.
-- **Adapter protocol.** Version 1 does not change, and an adapter needs no
-  change: it already has to accept requests in any order and in more than one
-  process. It learns neither the mode nor the limits.
-- **Report version 5.** Their schemas, rules, and meaning do not change.
-- **Corpus contract.** Nothing here depends on editions or on the numbering of
-  Corpus schemas. [#83] changes the handshake, the grouping, and the report for
-  the release-versioned Corpus. It can land before or after this work: the
-  comparison of handshakes covers whole records, and the members of
-  [session evidence](#session-evidence) are separate from those that [#83]
-  revises. Only the report version number has to be coordinated.
+- **Adapter protocol.** Each process negotiates protocol 2. A restarted
+  process must return the same complete handshake, including each request's
+  configuration schema and capabilities.
+- **Corpus contract.** Reports 5 and 6 use the same release-scoped snapshot
+  pin and request descriptors ([#83]). Version 6 adds the session controls,
+  restart history and [session evidence](#session-evidence).
 
 [#52]: https://github.com/OpenTLV/opentlv-probe/issues/52
 [#83]: https://github.com/OpenTLV/opentlv-probe/issues/83

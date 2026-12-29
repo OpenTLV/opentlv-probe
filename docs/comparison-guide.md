@@ -151,7 +151,7 @@ comparison: different; reasons: definition-changed, check-missing, ci-differs
 
 ## No shared check
 
-Gamma declares support for the edition, but reports a limit for every request:
+Gamma declares support for the selected requests, but reports a limit for every request:
 
 ```sh
 opentlv-probe compare --peers tests/data/comparisons/workflows/alpha-1-linux.json tests/data/comparisons/workflows/gamma-linux.json --json nothing.json --markdown nothing.md

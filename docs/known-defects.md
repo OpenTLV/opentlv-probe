@@ -47,7 +47,7 @@ the evidence:
 - Only a reviewed declaration tolerates a finding. Execution errors,
   unsupported checks, and zero judged checks are never tolerated.
 
-The contract is generic. It depends on no domain, no Corpus edition, no
+The contract is generic. It depends on no domain, no particular Corpus release, no
 issue tracker, and no hosting service. A finding reference is an opaque
 string, and Probe never resolves it or contacts anything. Probe reads
 declarations offline, and nothing in a declaration is sent to an adapter.
@@ -308,6 +308,7 @@ Probe decides each declaration in scope from its check, in this order:
 | Outcome | Condition |
 | --- | --- |
 | `stale`, cause `digest-changed` | `digest` differs from the verified current definition digest of the check |
+| `stale`, cause `binding-changed` | The definition digest matches, but the snapshot content hash or full request descriptor differs |
 | `missing-evidence` | The check is not judged: its verdict is `unsupported`, `not-applicable`, or `error` |
 | `stale`, cause `passed` | The verdict is `pass`: the declared defect is no longer observed |
 | `matched` | The verdict is `fail`, and the canonical observation equals the declared one |
@@ -424,7 +425,8 @@ publication its security policy does not yet permit.
 ## Examples
 
 The examples use the fictitious `example-library`, the Corpus example
-cases, and their published definition digests.
+cases, and their published definition digests. Their snapshot hash binds
+them to the test fixture that contains those cases.
 
 | Example | Shows |
 | --- | --- |
@@ -436,7 +438,7 @@ Each invalid example breaks one rule:
 
 | Example | Code | Rule |
 | --- | --- | --- |
-| `unsupported-version.json` | `known-defects.unsupported` | Version 2 is not read |
+| `unsupported-version.json` | `known-defects.unsupported` | Version 1 is unsupported |
 | `duplicate.json` | `known-defects.duplicate` | A declaration is repeated with its members in another order |
 | `conflict-observation.json` | `known-defects.conflict` | Two observations for one implementation and check |
 | `conflict-finding.json` | `known-defects.conflict` | Two findings for one implementation and check |
