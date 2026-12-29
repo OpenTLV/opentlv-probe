@@ -28,7 +28,7 @@ from typing import Any, NamedTuple
 
 from jsonschema import Draft202012Validator
 
-from helpers import INSTALLED_CLI, SNAPSHOT
+from helpers import INSTALLED_CLI, PINNED
 
 from opentlv_probe import report_error
 
@@ -43,8 +43,8 @@ DECLARATIONS = DATA / "known-defects.json"
 PASSING = DATA / "phase-1-responses.json"
 """The phase 1 observations, which pass every check."""
 
-REPORT_1 = "urn:opentlv:probe:schema:report:1"
-REPORT_2 = "urn:opentlv:probe:schema:report:2"
+REPORT_1 = "urn:opentlv:probe:schema:report:5"
+REPORT_2 = "urn:opentlv:probe:schema:report:5"
 DECLARED = {"fixed.flat.000003/decode": 0, "fixed.flat.000005/decode": 1, "fixed.flat.000016/decode": 2}
 """The checks with a synthetic mismatch and the index of their declaration."""
 CHECK_IDS = [f"fixed.flat.{serial:06d}/decode" for serial in range(1, 19)]
@@ -57,7 +57,7 @@ def validator(version: int) -> Draft202012Validator:
     return Draft202012Validator(json.loads(schema.read_bytes()), format_checker=Draft202012Validator.FORMAT_CHECKER)
 
 
-VALIDATORS = {REPORT_1: validator(1), REPORT_2: validator(2)}
+VALIDATORS = {REPORT_1: validator(5)}
 
 
 class Run(NamedTuple):
@@ -68,7 +68,8 @@ class Run(NamedTuple):
 
 
 def load(path: Path) -> Any:
-    return json.loads(path.read_bytes())
+    value = json.loads(path.read_bytes())
+    return value
 
 
 class KnownDefectCliTest(unittest.TestCase):
@@ -105,7 +106,7 @@ class KnownDefectCliTest(unittest.TestCase):
         record = self.directory / "stdin.jsonl"
         declared = () if known_defects is None else ("--known-defects", str(known_defects))
         stub = [PYTHON, "-I", str(STUB), mode, f"responses={responses}", f"record={record}"]
-        args = ["run", "--corpus", str(SNAPSHOT), "--report", str(report), *options, *declared, "--", *stub]
+        args = ["run", "--corpus", str(PINNED), "--report", str(report), *(arg for name in CHECK_IDS for arg in ("--case", name.split("/")[0])), *options, *declared, "--", *stub]
         run = subprocess.run([INSTALLED_CLI, *args], cwd=self.directory, capture_output=True, text=True, timeout=90)
         document = load(report)
         wire = record.read_bytes()
@@ -138,7 +139,7 @@ class KnownDefectCliTest(unittest.TestCase):
 
         recorded = declared.report["known_defects"]
         self.assertEqual(recorded["path"], str(known_defects))
-        self.assertEqual(recorded["schema"], "urn:opentlv:probe:schema:known-defects:1")
+        self.assertEqual(recorded["schema"], "urn:opentlv:probe:schema:known-defects:2")
         self.assertEqual(recorded["sha256"], hashlib.sha256(known_defects.read_bytes()).hexdigest())
         self.assertEqual(recorded["declarations"], load(known_defects)["declarations"])
         for name in ("corpus", "selection"):
@@ -147,10 +148,10 @@ class KnownDefectCliTest(unittest.TestCase):
             for name in ("adapter", "implementation", "command", "session", "handshake"):
                 self.assertEqual(old[name], new[name])
             counts = {name: value for name, value in new["counts"].items() if name not in ("known", "unresolved")}
-            self.assertEqual(old["counts"], counts)
+            self.assertEqual({name: old["counts"][name] for name in counts}, counts)
             for before, after in zip(old["checks"], new["checks"], strict=True):
                 self.assertEqual(
-                    {name: value for name, value in before.items() if name != "disposition"},
+                    {name: value for name, value in before.items() if name not in ("disposition", "declaration")},
                     {name: value for name, value in after.items() if name not in ("disposition", "declaration")},
                 )
         return plain, declared

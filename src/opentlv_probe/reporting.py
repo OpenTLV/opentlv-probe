@@ -10,26 +10,8 @@ keeps five results apart: the execution status, the conformance verdict,
 the reason match, the finding disposition, and, for the whole report, the
 CI result. `docs/report.md` specifies the report.
 
-Without known-defect declarations, `build_report` writes report version 1,
-`urn:opentlv:probe:schema:report:1`, exactly as before: every finding is
-unresolved. With a known-defect document, even one without declarations,
-it writes report version 2, `urn:opentlv:probe:schema:report:2`, which
-adds the declarations, the outcome of each declaration in each session,
-the declaration in scope for each check, and the `known` disposition. The
-evidence of every check is the same in both versions.
-
-On request, it writes report version 3, `urn:opentlv:probe:schema:report:3`,
-with or without a known-defect document. Version 3 adds the edition and the
-rule set of each check, the counts of each combination of edition, rule
-set, and request, and the combinations without a judged check. The
-combinations come only from the checks; Probe knows none of them.
-
-A test execution in several sessions, which `isolation` runs, needs report
-version 4, `urn:opentlv:probe:schema:report:4`. It has the evidence of
-every session, the session of each check, the reason why the execution
-stopped, and the resource limits, with one evaluation, one match of the
-declarations, and one set of counts over all sessions. Exit code 2,
-command-line misuse, never produces a report.
+Version 5 records the Corpus snapshot, selected requests and group totals.
+Version 6 also records isolated or restarted sessions.
 """
 
 from __future__ import annotations
@@ -51,6 +33,7 @@ from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError, best_match
 from referencing import Registry
 
+from .canonical import canonicalize
 from .adapter import Identity
 from .evaluation import MISSING, Difference, Disposition, Verdict, expectation
 from .execution import SessionResult
@@ -66,19 +49,13 @@ from .session import ExecutionControls, ExecutionStatus, StreamCapture
 from .snapshot import LOG_PATHS, REGISTRY_PATH, Snapshot
 from .strictjson import JsonValue
 
-REPORT_SCHEMA = "urn:opentlv:probe:schema:report:1"
-"""The schema identity of a report without known-defect declarations."""
+GROUPED_REPORT_SCHEMA = "urn:opentlv:probe:schema:report:5"
+"""The schema identity of a report with the results of each format and request."""
 
-KNOWN_DEFECTS_REPORT_SCHEMA = "urn:opentlv:probe:schema:report:2"
-"""The schema identity of a report with a known-defect document."""
-
-GROUPED_REPORT_SCHEMA = "urn:opentlv:probe:schema:report:3"
-"""The schema identity of a report with the results of each edition and request."""
-
-SESSIONS_REPORT_SCHEMA = "urn:opentlv:probe:schema:report:4"
+SESSIONS_REPORT_SCHEMA = "urn:opentlv:probe:schema:report:6"
 """The schema identity of a report with the evidence of several sessions of one test execution."""
 
-REPORT_SCHEMAS = (REPORT_SCHEMA, KNOWN_DEFECTS_REPORT_SCHEMA, GROUPED_REPORT_SCHEMA, SESSIONS_REPORT_SCHEMA)
+REPORT_SCHEMAS = (GROUPED_REPORT_SCHEMA, SESSIONS_REPORT_SCHEMA)
 """The schema identities of the reports that Probe writes, in version order."""
 
 _SCHEMAS = files("opentlv_probe") / "report" / "schemas"
@@ -90,7 +67,7 @@ class Report:
 
     `reasons` lists every condition found, in the order of `CiReason`,
     also those that the precedence of `result` hides. `groups` has, for
-    each session, the counts of each combination of edition, rule set, and
+    each session, the counts of each combination of format, rule set, and
     request, in the form of report version 3, or of version 4 for a
     `document` of that version.
     """
@@ -141,8 +118,25 @@ def report_error(document: JsonValue) -> str | None:
         pointer = "".join(f"/{part}" for part in error.absolute_path) or "/"
         return f"{pointer}: {shorten(error.message)}"
     checked = cast(dict[str, Any], document)
+    if problem := snapshot_error(checked["corpus"]):
+        return problem
     for path, message in chain(reference_errors(checked), group_errors(checked)):
         return "".join(f"/{part}" for part in path) + f": {message}"
+    return None
+
+
+def snapshot_error(corpus: dict[str, Any]) -> str | None:
+    pin = corpus["snapshot"]
+    if pin is None:
+        return "usable snapshot requires a content pin" if corpus["usable"] else None
+    files = {item["path"]: item["sha256"] for item in corpus["files"]}
+    required = {REGISTRY_PATH, *LOG_PATHS.values(), *(f"schemas/{name}.schema.json" for name in ("registry", "lifecycle", "case"))}
+    if not required.issubset(files) or len(files) != len(corpus["files"]) or None in files.values():
+        return "incomplete or duplicated snapshot manifest"
+    if hashlib.sha256(canonicalize(files).encode("utf-8")).hexdigest() != pin["sha256"]:
+        return "snapshot content digest differs from its manifest"
+    if pin["release"] and not pin["commit"]:
+        return "a release pin requires its commit"
     return None
 
 
@@ -158,8 +152,6 @@ def reference_errors(document: dict[str, Any]) -> Iterator[tuple[tuple[str | int
     Each item has the path of the record in the document and a message.
     Version 1 has no declarations and so no references.
     """
-    if document["schema"] == REPORT_SCHEMA:
-        return
     declarations = recorded_declarations(document)
     for number, implementation in enumerate(document["implementations"]):
         base = ("implementations", number)
@@ -421,6 +413,8 @@ def declaration_record(declaration: KnownDefect) -> dict[str, JsonValue]:
         "implementation": identity_record(declaration.implementation),
         "check_id": declaration.check_id,
         "digest": declaration.digest,
+        "snapshot_sha256": declaration.snapshot_sha256,
+        "descriptor": list(declaration.descriptor),
         "observation": declaration.observation,
         "review": review,
         "required": declaration.required,
@@ -437,7 +431,7 @@ def _known_defects(known_defects: KnownDefects, path: str | None) -> dict[str, J
 
 
 def _groups(assessed: SessionAssessment, checks: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Return the counts of each combination of edition, rule set, and request of a session."""
+    """Return the counts of each combination of format, rule set, and request of a session."""
     keys = []
     for item in assessed.checks:
         check = item.execution.check
@@ -589,33 +583,18 @@ def build_report(
     and `command` the command line that ran Probe, if any; both are
     reproduction information.
 
-    Without `known_defects`, the report has version 1 and every finding is
-    unresolved. With a document from `load_known_defects`, the report has
-    version 2, and each session matches its declarations; then
-    `known_defects_path` is the document path as given, if any.
-
-    With `report_version` 3, the report has version 3 in both cases, and
-    records the results of each edition and request. Raises `ValueError`
-    for version 1 or 2, because `known_defects` decides between them.
-
-    With `report_version` 4, the report records executions in any number of
-    sessions. It needs the results of `execute_sessions` instead of those of
-    `execute`, and the other versions have no place for them; `ValueError`
-    refuses any other combination.
+    Version 5 records one process per implementation. Version 6 records
+    the isolation and continuation evidence from execute_sessions.
     """
-    if report_version not in (None, 3, 4):
+    if report_version not in (None, 5, 6):
         raise ValueError(f"report version {report_version} cannot be requested")
-    if any(isinstance(session, ExecutionResult) != (report_version == 4) for session in sessions):
-        raise ValueError("report version 4 records the results of execute_sessions, and every other one of execute")
-    grouped = report_version is not None
-    schema = SESSIONS_REPORT_SCHEMA if report_version == 4 else GROUPED_REPORT_SCHEMA
-    if not grouped:
-        schema = REPORT_SCHEMA if known_defects is None else KNOWN_DEFECTS_REPORT_SCHEMA
+    if any(isinstance(session, ExecutionResult) != (report_version == 6) for session in sessions):
+        raise ValueError("report version 6 requires execute_sessions; version 5 requires execute")
+    grouped = True
+    schema = SESSIONS_REPORT_SCHEMA if report_version == 6 else GROUPED_REPORT_SCHEMA
     declarations = known_defects.declarations if known_defects is not None else ()
     assessment = assess(snapshot, selection, sessions, declarations)
-    indexes = None
-    if schema != REPORT_SCHEMA:
-        indexes = {declaration.key: index for index, declaration in enumerate(declarations)}
+    indexes = {declaration.key: index for index, declaration in enumerate(declarations)}
     selected = len(selection.checks) if selection is not None else 0
     sessions_ = [_implementation(item, snapshot, indexes, grouped) for item in assessment.sessions]
     implementations: list[JsonValue] = [record for record, _ in sessions_]
@@ -636,12 +615,16 @@ def build_report(
             "collection": snapshot.collection.value,
             "conformance_evidence": snapshot.collection is Collection.CONFORMANCE,
             "usable": snapshot.usable,
-            "files": [file_record(snapshot, REGISTRY_PATH), file_record(snapshot, LOG_PATHS[snapshot.collection])],
+            "snapshot": snapshot.inputs.source if snapshot.inputs else None,
+            "files": [
+                {"path": path, "sha256": digest} for path, digest in snapshot.inputs.hashes.items()
+            ] if snapshot.inputs else [file_record(snapshot, REGISTRY_PATH), file_record(snapshot, LOG_PATHS[snapshot.collection])],
             "defects": [_defect(defect) for defect in snapshot.defects],
         },
         "selection": {
             "cases": sorted(policy.case_ids),
             "include_deprecated": policy.include_deprecated,
+            "requests": [list(key) for key in sorted(policy.requests)],
             "checks": selected,
             "excluded": []
             if selection is None

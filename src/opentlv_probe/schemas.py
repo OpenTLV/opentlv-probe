@@ -3,8 +3,8 @@
 
 """Offline resolution and application of the snapshot's JSON Schemas.
 
-A schema identity `urn:opentlv:corpus:schema:<name>:<version>` resolves to
-the file `schemas/<name>-<version>.schema.json` of the same snapshot, whose
+A schema identity `urn:opentlv:corpus:schema:<name>` resolves to
+the file `schemas/<name>.schema.json` of the same snapshot, whose
 `$id` must be the identity. Schemas use JSON Schema Draft 2020-12 and must
 be self-contained: a reference that leaves the schema is refused, so
 validation never reads another file or the network. Schema files are read
@@ -14,6 +14,7 @@ only inside the snapshot boundary that `paths` defines.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
@@ -27,7 +28,7 @@ from .strictjson import JsonValue, StrictJsonError, parse
 
 DIALECT = "https://json-schema.org/draft/2020-12/schema"
 
-_IDENTITY = re.compile(r"urn:opentlv:corpus:schema:([a-z]+):([1-9][0-9]*)", re.ASCII)
+_IDENTITY = re.compile(r"urn:opentlv:corpus:schema:([a-z]+)", re.ASCII)
 _REFERENCE_KEYWORDS = ("$ref", "$dynamicRef")
 _MESSAGE_LIMIT = 240
 
@@ -47,7 +48,7 @@ def schema_path(identity: str) -> str | None:
     match = _IDENTITY.fullmatch(identity)
     if match is None:
         return None
-    return f"schemas/{match.group(1)}-{match.group(2)}.schema.json"
+    return f"schemas/{match.group(1)}.schema.json"
 
 
 def external_reference(schema: JsonValue) -> str | None:
@@ -74,8 +75,8 @@ def shorten(text: str) -> str:
 class SchemaStore:
     """Resolves schema identities to validators from one snapshot."""
 
-    def __init__(self, root: Path) -> None:
-        self._root = root
+    def __init__(self, root: Path, read: Callable[[str], bytes] | None = None) -> None:
+        self._read = read or (lambda path: snapshot_path(root, path).read_bytes())
         self._validators: dict[str, Draft202012Validator] = {}
 
     def validator(self, identity: str) -> Draft202012Validator:
@@ -92,7 +93,7 @@ class SchemaStore:
         if relative is None:
             raise SchemaUnavailable("schemas", "schema.identity", f"malformed schema identity {identity!r}")
         try:
-            data = snapshot_path(self._root, relative).read_bytes()
+            data = self._read(relative)
         except FileNotFoundError:
             raise SchemaUnavailable(relative, "schema.missing", f"no schema file for {identity}") from None
         except OutsideSnapshot as error:
@@ -106,7 +107,7 @@ class SchemaStore:
         if not isinstance(schema, dict):
             raise SchemaUnavailable(relative, "schema.invalid", "schema is not a JSON object")
         if schema.get("$id") != identity:
-            raise SchemaUnavailable(relative, "schema.identity", f"$id is not {identity}")
+            raise SchemaUnavailable(relative, "schema.identity", f"expected {identity}, found {schema.get('$id')!r}. Use a complete release-scoped snapshot.")
         if schema.get("$schema") != DIALECT:
             raise SchemaUnavailable(relative, "schema.dialect", "schema does not use JSON Schema Draft 2020-12")
         external = external_reference(schema)

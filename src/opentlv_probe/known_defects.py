@@ -45,7 +45,7 @@ from .schemas import shorten
 from .snapshot import Snapshot
 from .strictjson import JsonValue, StrictJsonError, parse
 
-KNOWN_DEFECTS_SCHEMAS = frozenset({"urn:opentlv:probe:schema:known-defects:1"})
+KNOWN_DEFECTS_SCHEMAS = frozenset({"urn:opentlv:probe:schema:known-defects:2"})
 """The identities of the known-defect documents that Probe reads."""
 
 _SCHEMAS = files("opentlv_probe") / "declarations" / "schemas"
@@ -104,6 +104,8 @@ class KnownDefect:
     implementation: Identity
     check_id: str
     digest: str
+    snapshot_sha256: str
+    descriptor: tuple[str, ...]
     canonical_observation: str
     review: Review
     required: bool
@@ -163,6 +165,8 @@ def _declaration(value: JsonValue) -> KnownDefect:
         implementation=_identity(value["implementation"]),
         check_id=str(value["check_id"]),
         digest=str(value["digest"]),
+        snapshot_sha256=str(value["snapshot_sha256"]),
+        descriptor=tuple(str(part) for part in value["descriptor"]),
         canonical_observation=canonicalize(observation),
         review=_review(value["review"]),
         required=value["required"] is True,
@@ -262,6 +266,7 @@ class StaleCause(StrEnum):
     """Why a declaration in scope no longer describes the implementation."""
 
     DIGEST_CHANGED = "digest-changed"
+    BINDING_CHANGED = "binding-changed"
     PASSED = "passed"
     OBSERVATION_CHANGED = "observation-changed"
 
@@ -290,6 +295,7 @@ def _match(
     declaration: KnownDefect,
     implementation: Identity | None,
     checks: dict[str, tuple[CheckExecution, Evaluation]],
+    snapshot_sha256: str | None,
 ) -> DeclarationMatch:
     found = checks.get(declaration.check_id)
     if implementation is None or declaration.implementation != implementation or found is None:
@@ -297,6 +303,8 @@ def _match(
     execution, evaluation = found
     if declaration.digest != execution.check.digest:
         return DeclarationMatch(declaration, DeclarationOutcome.STALE, StaleCause.DIGEST_CHANGED)
+    if declaration.snapshot_sha256 != snapshot_sha256 or declaration.descriptor != execution.check.descriptor:
+        return DeclarationMatch(declaration, DeclarationOutcome.STALE, StaleCause.BINDING_CHANGED)
     if not evaluation.verdict.judged:
         return DeclarationMatch(declaration, DeclarationOutcome.MISSING_EVIDENCE)
     if evaluation.verdict is Verdict.PASS:
@@ -326,6 +334,7 @@ def match_evaluated(
     declarations: Sequence[KnownDefect],
     session: SessionResult | ExecutionResult,
     results: Sequence[tuple[CheckExecution, Evaluation]],
+    snapshot_sha256: str | None,
 ) -> tuple[DeclarationMatch, ...]:
     """Match declarations against checks that the caller has already evaluated.
 
@@ -344,7 +353,7 @@ def match_evaluated(
     require_unique(declarations)
     implementation = session.handshake.implementation if session.handshake is not None else None
     checks = {execution.check.check_id: (execution, evaluation) for execution, evaluation in results}
-    return tuple(_match(declaration, implementation, checks) for declaration in declarations)
+    return tuple(_match(declaration, implementation, checks, snapshot_sha256) for declaration in declarations)
 
 
 def match_known_defects(
@@ -374,4 +383,4 @@ def match_known_defects(
         if case is None:
             raise ValueError(f"check {execution.check.check_id} is not a check of the snapshot")
         results.append((execution, evaluate(case, execution)))
-    return match_evaluated(declarations, session, results)
+    return match_evaluated(declarations, session, results, snapshot.inputs.content if snapshot.inputs else None)

@@ -129,7 +129,7 @@ class IsolationTestCase(unittest.TestCase):
     def report(self, result: ExecutionResult, known_defects: KnownDefects | None = None) -> Report:
         """Build report version 4, and check that the schema, the reader, and the views accept it."""
         report = build_report(
-            self.snapshot, SelectionPolicy(), self.selection, [result], known_defects=known_defects, report_version=4
+            self.snapshot, SelectionPolicy(), self.selection, [result], known_defects=known_defects, report_version=6
         )
         self.assertIsNone(report_error(report.document), report.to_json())
         saved = read_report(report.to_json().encode("utf-8"))
@@ -472,6 +472,7 @@ class KnownDefectTest(IsolationTestCase):
                 "finding": f"EX-{serial}",
                 "implementation": STUB_IMPLEMENTATION,
                 "check_id": check.check_id,
+                "descriptor": list(check.descriptor), "snapshot_sha256": self.snapshot.inputs.content,
                 "digest": check.digest,
                 "observation": OTHER,
                 "review": REVIEW,
@@ -550,8 +551,8 @@ class DefaultTest(IsolationTestCase):
     def test_versions_do_not_mix(self) -> None:
         result = self.run_sessions()
         single = execute(result.command, self.snapshot, self.selection.checks, CONTROLS)
-        for sessions, version in (([result], None), ([result], 3), ([single], 4), ([result, single], 4)):
-            with self.subTest(version=version), self.assertRaisesRegex(ValueError, "report version 4 records"):
+        for sessions, version in (([result], None), ([result], 5), ([single], 6), ([result, single], 6)):
+            with self.subTest(version=version), self.assertRaisesRegex(ValueError, "report version 6 requires"):
                 build_report(self.snapshot, SelectionPolicy(), self.selection, sessions, report_version=version)
 
     def test_settings_out_of_range(self) -> None:
@@ -572,7 +573,7 @@ UNAVAILABLE = {
 # completed as a restart, and the locations of `report.session` that contradict them, in the order of the report.
 RULES: tuple[tuple[dict[str, Any], list[str]], ...] = (
     # Copies of the handshake
-    ({f"{S}/protocol/selected": 2}, [f"{S}/protocol/selected"]),
+    ({f"{S}/protocol/selected": 1}, [f"{S}/protocol/selected"]),
     # Budget, starts, and stop
     ({f"{S}/isolation/restarts_used": 0}, [f"{S}/isolation/restarts_used"]),
     ({f"{S}/isolation/restart_budget": 0}, [f"{S}/isolation/restarts_used", f"{B}/start"]),
@@ -683,7 +684,7 @@ class SessionRuleTest(unittest.TestCase):
         self.assertIn(("report.session", f"{B}/changed_handshake"), self.found(changed))
         invalid = {f"{B}/handshake": "changed", f"{B}/changed_handshake": {"type": "other"}}
         self.assertIn(("report.record", f"{B}/changed_handshake"), self.found(invalid))
-        unknown = {f"{B}/changed_handshake": record | {"version": 2}}
+        unknown = {f"{B}/changed_handshake": record | {"version": 1}}
         self.assertEqual(self.found(unknown), [("report.unsupported", f"{B}/changed_handshake")])
 
     def test_schema(self) -> None:

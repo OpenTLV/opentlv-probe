@@ -272,6 +272,7 @@ def _run(lines: _Lines, document: dict[str, Any]) -> None:
 
 
 def _corpus_evidence(lines: _Lines, corpus: dict[str, Any]) -> None:
+    lines.row(2, "snapshot", _text(corpus["snapshot"]))
     lines.row(2, "files", None if corpus["files"] else "[]")
     for file in corpus["files"]:
         lines.row(3, "path", _text(file["path"]))
@@ -289,6 +290,7 @@ def _selection(lines: _Lines, selection: dict[str, Any]) -> None:
 
 
 def _selected(lines: _Lines, depth: int, selection: dict[str, Any]) -> None:
+    lines.row(depth, "requests", _text(selection["requests"]))
     lines.row(depth, "cases", _text(selection["cases"]))
     lines.row(depth, "include_deprecated", _word(selection["include_deprecated"]))
     lines.row(depth, "checks", _word(selection["checks"]))

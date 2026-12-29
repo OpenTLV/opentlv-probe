@@ -7,10 +7,10 @@ Derived from a saved report, which remains the evidence for every value.
 - check_id: `"demo.flat.000003/find-last"`
 - case_id: `"demo.flat.000003"`
 - key: `"find-last"`
-- digest: `"sha256:baad7ead4b76c367940e9f33a8694fa02461f6e70b1d7b8198940a34f7b09c36"`
+- digest: `"sha256:580f9e1bf2977e26fe5885984a9784d8e7cf599a18393dc779adfbd248164266"`
 - state: `active`
 - standard:
-  - ref: `"urn:opentlv:corpus:standard:demo:2"`
+  - ref: `"urn:opentlv:corpus:standard:search"`
   - rules: `"flat"`
 - request:
   - operation: `"find"`
@@ -41,7 +41,7 @@ Derived from a saved report, which remains the evidence for every value.
     - version: `"0"`
     - revision: `not recorded`
   - check_id: `"demo.flat.000003/find-last"`
-  - digest: `"sha256:baad7ead4b76c367940e9f33a8694fa02461f6e70b1d7b8198940a34f7b09c36"`
+  - digest: `"sha256:580f9e1bf2977e26fe5885984a9784d8e7cf599a18393dc779adfbd248164266"`
   - observation: `{"elements": [{"tag": "01", "value": ""}], "outcome": "accept"}`
   - review:
     - status: `reviewed`

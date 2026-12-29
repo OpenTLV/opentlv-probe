@@ -45,10 +45,13 @@ class SelectionPolicy:
     case_ids: frozenset[str] = frozenset()
     include_deprecated: bool = False
 
+    requests: frozenset[tuple[str, str, str, str, str]] = frozenset()
+
     @classmethod
-    def of(cls, case_ids: Iterable[str] = (), include_deprecated: bool = False) -> SelectionPolicy:
+    def of(cls, case_ids: Iterable[str] = (), include_deprecated: bool = False,
+           requests: Iterable[tuple[str, str, str, str, str]] = ()) -> SelectionPolicy:
         """Build a policy from any iterable of case IDs."""
-        return cls(frozenset(case_ids), include_deprecated)
+        return cls(frozenset(case_ids), include_deprecated, frozenset(tuple(key) for key in requests))
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,6 +95,6 @@ def select(snapshot: Snapshot, policy: SelectionPolicy = SelectionPolicy()) -> S
         elif case.state is State.DEPRECATED and not policy.include_deprecated:
             excluded.append(Excluded(case_id, Exclusion.DEPRECATED, "deprecated cases require explicit inclusion"))
         else:
-            checks.extend(case.checks())
+            checks.extend(check for check in case.checks() if not policy.requests or check.descriptor in policy.requests)
     checks.sort(key=lambda check: check.check_id)
     return Selection(tuple(checks), tuple(excluded), unknown)

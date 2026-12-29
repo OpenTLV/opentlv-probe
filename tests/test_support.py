@@ -44,11 +44,8 @@ class SupportTest(unittest.TestCase):
         configurations: Any = True,
     ) -> SupportDeclaration:
         return SupportDeclaration(
-            (
-                StandardSupport(
-                    DEMO_REF, frozenset(rules), frozenset(requests), frozenset(capabilities), configurations
-                ),
-            )
+            tuple(StandardSupport(DEMO_REF, rule, request, frozenset(capabilities), configurations)
+                  for rule in rules for request in requests)
         )
 
     def applicability(self, check: Any, declaration: SupportDeclaration) -> Applicability:
@@ -67,7 +64,7 @@ class SupportTest(unittest.TestCase):
 
     def test_capabilities_belong_to_their_edition(self) -> None:
         other = StandardSupport(
-            "urn:opentlv:corpus:standard:other:1", frozenset({"flat"}), frozenset({FIRST_REQUEST}), frozenset({"view-first"})
+            "urn:opentlv:corpus:standard:other", "flat", FIRST_REQUEST, frozenset({"view-first"})
         )
         declaration = SupportDeclaration(self.declaration().standards + (other,))
         self.assertEqual(self.applicability(self.first, declaration), Applicability.NOT_APPLICABLE)

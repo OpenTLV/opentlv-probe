@@ -491,7 +491,7 @@
       "properties": {
         "ref": {
           "type": "string",
-          "pattern": "^urn:opentlv:corpus:standard:[a-z]+:[1-9][0-9]*$"
+          "pattern": "^urn:opentlv:corpus:standard:[a-z]+$"
         },
         "rules": {
           "type": "string",

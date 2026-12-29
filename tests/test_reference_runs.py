@@ -15,7 +15,7 @@ from typing import Any
 
 from reference_runs import SCENARIOS, Capture, difference, load_baseline
 
-from opentlv_probe import KNOWN_DEFECTS_REPORT_SCHEMA, REPORT_SCHEMA
+from opentlv_probe import GROUPED_REPORT_SCHEMA, GROUPED_REPORT_SCHEMA
 
 
 def checks(record: dict[str, Any]) -> list[dict[str, Any]]:
@@ -69,7 +69,7 @@ class ReferenceRunTest(unittest.TestCase):
                 report = record["report"]
                 self.assertEqual(report["ci"]["exit_code"], scenario.code)
                 self.assertEqual(report["ci"]["reasons"], list(scenario.reasons))
-                schema = REPORT_SCHEMA if scenario.declarations is None else KNOWN_DEFECTS_REPORT_SCHEMA
+                schema = GROUPED_REPORT_SCHEMA if scenario.declarations is None else GROUPED_REPORT_SCHEMA
                 self.assertEqual(report["schema"], schema)
 
     def test_scenarios_cover_the_results_that_a_refactor_must_keep(self) -> None:

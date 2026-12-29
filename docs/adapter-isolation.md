@@ -13,8 +13,8 @@ The [options](#options) of `run` and the experimental Python API request them
 ([#88]), and [usage](#usage) shows how to choose. The [resource
 limits](#resource-limits) and the [cleanup](#cleanup) of a session come from
 [#86], and the [modes](#modes), the [transitions](#transitions), and the [session
-evidence](#session-evidence) in report version 4 from [#87]. `validate` and
-`inspect` read version 4, and [`replay` and `compare`](#replay-and-comparison)
+evidence](#session-evidence) in report version 6 from [#87]. `validate` and
+`inspect` read version 6, and [`replay` and `compare`](#replay-and-comparison)
 refuse it. Without these options, Probe runs one session as before, and its
 reports and exit codes do not change.
 
@@ -195,7 +195,7 @@ Every selected check has exactly one record in the test execution:
 | Unsent when the execution stopped | `not-run`, with the stop reason in its detail and without a support decision | None |
 
 Without a reference handshake, or when its declaration cannot be applied, every
-check is `not-run`. For each edition and
+check is `not-run`. For each format and
 request and for the whole execution, these counts must agree:
 
 - `selected` = `attempted` + `not_run` + the `unsupported` and `not-applicable`
@@ -335,11 +335,11 @@ declaration tolerates an execution error, a limit event, or a stop reason.
 
 ## Session evidence
 
-The objects of report versions 1 to 3 are closed, and each has room for one
+The objects of report version 5 are closed, and each has room for one
 session of the same checks. The evidence of this document therefore has a new
-report version, [version 4](report.md#sessions-of-an-execution).
+report version, [version 6](report.md#sessions-of-an-execution).
 
-Version 4 has every member of [version 3](report.md#editions-and-requests), with
+Version 6 has every member of [version 5](report.md#formats-and-requests), with
 these changes in each element of `implementations`, which now records one test
 execution of an adapter instead of one session:
 
@@ -347,8 +347,8 @@ execution of an adapter instead of one session:
 | --- | --- |
 | `session` | Removed |
 | `isolation` | `mode`, `none` or `check`; `restart_budget`; `restarts_used`, including a failed restart; and `stop` with its `reason` and `detail` |
-| `protocol`, `containment` | As in `session` of version 3, for all sessions |
-| `controls` | The five controls of version 3, and `cpu_time` and `memory` |
+| `protocol`, `containment` | As in `session` of version 5, for all sessions |
+| `controls` | The five controls of version 5, and `cpu_time` and `memory` |
 | `handshake`, `adapter`, `implementation` | The reference handshake and its identities, or `null` |
 | `sessions` | Every session in order. Empty when no process was to be started |
 | `counts`, `groups` | Over all sessions, with the additional count `not_run` |
@@ -374,7 +374,7 @@ Each element of `sessions` has:
 | `handshake` | `reference`, `equal`, `changed`, or `null` without a valid one |
 | `changed_handshake` | The record when it is `changed`, otherwise `null` |
 | `requests` | The number of requests that were sent |
-| `exit_status`, `terminated`, `stderr` | As in `session` of version 3 |
+| `exit_status`, `terminated`, `stderr` | As in `session` of version 5 |
 | `cleanup` | `confirmed`, `unconfirmed`, or `null` when no process started |
 | `limit_events` | The limits with an event, `cpu-time` or `memory`, in this order |
 
@@ -382,10 +382,10 @@ Each element of `sessions` has:
   together identify a request.
 - The bound of standard error applies to each session, so a report with many
   sessions can become large.
-- Version 4 has no durations or measured use, so that equal executions still give
+- Version 6 has no durations or measured use, so that equal executions still give
   equal reports.
 
-A reader of version 4 must check, besides the rules for version 3 (the
+A reader of version 6 must check, besides the rules for version 5 (the
 [reader](report-reader.md#sessions-of-version-4-reportsession) lists them in detail):
 
 1. Each `session` of a check is an index of `sessions`, and is `null` exactly
@@ -407,9 +407,9 @@ A reader of version 4 must check, besides the rules for version 3 (the
 
 ## Replay and comparison
 
-`replay` and `compare` refuse version 4 until they implement these rules. Both
+`replay` and `compare` refuse version 6 until they implement these rules. Both
 the replay record and the comparison artifact record the status of a single
-session, so each needs a new version for reports of version 4.
+session, so each needs a new version for reports of version 6.
 
 An execution with any of these [options](#options) therefore has a report that
 Probe can validate and inspect, but not replay or compare. Where a report must be
@@ -449,13 +449,13 @@ differences.
 | `--cpu-time-limit SECONDS` | None | The CPU time limit of each session |
 | `--memory-limit MIB` | None | The memory limit of each session |
 | `--best-effort-limits` | Not given | Both limits are best effort instead of required |
-| `--report-version 4` | | Write version 4, also without any other of these options |
+| `--report-version 6` | | Write version 6, also without any other of these options |
 
-- Any other of these options also selects version 4, even with its default value.
-  Together with `--report-version 3`, it is command-line misuse.
+- Any other of these options also selects version 6, even with its default value.
+  Together with `--report-version 5`, it is command-line misuse.
 - A value out of range, and `--best-effort-limits` without a limit, are misuse,
   with exit code 2 and no report. An unavailable limit is not misuse.
-- `replay` has none of these options yet. A limit needs the evidence of version 4,
+- `replay` has none of these options yet. A limit needs the evidence of version 6,
   so the three options for limits come with the [replay](#replay-and-comparison)
   of that version. It will not have the first two.
 
@@ -546,14 +546,14 @@ result = execute_sessions(
     isolation=Isolation(IsolationMode.CHECK, restart_budget=3),
     limits=limits,
 )
-report = build_report(snapshot, SelectionPolicy(), selection, [result], report_version=4)
+report = build_report(snapshot, SelectionPolicy(), selection, [result], report_version=6)
 ```
 
 - `Isolation()` and `ResourceLimits()` are one session without limits, like the
   defaults of the options.
 - `execute` still runs one session and returns a `SessionResult`, for report
-  versions 1 to 3. `execute_sessions` returns an `ExecutionResult`, only for version
-  4. `build_report` raises `ValueError` for any other combination.
+  version 5. `execute_sessions` returns an `ExecutionResult`, only for version
+  6. `build_report` raises `ValueError` for any other combination.
 - Values out of range raise `ValueError`.
 
 ## Implementation
@@ -570,11 +570,11 @@ This section describes the current code. Apart from the names that
 - `isolation.execute_sessions` runs the sessions of one test execution and accounts
   for its checks. `isolation.next_step` holds the [transitions](#transitions). The
   offline reader applies the same function to the recorded sessions.
-- `build_report` writes the result of `execute_sessions` only as version 4, and the
-  result of `execute` only as versions 1 to 3.
-- `run` uses `execute_sessions` for version 4. `execute`, which `replay` and `run`
+- `build_report` writes the result of `execute_sessions` only as version 6, and the
+  result of `execute` only as version 5.
+- `run` uses `execute_sessions` for version 6. `execute`, which `replay` and `run`
   without these options use, still runs one session. It passes no controls and does
-  not report the cleanup, because versions 1 to 3 have no place for this evidence.
+  not report the cleanup, because version 5 have no place for this evidence.
 
 On Windows, a thread reads the accounting and the messages of the job object every
 50 ms while the adapter runs. If a reading fails, Probe terminates the job, and
@@ -616,7 +616,7 @@ session sent, and `-` a session without a request:
 
 This is the third execution on Linux, with a required CPU time limit of 10
 seconds and a best-effort memory limit that is not requested. It shows the
-members of version 4 that differ from version 3, without the timeouts and stream
+members of version 6 that differ from version 5, without the timeouts and stream
 bounds in `controls`, and reduces the checks to four members:
 
 ```json
@@ -705,11 +705,11 @@ would be `true`, `sessions` would be empty, and the stop reason would be
 
 - **Default.** A command without the new options keeps its one session, its
   report version, and its exit codes. The status `resource-limit`, the stop
-  reasons, and the confirmation of the cleanup never appear in versions 1 to 3.
+  reasons, and the confirmation of the cleanup never appear in version 5.
 - **Adapter protocol.** Version 1 does not change, and an adapter needs no
   change: it already has to accept requests in any order and in more than one
   process. It learns neither the mode nor the limits.
-- **Report versions 1 to 3.** Their schemas, rules, and meaning do not change.
+- **Report version 5.** Their schemas, rules, and meaning do not change.
 - **Corpus contract.** Nothing here depends on editions or on the numbering of
   Corpus schemas. [#83] changes the handshake, the grouping, and the report for
   the release-versioned Corpus. It can land before or after this work: the

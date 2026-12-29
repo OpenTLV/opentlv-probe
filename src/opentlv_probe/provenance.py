@@ -29,12 +29,11 @@ from typing import Any, cast
 from .adapter import Handshake
 from .evaluation import MISSING, expectation
 from .known_defects import KnownDefects, load_known_defects
+from .layout import SnapshotInputs, inspect_layout
 from .model import Case, Check, Collection, Defect, State
 from .reader import SavedReport
 from .reporting import (
     GROUPED_REPORT_SCHEMA,
-    KNOWN_DEFECTS_REPORT_SCHEMA,
-    REPORT_SCHEMA,
     controls_record,
     declaration_record,
     file_record,
@@ -47,7 +46,7 @@ from .snapshot import LOG_PATHS, REGISTRY_PATH, Snapshot, load_snapshot
 from .strictjson import JsonValue
 
 
-REPLAYABLE_SCHEMAS = (REPORT_SCHEMA, KNOWN_DEFECTS_REPORT_SCHEMA, GROUPED_REPORT_SCHEMA)
+REPLAYABLE_SCHEMAS = (GROUPED_REPORT_SCHEMA,)
 """The report versions whose replay is specified, whatever else the reader accepts."""
 
 
@@ -104,7 +103,7 @@ _REFUSALS = frozenset(
 )
 
 SOURCE_SESSION = "source-session"
-_INPUTS = ("collection", "registry-file", "lifecycle-file", "selection", "corpus-defects", "known-defects")
+_INPUTS = ("collection", "snapshot-content", "registry-file", "lifecycle-file", "selection", "corpus-defects", "known-defects")
 _IDENTITIES = ("adapter-identity", "implementation-identity")
 
 
@@ -242,6 +241,10 @@ def preflight(
     items = [
         Item(SOURCE_SESSION, Stage.SOURCE, True, ItemState.VERIFIED),
         _collection(snapshot),
+        (_compared("snapshot-content", Stage.PREFLIGHT, True, document["corpus"]["snapshot"]["sha256"],
+                   snapshot.inputs.content, "the snapshot content differs")
+         if snapshot.usable and snapshot.inputs else
+         Item("snapshot-content", Stage.PREFLIGHT, True, ItemState.UNCHECKED, detail=_NOT_COMPARED)),
         *_snapshot_files(
             Stage.PREFLIGHT,
             document,
@@ -317,16 +320,22 @@ def _snapshot_file(name: str, stage: Stage, document: dict[str, Any], relative: 
     return _compared(name, stage, True, recorded, found, f"the bytes of {relative} differ")
 
 
-def verify_files(source: SavedReport, fresh: dict[str, Any]) -> tuple[Item, ...]:
-    """Compare the snapshot files of a replayable report with those that the fresh report records.
-
-    `fresh` is the document of a report that Probe built after the run, so
-    the items show whether the files changed during it.
-    """
+def verify_files(source: SavedReport, snapshot: Snapshot) -> tuple[Item, ...]:
+    """Read the caller-supplied snapshot again after the adapter exits."""
     if source.document is None:
         raise ValueError("only a valid report can be replayed")
-    corpus = fresh["corpus"]
-    return tuple(_snapshot_files(Stage.AFTER_RUN, source.document, Collection(corpus["collection"]), corpus["files"]))
+    inputs = SnapshotInputs(snapshot.root)
+    defects = inspect_layout(inputs)
+    recorded = source.document["corpus"]["snapshot"]["sha256"]
+    pin = (
+        Item("snapshot-content", Stage.AFTER_RUN, True, ItemState.MISSING, recorded,
+             detail="a snapshot input is missing")
+        if any(defect.code == "snapshot.missing" for defect in defects)
+        else _compared("snapshot-content", Stage.AFTER_RUN, True, recorded, inputs.content,
+                       "snapshot content differs")
+    )
+    files = [file_record(snapshot, path) for path in (REGISTRY_PATH, LOG_PATHS[snapshot.collection])]
+    return (pin, *_snapshot_files(Stage.AFTER_RUN, source.document, snapshot.collection, files))
 
 
 def _selection(document: dict[str, Any], snapshot: Snapshot) -> Item:
@@ -345,7 +354,7 @@ def _selection(document: dict[str, Any], snapshot: Snapshot) -> Item:
     )
     if not snapshot.usable:
         return Item("selection", Stage.PREFLIGHT, True, ItemState.UNCHECKED, recorded, detail=_NOT_COMPARED)
-    selected = select(snapshot, SelectionPolicy.of(selection["cases"], selection["include_deprecated"]))
+    selected = select(snapshot, SelectionPolicy.of(selection["cases"], selection["include_deprecated"], selection["requests"]))
     found = record(
         (check.check_id for check in selected.checks),
         ((item.case_id, item.reason.value) for item in selected.excluded),

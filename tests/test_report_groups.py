@@ -24,8 +24,6 @@ from test_run import KNOWN_DEFECTS_1, REVIEW, STUB_IMPLEMENTATION, RunTestCase
 
 from opentlv_probe import (
     GROUPED_REPORT_SCHEMA,
-    KNOWN_DEFECTS_REPORT_SCHEMA,
-    REPORT_SCHEMA,
     SelectionPolicy,
     build_report,
     load_snapshot,
@@ -34,14 +32,14 @@ from opentlv_probe import (
 )
 from opentlv_probe.reader import read_report
 
-DEMO_REF_2 = "urn:opentlv:corpus:standard:demo:2"
-DEMO_SCHEMA_2 = "urn:opentlv:corpus:schema:demo:2"
+DEMO_REF_2 = "urn:opentlv:corpus:standard:search"
+DEMO_SCHEMA_2 = "urn:opentlv:corpus:schema:search"
 FIND = [{"operation": "find", "strictness": "strict", "view": view} for view in ("first", "last", "any")]
 FIND_FIRST, FIND_LAST, FIND_ANY = FIND
 EMPTY = {"outcome": "accept", "elements": []}
 """The default observation of the stub."""
 OTHER = {"outcome": "accept", "elements": [{"tag": "01", "value": ""}]}
-VERSION_3 = ("--report-version", "3")
+VERSION_3 = ("--report-version", "5")
 S = "/implementations/0"
 
 
@@ -50,20 +48,22 @@ def add_editions(snapshot: SnapshotCopy) -> None:
     snapshot.add_demo_domain()
     registry = snapshot.read(REGISTRY)
     second = copy.deepcopy(next(item for item in registry["standards"] if item["ref"] == DEMO_REF))
-    second.update(ref=DEMO_REF_2, title="Demo, edition 2", payload_schema=DEMO_SCHEMA_2, requests=FIND)
+    second.update(ref=DEMO_REF_2, title="Search", contract="search/README.md", payload_schema=DEMO_SCHEMA_2)
+    vocabulary = second["rules"][0]["requests"][0]
+    second["rules"][0]["requests"] = [{**vocabulary, **request} for request in FIND]
     registry["standards"].append(second)
     (namespace,) = (item for item in registry["namespaces"] if item["id"] == "demo.flat")
     namespace["standards"].append({"ref": DEMO_REF_2, "rules": "flat"})
     snapshot.write(REGISTRY, registry)
-    schema = snapshot.read("schemas/demo-1.schema.json")
-    snapshot.write("schemas/demo-2.schema.json", schema | {"$id": DEMO_SCHEMA_2})
+    schema = snapshot.read("schemas/demo.schema.json")
+    snapshot.write("schemas/search.schema.json", schema | {"$id": DEMO_SCHEMA_2})
     for serial in (1, 2):
         snapshot.write_demo_case(serial, [demo_assertion("decode", result=EMPTY)])
     for serial in (3, 4):
         assertions = [demo_assertion(f"find-{request['view']}", request, result=EMPTY) for request in FIND]
         document = demo_case(f"demo.flat.{serial:06d}", assertions)
         document["normative"]["standard"]["ref"] = DEMO_REF_2
-        snapshot.write(f"demo/cases/demo.flat.{serial:06d}.json", document)
+        snapshot.write(f"search/cases/demo.flat.{serial:06d}.json", document)
 
 
 def handshake(**requests: list[dict[str, str]]) -> dict[str, Any]:
@@ -71,9 +71,9 @@ def handshake(**requests: list[dict[str, str]]) -> dict[str, Any]:
     document = copy.deepcopy(STUB_HANDSHAKE)
     (standard,) = document["standards"]
     document["standards"] = [
-        {**standard, "ref": ref, "requests": requests[name]}
+        {**standard, "ref": ref, "request": request}
         for name, ref in (("first", DEMO_REF), ("second", DEMO_REF_2))
-        if name in requests
+        for request in requests.get(name, ())
     ]
     return document
 
@@ -114,18 +114,21 @@ class GroupTestCase(RunTestCase):
 
     def wrong(self, serial: int, request: dict[str, str]) -> str:
         """Make the stub answer one request with another observation."""
-        normative = self.snapshot.read(f"demo/cases/demo.flat.{serial:06d}.json")["normative"]
+        normative = self.snapshot.read(f"search/cases/demo.flat.{serial:06d}.json")["normative"]
         subject = {name: normative[name] for name in ("standard", "configuration", "input")} | {"request": request}
         # The cases of an edition share their subject, so the answer applies to both of them.
         return self.responses_file([{"subject": subject, "response": {"status": "completed", "observation": OTHER}}])
 
     def declare(self, *checks: str) -> str:
+        loaded = load_snapshot(self.snapshot.root)
         declarations = [
             {
                 "finding": f"EX-{index}",
                 "implementation": STUB_IMPLEMENTATION,
                 "check_id": check,
-                "digest": self.snapshot.digest(f"demo/cases/{check.split('/')[0]}.json"),
+                "digest": loaded.cases[check.split("/")[0]].digest,
+                "snapshot_sha256": loaded.inputs.content,
+                "descriptor": list(next(item.descriptor for item in select(loaded).checks if item.check_id == check)),
                 "observation": OTHER,
                 "review": REVIEW,
                 "required": True,
@@ -191,7 +194,7 @@ class RunGroupsTest(GroupTestCase):
     def test_each_check_records_the_standard_of_its_case(self) -> None:
         self.run_editions(handshake(first=[SEQUENCE]), *VERSION_3)
         for check in self.read_report(GROUPED_REPORT_SCHEMA)["implementations"][0]["checks"]:
-            case = self.snapshot.read(f"demo/cases/{check['case_id']}.json")
+            case = self.snapshot.read(load_snapshot(self.snapshot.root).cases[check["case_id"]].path)
             self.assertEqual(check["standard"], case["normative"]["standard"])
 
     def test_known_defects(self) -> None:
@@ -219,14 +222,14 @@ class RunGroupsTest(GroupTestCase):
     def test_default_versions_are_unchanged_but_the_summary_is_not(self) -> None:
         line = f"not judged: {DEMO_REF_2} flat find strict any: 2 selected, 2 unsupported\n"
         for options, schema in (
-            ((), REPORT_SCHEMA),
-            (("--known-defects", self.declare()), KNOWN_DEFECTS_REPORT_SCHEMA),
+            ((), GROUPED_REPORT_SCHEMA),
+            (("--known-defects", self.declare()), GROUPED_REPORT_SCHEMA),
         ):
             with self.subTest(schema):
                 result = self.run_editions(handshake(first=[SEQUENCE]), *options)
                 (implementation,) = self.assertExit(result, 0, schema=schema)["implementations"]
-                self.assertNotIn("groups", implementation)
-                self.assertNotIn("standard", implementation["checks"][0])
+                self.assertIn("groups", implementation)
+                self.assertIn("standard", implementation["checks"][0])
                 self.assertIn(line, result[2])
 
     def test_nothing_is_listed_when_every_combination_is_judged(self) -> None:
@@ -235,7 +238,7 @@ class RunGroupsTest(GroupTestCase):
         self.assertNotIn("not judged", result[2])
 
     def test_other_versions_cannot_be_requested(self) -> None:
-        for version in ("1", "2", "5", "x"):
+        for version in ("1", "2", "3", "4", "x"):
             with self.subTest(version):
                 self.assertEqual(self.run_editions(handshake(), "--report-version", version)[0], 2)
                 self.assertFalse(self.report.exists())

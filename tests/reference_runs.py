@@ -135,8 +135,8 @@ def handshake(configurations: Any) -> dict[str, Any]:
     document = copy.deepcopy(STUB_HANDSHAKE)
     (standard,) = document["standards"]
     standard["ref"] = DEMO_REF
-    standard["requests"].append(FIRST)
     standard["configurations"] = configurations
+    document["standards"].append(dict(standard, request=FIRST))
     return document
 
 
@@ -296,13 +296,15 @@ class Capture:
                 "finding": f"REF-{index}",
                 "implementation": STUB_HANDSHAKE["implementation"],
                 "check_id": check,
+                "descriptor": [DEMO_REF, "flat", *self.subject(check)["request"].values()],
+                "snapshot_sha256": load_snapshot(self.snapshot.root).inputs.content,
                 "digest": self.snapshot.digest(f"demo/cases/{check.split('/')[0]}.json"),
                 "observation": scenario.answers.get(check) or ANSWERS.get(check, EMPTY),
                 "review": {"status": "reviewed", "reviewers": ["reference-reviewer"], "date": "2026-12-28"},
                 "required": True,
             }
             declarations.append(declaration | changes)
-        return {"schema": "urn:opentlv:probe:schema:known-defects:1", "declarations": declarations}
+        return {"schema": "urn:opentlv:probe:schema:known-defects:2", "declarations": declarations}
 
     def prepare(self, scenario: Scenario, route: str) -> tuple[Path, list[str], list[str]]:
         """Write the files of one run and return its directory, CLI arguments, and adapter command line."""

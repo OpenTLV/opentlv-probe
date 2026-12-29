@@ -7,9 +7,11 @@ Derived from a saved report, which remains the evidence for every value.
 - check_id: `"demo.flat.000002/decode"`
 - case_id: `"demo.flat.000002"`
 - key: `"decode"`
-- digest: `"sha256:b77219a903a830362f51a2ca74e29019cab5a478d96f6b02c6e149dfde92d0e4"`
+- digest: `"sha256:bd4adfcccbbc5e89da7964b60565ac12dd4e736ae5abe9f0edaa5480b400a84c"`
 - state: `active`
-- standard: `not recorded`
+- standard:
+  - ref: `"urn:opentlv:corpus:standard:demo"`
+  - rules: `"flat"`
 - request:
   - operation: `"decode"`
   - strictness: `"strict"`
@@ -39,7 +41,7 @@ Derived from a saved report, which remains the evidence for every value.
     - version: `"0"`
     - revision: `not recorded`
   - check_id: `"demo.flat.000002/decode"`
-  - digest: `"sha256:b77219a903a830362f51a2ca74e29019cab5a478d96f6b02c6e149dfde92d0e4"`
+  - digest: `"sha256:bd4adfcccbbc5e89da7964b60565ac12dd4e736ae5abe9f0edaa5480b400a84c"`
   - observation: `{"elements": [], "outcome": "accept"}`
   - review:
     - status: `reviewed`

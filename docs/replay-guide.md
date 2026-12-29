@@ -15,7 +15,7 @@ command below and compares its exit code with the stated one.
 
 ## Before you start
 
-Prepare the pinned [Corpus checkout](phase-2.md#select-the-corpus-checkout)
+Prepare the pinned [release-scoped Corpus checkout](release-scoped-upgrade.md)
 and the [installation](phase-2.md#clean-installation-and-stub-run) of the
 handoff, and run the commands from the Probe checkout. If you use another
 Corpus directory, change `--corpus`.
@@ -31,29 +31,29 @@ Probe does not find, download, or build any of them.
 
 ## Create source reports
 
-These runs write one report of each version. The stub gives three wrong
+These runs exercise three configurations of report version 5. The stub gives three wrong
 observations, so the runs without declarations exit with 3.
 
-Version 1:
+Run with three selected cases:
 
 ```sh
-opentlv-probe run --corpus ../opentlv-corpus --report source-1.json -- python -I tests/stub_adapter.py scripted responses=tests/data/known-defect-responses.json
+opentlv-probe run --corpus ../opentlv-corpus --case fixed.flat.000003 --case fixed.flat.000005 --case fixed.flat.000016 --report source-1.json -- python -I tests/stub_adapter.py scripted responses=tests/data/known-defect-responses.json
 ```
 
 Exit code 3.
 
-Version 2, with the three findings declared as known defects:
+Run with the three findings declared as known defects:
 
 ```sh
-opentlv-probe run --corpus ../opentlv-corpus --known-defects tests/data/known-defects.json --report source-2.json -- python -I tests/stub_adapter.py scripted responses=tests/data/known-defect-responses.json
+opentlv-probe run --corpus ../opentlv-corpus --case fixed.flat.000003 --case fixed.flat.000005 --case fixed.flat.000016 --known-defects tests/data/known-defects.json --report source-2.json -- python -I tests/stub_adapter.py scripted responses=tests/data/known-defect-responses.json
 ```
 
 Exit code 0.
 
-Version 3:
+Request the grouped report explicitly:
 
 ```sh
-opentlv-probe run --corpus ../opentlv-corpus --report-version 3 --report source-3.json -- python -I tests/stub_adapter.py scripted responses=tests/data/known-defect-responses.json
+opentlv-probe run --corpus ../opentlv-corpus --case fixed.flat.000003 --case fixed.flat.000005 --case fixed.flat.000016 --report-version 5 --report source-3.json -- python -I tests/stub_adapter.py scripted responses=tests/data/known-defect-responses.json
 ```
 
 Exit code 3.
@@ -95,7 +95,7 @@ A replay writes two files and never changes the source report:
 | `--report` | An ordinary report of the new run, with the version of the source report |
 | `--record` | The [replay record](replay.md#replay-record): the hashes of both reports, the state of each input, the comparison of each check, and the result |
 
-A report of version 2 needs its known-defect document again:
+A report that used declarations needs its known-defect document again:
 
 ```sh
 opentlv-probe replay source-2.json --corpus ../opentlv-corpus --known-defects tests/data/known-defects.json --report full-2.json --record full-2-record.json -- python -I tests/stub_adapter.py scripted responses=tests/data/known-defect-responses.json
@@ -142,7 +142,7 @@ result is `success`: a change can be an improvement.
 
 ### An input is missing or changed
 
-Version 2 records that the source run had a known-defect document. Without it,
+The second run recorded a known-defect document. Without it,
 Probe refuses the replay before an adapter starts:
 
 ```sh
@@ -207,18 +207,9 @@ environment variables, or other state outside of the adapter process. See
 
 ## Report versions
 
-`preflight` and `replay` accept the report versions 1, 2, and 3, including
-reports that Probe v0.1.0 wrote:
-
-| Source report | `--known-defects` | New report |
-| --- | --- | --- |
-| Version 1 | Must be omitted | Version 1 |
-| Version 2 | Required: the same document | Version 2 |
-| Version 3 with `known_defects` `null` | Must be omitted | Version 3 |
-| Version 3 with a document | Required: the same document | Version 3 |
-
-The specification lists what
-[each version does not record](replay.md#gaps-of-the-report-versions).
+Replay accepts single-session report version 5. Supply the original declaration
+file when the report records one. For archived reports see the
+[pinned toolchains](release-scoped-upgrade.md#choose-a-toolchain).
 
 ## Reports from other people
 
@@ -235,7 +226,7 @@ no function for them, and the submodules that implement them are internal. A
 program can call the commands and read the replay record.
 
 Reports that the API builds can be replayed. This example writes a report of
-version 3:
+version 5:
 
 ```python
 from pathlib import Path
@@ -249,7 +240,7 @@ snapshot = load_snapshot(corpus)
 policy = SelectionPolicy.of(["fixed.flat.000003"])
 selection = select(snapshot, policy)
 session = execute(AdapterCommand("python", arguments), snapshot, selection.checks)
-report = build_report(snapshot, policy, selection, [session], corpus_path=corpus, report_version=3)
+report = build_report(snapshot, policy, selection, [session], corpus_path=corpus, report_version=5)
 Path("source-api.json").write_bytes(report.to_json().encode("utf-8"))
 ```
 

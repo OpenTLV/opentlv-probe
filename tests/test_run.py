@@ -39,16 +39,16 @@ from helpers import (
 )
 from stub_adapter import HANDSHAKE as STUB_HANDSHAKE
 
-from opentlv_probe import KNOWN_DEFECTS_REPORT_SCHEMA, REPORT_SCHEMA, build_report, report_error
+from opentlv_probe import GROUPED_REPORT_SCHEMA, build_report, report_error
 from opentlv_probe.cli import main
 from opentlv_probe.reader import read_report
 
 STUB = Path(__file__).resolve().parent / "stub_adapter.py"
 # See test_execution: the stub runs on the base interpreter.
 PYTHON = getattr(sys, "_base_executable", sys.executable)
-TRANSCRIPT = files("opentlv_probe") / "protocol" / "transcripts" / "1"
+TRANSCRIPT = files("opentlv_probe") / "protocol" / "transcripts" / "2"
 SUBJECT = ("standard", "configuration", "input", "request")
-KNOWN_DEFECTS_1 = "urn:opentlv:probe:schema:known-defects:1"
+KNOWN_DEFECTS_1 = "urn:opentlv:probe:schema:known-defects:2"
 DIGESTS = {
     "example.case.000001/decode": DIGEST_COMPLETE,
     "example.case.000002/decode": DIGEST_EXAMPLE_2,
@@ -73,6 +73,8 @@ def declaration(
         "implementation": implementation or STUB_IMPLEMENTATION,
         "check_id": check_id,
         "digest": DIGESTS[check_id],
+        "descriptor": ['urn:opentlv:corpus:standard:fixed', 'flat', 'decode', 'strict', 'sequence'],
+        "snapshot_sha256": "ed7a8c1efe3d9d2c76bb6672a0af350525435542ba10d6976c81053b2a279be5",
         "observation": observation or EMPTY,
         "review": REVIEW,
         "required": required,
@@ -131,7 +133,7 @@ class RunTestCase(unittest.TestCase):
         path.write_text(json.dumps(document), encoding="utf-8")
         return str(path)
 
-    def read_report(self, schema: str = REPORT_SCHEMA) -> dict[str, Any]:
+    def read_report(self, schema: str = GROUPED_REPORT_SCHEMA) -> dict[str, Any]:
         document = json.loads(self.report.read_text(encoding="utf-8"))
         self.assertIsNone(report_error(document))
         self.assertEqual(read_report(self.report.read_bytes()).diagnostics, ())
@@ -139,7 +141,7 @@ class RunTestCase(unittest.TestCase):
         return document
 
     def assertExit(
-        self, result: tuple[int, str, str], code: int, *reasons: str, schema: str = REPORT_SCHEMA
+        self, result: tuple[int, str, str], code: int, *reasons: str, schema: str = GROUPED_REPORT_SCHEMA
     ) -> dict[str, Any]:
         self.assertEqual(result[0], code, result[2])
         document = self.read_report(schema)
@@ -275,7 +277,7 @@ class InsufficientEvidenceTest(RunTestCase):
         )
         self.assertEqual(document["implementations"], [])
         self.assertFalse(document["corpus"]["usable"])
-        self.assertEqual(document["corpus"]["defects"][0]["code"], "registry.schema")
+        self.assertEqual(document["corpus"]["defects"][0]["code"], "snapshot.identity-mismatch")
 
 
 class OutputTest(RunTestCase):
@@ -332,7 +334,7 @@ class KnownDefectsTest(RunTestCase):
     def test_exact_reviewed_declarations_tolerate_the_findings(self) -> None:
         undeclared = self.assertExit(self.example(), 3, "unresolved-mismatch")
         result, path = self.declared(*(declaration(check_id) for check_id in DIGESTS))
-        document = self.assertExit(result, 0, schema=KNOWN_DEFECTS_REPORT_SCHEMA)
+        document = self.assertExit(result, 0, schema=GROUPED_REPORT_SCHEMA)
         self.assertSameEvidence(undeclared, document)
         known_defects = document["known_defects"]
         self.assertEqual(known_defects["path"], path)
@@ -353,7 +355,7 @@ class KnownDefectsTest(RunTestCase):
 
     def test_empty_document_writes_version_2_with_the_same_result(self) -> None:
         result, _ = self.declared()
-        document = self.assertExit(result, 3, "unresolved-mismatch", schema=KNOWN_DEFECTS_REPORT_SCHEMA)
+        document = self.assertExit(result, 3, "unresolved-mismatch", schema=GROUPED_REPORT_SCHEMA)
         self.assertEqual(document["known_defects"]["declarations"], [])
         self.assertEqual(document["implementations"][0]["declarations"], [])
         self.assertIn("declarations: 0 matched, 0 stale, 0 missing evidence, 0 out of scope", result[2])
@@ -363,7 +365,7 @@ class KnownDefectsTest(RunTestCase):
         pairs[1]["response"]["observation"]["elements"][0]["value"] = "fe"
         declared = declaration("example.case.000002/decode", {"outcome": "reject"}, finding="EX-2", required=False)
         result, _ = self.declared(declared, responses=self.responses_file(pairs))
-        document = self.assertExit(result, 3, "unresolved-mismatch", schema=KNOWN_DEFECTS_REPORT_SCHEMA)
+        document = self.assertExit(result, 3, "unresolved-mismatch", schema=GROUPED_REPORT_SCHEMA)
         (implementation,) = document["implementations"]
         self.assertEqual(implementation["declarations"], [{"index": 0, "outcome": "stale", "cause": "observation-changed"}])
         check = implementation["checks"][1]
@@ -375,7 +377,7 @@ class KnownDefectsTest(RunTestCase):
     def test_fixed_defect_makes_a_required_declaration_stale(self) -> None:
         pairs = self.responses_file(transcript_responses())
         result, _ = self.declared(declaration("example.case.000001/decode"), responses=pairs)
-        document = self.assertExit(result, 1, "stale-declaration", schema=KNOWN_DEFECTS_REPORT_SCHEMA)
+        document = self.assertExit(result, 1, "stale-declaration", schema=GROUPED_REPORT_SCHEMA)
         (implementation,) = document["implementations"]
         self.assertEqual([check["verdict"] for check in implementation["checks"]], ["pass"] * 3)
         self.assertEqual(implementation["declarations"], [{"index": 0, "outcome": "stale", "cause": "passed"}])
@@ -388,7 +390,7 @@ class KnownDefectsTest(RunTestCase):
         path.write_text(json.dumps(handshake), encoding="utf-8")
         result, _ = self.declared(declaration("example.case.000001/decode"), handshake=str(path))
         document = self.assertExit(
-            result, 1, "no-judged-checks", "missing-evidence", schema=KNOWN_DEFECTS_REPORT_SCHEMA
+            result, 1, "no-judged-checks", "missing-evidence", schema=GROUPED_REPORT_SCHEMA
         )
         self.assertEqual(
             document["implementations"][0]["declarations"], [{"index": 0, "outcome": "missing-evidence", "cause": None}]
@@ -398,7 +400,7 @@ class KnownDefectsTest(RunTestCase):
     def test_execution_errors_are_never_tolerated(self) -> None:
         result, _ = self.declared(*(declaration(check_id, required=False) for check_id in DIGESTS), mode="crash")
         document = self.assertExit(
-            result, 1, "session-failed", "execution-error", "no-judged-checks", schema=KNOWN_DEFECTS_REPORT_SCHEMA
+            result, 1, "session-failed", "execution-error", "no-judged-checks", schema=GROUPED_REPORT_SCHEMA
         )
         checks = document["implementations"][0]["checks"]
         self.assertEqual([check["verdict"] for check in checks], ["error"] * 3)
@@ -411,7 +413,7 @@ class KnownDefectsTest(RunTestCase):
             declaration("example.case.000002/decode", implementation=other),
             options=("--case", "example.case.000002"),
         )
-        document = self.assertExit(result, 3, "unresolved-mismatch", schema=KNOWN_DEFECTS_REPORT_SCHEMA)
+        document = self.assertExit(result, 3, "unresolved-mismatch", schema=GROUPED_REPORT_SCHEMA)
         (implementation,) = document["implementations"]
         self.assertEqual({item["outcome"] for item in implementation["declarations"]}, {"out-of-scope"})
         self.assertEqual([check["declaration"] for check in implementation["checks"]], [None])
@@ -448,7 +450,7 @@ class MisuseTest(RunTestCase):
             "syntax": (b'{"schema": ', "json.syntax"),
             "duplicate member": (b'{"schema": 1, "schema": 2}', "json.duplicate-member"),
             "unsupported version": (
-                json.dumps(dict(valid, schema="urn:opentlv:probe:schema:known-defects:2")).encode(),
+                json.dumps(dict(valid, schema="urn:opentlv:probe:schema:known-defects:1")).encode(),
                 "known-defects.unsupported",
             ),
             "invalid": (json.dumps(dict(valid, note="x")).encode(), "known-defects.invalid"),

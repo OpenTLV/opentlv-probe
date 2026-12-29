@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 
 # Known-defect declarations
 
-This document specifies version 1 of the known-defect declaration contract:
+This document specifies version 2 of the known-defect declaration contract:
 the JSON document that lists reviewed, known defects of implementations, the
 rules that make a document valid, and how Probe matches its declarations
 against the results of a test execution. With this document, the
@@ -73,12 +73,8 @@ API provides:
 
 `opentlv-probe run --known-defects FILE` reads a document, refuses an
 invalid one before it starts the adapter, applies the declarations, and
-writes [report version 2][report declarations], which records the
-document, the outcome of each declaration, and the disposition of each
-finding ([#32]). With `--report-version 3`, it writes
-[report version 3](report.md#editions-and-requests) instead, which records the
-same. Without either option, `run` reads no declarations, writes
-report version 1, and every finding in its report is `unresolved`.
+writes report version 5 with the declarations, per-check dispositions and request
+groups. Isolation uses report version 6.
 
 The installed command line is verified in CI with synthetic mismatches and
 their declarations, for each outcome of the CI policy; see the
@@ -88,9 +84,9 @@ their declarations, for each outcome of the CI policy; see the
 
 | File | Content |
 | --- | --- |
-| [`known-defects-1.schema.json`][schema] | The document, `urn:opentlv:probe:schema:known-defects:1` |
-| [`examples/1/valid/`][valid examples] | Valid documents |
-| [`examples/1/invalid/`][invalid examples] | Documents that the contract refuses, one rule each |
+| [`known-defects-2.schema.json`][schema] | The document, `urn:opentlv:probe:schema:known-defects:2` |
+| [`examples/2/valid/`][valid examples] | Valid documents |
+| [`examples/2/invalid/`][invalid examples] | Documents that the contract refuses, one rule each |
 
 The schema uses JSON Schema Draft 2020-12, refers only within itself, and
 is part of the Probe package together with the examples. Every object that
@@ -103,13 +99,15 @@ A document is one JSON object:
 
 ```json
 {
-  "schema": "urn:opentlv:probe:schema:known-defects:1",
+  "schema": "urn:opentlv:probe:schema:known-defects:2",
   "declarations": [
     {
       "finding": "EX-2026-001",
       "implementation": {"name": "example-library", "version": "2.4.1", "revision": "0123456789abcdef0123456789abcdef01234567"},
       "check_id": "example.case.000001/decode",
       "digest": "sha256:d9b1d4f77ae609c1ceea8e298c9ebc2818bb70b788bd15b83cfb82269d33febe",
+      "descriptor": ["urn:opentlv:corpus:standard:fixed", "flat", "decode", "strict", "sequence"],
+      "snapshot_sha256": "2e30ad1ce2bd0596019718ac2a226f7b674182c43242f9c25e91e9e0e2cdae5f",
       "observation": {"outcome": "accept", "elements": [{"tag": "1234", "value": "aa"}, {"tag": "1234", "value": "bbcc"}]},
       "review": {"status": "reviewed", "reviewers": ["example-reviewer"], "date": "2026-12-15"},
       "required": true
@@ -120,7 +118,7 @@ A document is one JSON object:
 
 | Member | Content |
 | --- | --- |
-| `schema` | `urn:opentlv:probe:schema:known-defects:1` |
+| `schema` | `urn:opentlv:probe:schema:known-defects:2` |
 | `declarations` | The declarations, possibly none, in any order |
 
 The document is strict JSON with the rules of the Corpus
@@ -248,7 +246,7 @@ A document is valid when all of these rules hold:
 1. **Strict JSON.** It is a strict JSON object, as [Document](#document)
    defines.
 2. **Version.** `schema` is an identity that Probe reads. This revision of
-   Probe reads only `urn:opentlv:probe:schema:known-defects:1`.
+   Probe reads only `urn:opentlv:probe:schema:known-defects:2`.
 3. **Schema.** It is valid against the schema of that identity, with
    formats, such as the review date, checked.
 4. **One declaration for each implementation and check.** No two
@@ -463,8 +461,8 @@ Each invalid example breaks one rule:
 [report]: report.md
 [report declarations]: report.md#known-defect-declarations
 [representation]: https://github.com/OpenTLV/opentlv-corpus/blob/main/docs/test-case-contract.md#representation
-[schema]: ../src/opentlv_probe/declarations/schemas/known-defects-1.schema.json
-[valid examples]: ../src/opentlv_probe/declarations/examples/1/valid/
-[invalid examples]: ../src/opentlv_probe/declarations/examples/1/invalid/
-[reviewed example]: ../src/opentlv_probe/declarations/examples/1/valid/reviewed.json
-[proposed example]: ../src/opentlv_probe/declarations/examples/1/valid/proposed.json
+[schema]: ../src/opentlv_probe/declarations/schemas/known-defects-2.schema.json
+[valid examples]: ../src/opentlv_probe/declarations/examples/2/valid/
+[invalid examples]: ../src/opentlv_probe/declarations/examples/2/invalid/
+[reviewed example]: ../src/opentlv_probe/declarations/examples/2/valid/reviewed.json
+[proposed example]: ../src/opentlv_probe/declarations/examples/2/valid/proposed.json

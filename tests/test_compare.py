@@ -54,7 +54,7 @@ from opentlv_probe.compare import (
 )
 from opentlv_probe.reader import read_report
 
-VERSION_3 = ("--report-version", "3")
+VERSION_3 = ("--report-version", "5")
 FIRST, SECOND, THIRD, ALTERNATIVE = check_id(1, "first"), check_id(2), check_id(3), check_id(7)
 TRUNCATED: dict[str, Any] = {"outcome": "reject", "reason": "truncated"}
 OTHER_REASON: dict[str, Any] = {"outcome": "reject", "reason": "other"}
@@ -517,7 +517,7 @@ class InputTest(CompareTestCase):
             session["checks"].insert(1, session["checks"][0])
 
         def version(document: dict[str, Any]) -> None:
-            document["schema"] = "urn:opentlv:probe:schema:report:5"
+            document["schema"] = "urn:opentlv:probe:schema:report:1"
 
         def sessions(document: dict[str, Any]) -> None:
             document["implementations"] *= 2

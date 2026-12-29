@@ -1,0 +1,85 @@
+{
+  "type": "handshake",
+  "version": 2,
+  "adapter": {
+    "name": "example-adapter",
+    "version": "1.0.0"
+  },
+  "implementation": {
+    "name": "example-library",
+    "version": "2.4.1",
+    "revision": "0123456789abcdef0123456789abcdef01234567"
+  },
+  "standards": [
+    {
+      "ref": "urn:opentlv:corpus:standard:fixed",
+      "rules": "flat",
+      "configurations": {
+        "properties": {
+          "tag": {
+            "properties": {
+              "width": {
+                "enum": [
+                  1,
+                  2
+                ]
+              }
+            }
+          },
+          "length": {
+            "properties": {
+              "width": {
+                "enum": [
+                  1,
+                  2
+                ]
+              }
+            }
+          }
+        }
+      },
+      "capabilities": [],
+      "request": {
+        "operation": "decode",
+        "strictness": "strict",
+        "view": "sequence"
+      }
+    },
+    {
+      "ref": "urn:opentlv:corpus:standard:fixed",
+      "rules": "flat",
+      "configurations": {
+        "properties": {
+          "tag": {
+            "properties": {
+              "width": {
+                "enum": [
+                  1
+                ]
+              }
+            }
+          },
+          "length": {
+            "properties": {
+              "width": {
+                "enum": [
+                  1
+                ]
+              }
+            }
+          }
+        }
+      },
+      "capabilities": [],
+      "request": {
+        "operation": "encode",
+        "strictness": "strict",
+        "view": "sequence"
+      }
+    }
+  ],
+  "limits": {
+    "complete": true,
+    "known": []
+  }
+}

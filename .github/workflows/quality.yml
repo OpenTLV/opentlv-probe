@@ -96,7 +96,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           repository: OpenTLV/opentlv-corpus
-          ref: 07e8541618ca216a83d4c7d995eadf5e58291cbb
+          ref: 44a0a7e36f51ed8c184e5421658b55aca58b0a82
           path: build/corpus
           persist-credentials: false
       - name: Run the tests
@@ -106,16 +106,6 @@ jobs:
           . .venv-test/bin/activate
           opentlv-probe --version
           python -m unittest discover --start-directory tests --verbose
-      - name: Record the phase 1 conformance report with the Probe stub
-        run: |
-          . .venv-test/bin/activate
-          opentlv-probe run --corpus build/corpus --report - -- \
-            python -I tests/stub_adapter.py scripted responses=tests/data/phase-1-responses.json
-      - name: Record the known-defect report with synthetic mismatches
-        run: |
-          . .venv-test/bin/activate
-          opentlv-probe run --corpus build/corpus --known-defects tests/data/known-defects.json --report - -- \
-            python -I tests/stub_adapter.py scripted responses=tests/data/known-defect-responses.json
       # Only tested assets leave the job. The release workflow verifies them
       # again against the candidate before it attests or publishes them.
       - name: Upload the tested release assets

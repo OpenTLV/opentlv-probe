@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 
 # Adapter protocol
 
-This document specifies version 1 of the protocol between Probe and an
+This document specifies version 2 of the protocol between Probe and an
 adapter. An adapter is a separate program that runs one implementation
 under test, such as a TLV library, and reports what it observes. With this
 document, the [JSON Schemas](#published-files), and the
@@ -63,16 +63,16 @@ defines.
 
 ## Published files
 
-The files of version 1 are part of the Probe package, so an installed Probe
+The files of version 2 are part of the Probe package, so an installed Probe
 validates with the same schemas that are published here.
 
 | File | Content |
 | --- | --- |
-| [`adapter-hello-1.schema.json`][hello schema] | The hello record, `urn:opentlv:probe:schema:adapter-hello:1` |
-| [`adapter-handshake-1.schema.json`][handshake schema] | The handshake record, `urn:opentlv:probe:schema:adapter-handshake:1` |
-| [`adapter-request-1.schema.json`][request schema] | The request record, `urn:opentlv:probe:schema:adapter-request:1` |
-| [`adapter-response-1.schema.json`][response schema] | The response record, `urn:opentlv:probe:schema:adapter-response:1` |
-| [`transcripts/1/`][transcripts] | Example sessions, as the bytes on standard input and standard output |
+| [`adapter-hello-2.schema.json`][hello schema] | The hello record, `urn:opentlv:probe:schema:adapter-hello:2` |
+| [`adapter-handshake-2.schema.json`][handshake schema] | The handshake record, `urn:opentlv:probe:schema:adapter-handshake:2` |
+| [`adapter-request-2.schema.json`][request schema] | The request record, `urn:opentlv:probe:schema:adapter-request:2` |
+| [`adapter-response-2.schema.json`][response schema] | The response record, `urn:opentlv:probe:schema:adapter-response:2` |
+| [`transcripts/2/`][transcripts] | Example sessions, as the bytes on standard input and standard output |
 
 The schemas use JSON Schema Draft 2020-12 and refer only within themselves.
 A schema identity has the form
@@ -199,7 +199,7 @@ handshake.
 The first record on standard input:
 
 ```json
-{"type": "hello", "versions": [1]}
+{"type": "hello", "versions": [2]}
 ```
 
 `versions` lists the protocol versions that Probe supports. The adapter
@@ -218,14 +218,14 @@ the adapter, the implementation, its support, and its known limits:
 ```json
 {
   "type": "handshake",
-  "version": 1,
+  "version": 2,
   "adapter": {"name": "example-adapter", "version": "1.0.0"},
   "implementation": {"name": "example-library", "version": "2.4.1", "revision": "0123456789abcdef0123456789abcdef01234567"},
   "standards": [
     {
-      "ref": "urn:opentlv:corpus:standard:fixed:1",
-      "rules": ["flat"],
-      "requests": [{"operation": "decode", "strictness": "strict", "view": "sequence"}],
+      "ref": "urn:opentlv:corpus:standard:fixed",
+      "rules": "flat",
+      "request": {"operation": "decode", "strictness": "strict", "view": "sequence"},
       "configurations": true,
       "capabilities": []
     }
@@ -238,33 +238,33 @@ The example is formatted for reading; on the wire it is one line.
 
 | Member | Content |
 | --- | --- |
-| `version` | The selected protocol version, `1` |
+| `version` | The selected protocol version, `2` |
 | `adapter` | `name` and `version` of the adapter, and optionally `revision`, an exact source revision such as a commit |
 | `implementation` | `name`, `version`, and optionally `revision` of the implementation under test |
-| `standards` | The supported normative contract editions, at least one, each with a distinct `ref` |
+| `standards` | One entry per distinct format, rule set and request descriptor |
 | `limits` | The known implementation limits |
 
-Each element of `standards` declares the support for one edition:
+Each element of `standards` declares the support for one request. The [asymmetric width example] declares separate configuration schemas for decoding and encoding.
 
 | Member | Content |
 | --- | --- |
-| `ref` | The edition, as `normative.standard.ref` of a case names it |
-| `rules` | The supported rule sets, at least one |
-| `requests` | The supported requests, at least one, each with `operation`, `strictness`, and `view` |
+| `ref` | The format, as `normative.standard.ref` of a case names it |
+| `rules` | One registered rule set |
+| `request` | One request with `operation`, `strictness`, and `view` |
 | `configurations` | A JSON Schema that every supported format configuration satisfies; `true` supports every configuration |
-| `capabilities` | The Corpus capability IDs of the edition that the implementation has, possibly empty |
+| `capabilities` | The Corpus capability IDs of the format that the implementation has, possibly empty |
 
 - **Configurations.** `configurations` is a JSON Schema Draft 2020-12
   schema, an object or a boolean, which Probe applies to
   `normative.configuration` without knowing the domain. Its references
   must stay within itself, and Probe does not check formats. For example,
-  an adapter for Fixed edition 1 that supports only widths 1, 2, 4, and 8
+  an adapter for Fixed TLV that supports only widths 1, 2, 4, and 8
   declares
   `{"properties": {"tag": {"properties": {"width": {"enum": [1, 2, 4, 8]}}}, "length": {"properties": {"width": {"enum": [1, 2, 4, 8]}}}}}`.
 - **Capabilities** are the Corpus capabilities that an assertion can
-  `require`. Declare only capabilities that the edition registers and that
+  `require`. Declare only capabilities that the format registers and that
   the implementation has. An implementation limit is never a capability.
-  Fixed edition 1 registers none, so its list is empty.
+  Fixed TLV registers none, so its list is empty.
 - **Limits** describe inputs that the implementation cannot process,
   although the format permits them, such as a maximum value length. They
   are separate from capabilities and from rejections. `known` lists each
@@ -282,7 +282,7 @@ Each request asks for one observation:
 {
   "type": "request",
   "id": "1",
-  "standard": {"ref": "urn:opentlv:corpus:standard:fixed:1", "rules": "flat"},
+  "standard": {"ref": "urn:opentlv:corpus:standard:fixed", "rules": "flat"},
   "configuration": {"tag": {"width": 1, "byte_order": "big-endian"}, "length": {"width": 8, "byte_order": "big-endian"}},
   "input": {"octets": "10ffffffffffffffff00"},
   "request": {"operation": "decode", "strictness": "strict", "view": "sequence"}
@@ -310,8 +310,8 @@ about the case. The adapter must treat it as opaque and return it
 unchanged.
 
 The meaning of `configuration`, `input`, and `request` is defined by the
-domain contract of the edition, such as the Fixed TLV contract for
-`urn:opentlv:corpus:standard:fixed:1`.
+domain contract of the format, such as the Fixed TLV contract for
+`urn:opentlv:corpus:standard:fixed`.
 
 ## Responses
 
@@ -355,7 +355,7 @@ it is neither a pass nor a fail.
 
 | `cause` | Meaning |
 | --- | --- |
-| `standard` | The edition or rule set cannot be performed |
+| `standard` | The format or rule set cannot be performed |
 | `configuration` | The format configuration cannot be performed |
 | `request` | The request cannot be performed |
 | `limit` | The input exceeds an implementation limit |
@@ -398,13 +398,13 @@ alone, without domain-specific logic:
 
 1. The check is unsupported when its `normative.standard.ref` is not
    declared, or its `rules`, its `request`, or its `configuration` is not
-   supported by the declaration of that edition.
+   supported by the declaration of that format.
 2. Otherwise, the check is not applicable when the assertion `requires` a
    capability that the declaration does not list.
 3. Otherwise, the check is applicable, and Probe sends its request.
 
 Probe sends a request only for an applicable check, and only for checks
-whose results it reports. A declared capability that the edition does not
+whose results it reports. A declared capability that the format does not
 register has no effect. Probe reports the declaration, including the
 limits, so that a reviewer can compare it with the results.
 
@@ -435,7 +435,7 @@ affects the exit code.
 
 - **Versions.** The protocol version is a positive integer. A version
   defines the hello record, its own handshake, request, and response
-  schemas, and the rules of this document. The schemas of version 1 have
+  schemas, and the rules of this document. The schemas of version 2 have
   the identities listed in [published files](#published-files).
 - **Negotiation.** Probe offers every version it supports in hello, and the
   adapter selects one. A Probe release may support several versions. The
@@ -444,12 +444,12 @@ affects the exit code.
   members or meaning of a record, including a new optional member, needs a
   new protocol version. A published version is not changed once a Probe
   release supports it.
-- **Published protocol.** Probe first shipped version 1 in `v0.1.0-rc.1`.
+- **Published protocol.** Probe first shipped version 2 in `v0.1.0-rc.1`.
   An adapter can pin the schemas and example transcripts to that tag.
 - **Domains.** The members of `configuration`, `input`, and an accepted
-  observation belong to the Corpus edition that `standard.ref` names. A new
-  domain or edition needs no new protocol version, and a new protocol
-  version does not change any edition.
+  observation belong to the Corpus format that `standard.ref` names. A new
+  domain or format needs no new protocol version, and a new protocol
+  version does not change any format.
 
 ## Example transcripts
 
@@ -461,7 +461,7 @@ comparing its standard output with the second.
 
 | Transcript | Shows |
 | --- | --- |
-| [`decode`][decode transcript] | An adapter that supports every configuration of Fixed edition 1 and has no known limits; two acceptances and a rejection with a reason and diagnostics |
+| [`decode`][decode transcript] | An adapter that supports every configuration of Fixed TLV and has no known limits; two acceptances and a rejection with a reason and diagnostics |
 | [`limits`][limits transcript] | An adapter that restricts the configurations with a schema and declares an incomplete list of limits; an acceptance, a declared limit, and an undeclared limit |
 
 The subjects in the transcripts are those of the Corpus example cases, so
@@ -489,10 +489,12 @@ The adapters and libraries that the transcripts name are fictitious.
 [consumer contract]: https://github.com/OpenTLV/opentlv-corpus/blob/main/docs/architecture.md#consumer-contract
 [report]: report.md
 [representation]: https://github.com/OpenTLV/opentlv-corpus/blob/main/docs/test-case-contract.md#representation
-[hello schema]: ../src/opentlv_probe/protocol/schemas/adapter-hello-1.schema.json
-[handshake schema]: ../src/opentlv_probe/protocol/schemas/adapter-handshake-1.schema.json
-[request schema]: ../src/opentlv_probe/protocol/schemas/adapter-request-1.schema.json
-[response schema]: ../src/opentlv_probe/protocol/schemas/adapter-response-1.schema.json
-[transcripts]: ../src/opentlv_probe/protocol/transcripts/1/
-[decode transcript]: ../src/opentlv_probe/protocol/transcripts/1/decode.stdin.jsonl
-[limits transcript]: ../src/opentlv_probe/protocol/transcripts/1/limits.stdin.jsonl
+[hello schema]: ../src/opentlv_probe/protocol/schemas/adapter-hello-2.schema.json
+[handshake schema]: ../src/opentlv_probe/protocol/schemas/adapter-handshake-2.schema.json
+[request schema]: ../src/opentlv_probe/protocol/schemas/adapter-request-2.schema.json
+[response schema]: ../src/opentlv_probe/protocol/schemas/adapter-response-2.schema.json
+[transcripts]: ../src/opentlv_probe/protocol/transcripts/2/
+[decode transcript]: ../src/opentlv_probe/protocol/transcripts/2/decode.stdin.jsonl
+[limits transcript]: ../src/opentlv_probe/protocol/transcripts/2/limits.stdin.jsonl
+
+[asymmetric width example]: ../src/opentlv_probe/protocol/examples/asymmetric-widths.json

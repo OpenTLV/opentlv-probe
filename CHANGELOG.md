@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking Changes
+
+- Run against the release-scoped Corpus with protocol 2 request declarations, snapshot-bound evidence and report versions 5 and 6. The [upgrade guide](docs/release-scoped-upgrade.md) gives the Corpus pin, validation and the toolchain for saved results. (#83)
+
 ### Added
 
 - Added the offline energy estimate in the module `opentlv_probe.energy`, which recomputes the coefficients and largest errors of a calibration from its samples, decides whether its evidence meets the minimum standard, and returns the estimate for a Callgrind profile in J per million operations with its interval and provenance, or the counts with every reason why there is no estimate; no target is supported yet, because no native calibration measurements exist and the published calibrations are synthetic, there is no command yet, and reports, verdicts, exit codes, and existing commands are unchanged. (#95)

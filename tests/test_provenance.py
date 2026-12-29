@@ -46,7 +46,7 @@ RUNS = {
         "empty-selection", "unusable-collection",
     )
 }
-VERSION_3 = ("--report-version", "3")
+VERSION_3 = ("--report-version", "5")
 RUNS["success-v3"] = Scenario("success-v3", 0, options=VERSION_3)
 RUNS["known-defects-v3"] = Scenario(
     "known-defects-v3", 0, options=VERSION_3, answers=MISMATCHES, declarations={name: {} for name in MISMATCHES}
@@ -151,12 +151,12 @@ class UnchangedInputTest(ProvenanceTestCase):
         self.assertEqual({item.check_id for item in result.items}, {None, name})
         self.assertFalse({"selection", "corpus-defects"} & {item.name for item in result.items})
 
-    def test_a_focused_check_ignores_other_cases(self) -> None:
+    def test_a_focused_check_requires_the_complete_snapshot(self) -> None:
         corpus = self.corpus()
         case = corpus.read(CASE_2)
         case["normative"]["input"]["octets"] = "ff"
         corpus.write(CASE_2, case)
-        self.assertEqual(self.verify("mismatch-v1", corpus, check=check_id(3)).reasons, ())
+        self.assert_refused(self.verify("mismatch-v1", corpus, check=check_id(3)), "input-changed")
         self.assert_refused(self.verify("mismatch-v1", corpus, check=check_id(2)), "input-changed")
 
 
@@ -168,7 +168,7 @@ class SnapshotTest(ProvenanceTestCase):
         corpus.write(CASE_2, case)
         result = self.verify("mismatch-v1", corpus)
         self.assert_refused(result, "input-changed")
-        self.assertEqual(self.unverified(result), {("check-definition", check_id(2)): CHANGED})
+        self.assertEqual(self.unverified(result), {("snapshot-content", None): CHANGED, ("check-definition", check_id(2)): CHANGED})
         item = self.item(result, "check-definition", check_id(2))
         self.assertEqual(item.detail, "differs in digest")
         self.assertNotEqual(item.recorded, item.found)
@@ -180,9 +180,9 @@ class SnapshotTest(ProvenanceTestCase):
         self.assert_refused(result, "input-missing", "input-changed")
         self.assertEqual(
             self.unverified(result),
-            {("selection", None): CHANGED, ("check-definition", check_id(2)): MISSING_INPUT},
+            {("snapshot-content", None): CHANGED, ("selection", None): CHANGED, ("check-definition", check_id(2)): MISSING_INPUT},
         )
-        self.assert_refused(self.verify("mismatch-v1", corpus, check=check_id(2)), "input-missing")
+        self.assert_refused(self.verify("mismatch-v1", corpus, check=check_id(2)), "input-missing", "input-changed")
 
     def test_a_missing_assertion(self) -> None:
         corpus = self.corpus()
@@ -198,15 +198,9 @@ class SnapshotTest(ProvenanceTestCase):
         corpus = self.corpus()
         corpus.write_bytes(CASE_2, b"{")
         result = self.verify("mismatch-v1", corpus)
-        self.assertEqual(
-            self.unverified(result),
-            {
-                ("selection", None): CHANGED,
-                ("corpus-defects", None): CHANGED,
-                ("check-definition", check_id(2)): CHANGED,
-            },
-        )
-        self.assertIn("json.syntax", self.item(result, "check-definition", check_id(2)).detail)
+        self.assert_refused(result, "input-changed")
+        self.assertIs(self.item(result, "check-definition", check_id(2)).state, UNCHECKED)
+        self.assertIn("json.syntax", self.item(result, "collection").detail)
 
     def test_a_changed_registry_that_concerns_no_check(self) -> None:
         corpus = self.corpus()
@@ -214,7 +208,7 @@ class SnapshotTest(ProvenanceTestCase):
         for check in (None, check_id(2)):
             result = self.verify("success-v1", corpus, check=check)
             self.assert_refused(result, "input-changed")
-            self.assertEqual(self.unverified(result), {("registry-file", None): CHANGED})
+            self.assertEqual(self.unverified(result), {("snapshot-content", None): CHANGED, ("registry-file", None): CHANGED})
 
     def test_an_unusable_collection(self) -> None:
         for relative, name in ((REGISTRY, "registry-file"), (CONFORMANCE_LOG, "lifecycle-file")):
@@ -234,6 +228,7 @@ class SnapshotTest(ProvenanceTestCase):
                         self.unverified(result),
                         {
                             ("collection", None): state,
+                            ("snapshot-content", None): UNCHECKED,
                             (name, None): state,
                             ("check-definition", check_id(2)): UNCHECKED,
                         },
@@ -253,9 +248,7 @@ class SnapshotTest(ProvenanceTestCase):
                     del files[0]
                 else:
                     files.append(entry)
-                result = self.verify(document)
-                self.assertEqual((result.reasons, result.refused), (("evidence-unavailable",), False))
-                self.assertEqual(self.unverified(result), {("registry-file", None): UNAVAILABLE})
+                self.assertIsNone(read_report(encode(document)).document)
 
     def test_a_consistently_changed_expectation_is_found(self) -> None:
         # The digest is still the one of the snapshot, so only the comparison of the members shows it.
@@ -557,7 +550,7 @@ class CommandTest(ProvenanceTestCase):
         arguments = ("--corpus", str(self.capture.snapshot.root), "--check", check_id(99))
         for source, diagnostic in (
             (document, "report.count: "),
-            ({"schema": "urn:opentlv:probe:schema:report:5"}, "report.unsupported: "),
+            ({"schema": "urn:opentlv:probe:schema:report:1"}, "report.unsupported: "),
         ):
             code, out, err = self.run_cli(self.write(source), *arguments)
             self.assertEqual((code, out), (1, ""))
@@ -581,7 +574,6 @@ class CommandTest(ProvenanceTestCase):
         document = self.document("known-defects-v2")
         document["reproduction"]["command"] = [hostile]
         document["corpus"].update(path=hostile, root=str(marker))
-        document["corpus"]["files"].append({"path": str(marker), "sha256": "0" * 64})
         document["known_defects"]["path"] = hostile
         command = document["implementations"][0]["command"]
         command.update(program=PYTHON, arguments=["-c", f"open({str(marker)!r}, 'w')", hostile])

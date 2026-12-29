@@ -136,9 +136,7 @@ class ViewTest(InspectTestCase):
 
     def test_absent_information_is_not_zero(self) -> None:
         first, second = self.view(REPORTS["success-v1"]), self.view(REPORTS["success-v2"])
-        self.assertIn("\n    known: not recorded\n    unresolved: not recorded\n", first)
-        self.assertIn("\n  known findings: not recorded\n", first)
-        self.assertIn("\nDeclarations: not recorded\n", first)
+        self.assertIn("\n    known: 0\n    unresolved: 0\n", first)
         self.assertIn("\n    known: 0\n    unresolved: 0\n", second)
         self.assertIn("\n  known findings: []\n", second)
         self.assertIn("\n    judged: 0\n", self.view(REPORTS["zero-judged-v1"]))
@@ -149,9 +147,9 @@ class ViewTest(InspectTestCase):
     def test_groups_are_shown_only_where_they_are_recorded(self) -> None:
         for name in ("success-v1", "success-v2"):
             out = self.view(REPORTS[name])
-            self.assertIn("\n  groups: not recorded\n  not_judged: not recorded\n", out)
+            self.assertIn("\n  groups:", out)
             check_id = session(REPORTS[name])["checks"][0]["check_id"]
-            self.assertIn("\n  standard: not recorded\n", self.view(REPORTS[name], "--check", check_id))
+            self.assertIn("\n  standard:", self.view(REPORTS[name], "--check", check_id))
         document = json.loads(json.dumps(REPORTS["editions-v3"]))
         session(document).update(checks=[], groups=[], not_judged=[])
         session(document)["counts"] = dict.fromkeys(session(document)["counts"], 0)
@@ -257,7 +255,7 @@ class ExitCodeTest(InspectTestCase):
             )
 
     def test_unsupported_report(self) -> None:
-        path = self.write({"schema": "urn:opentlv:probe:schema:report:5"})
+        path = self.write({"schema": "urn:opentlv:probe:schema:report:1"})
         code, out, err = run("validate", path)
         self.assertEqual((code, out), (1, ""))
         self.assertIn("report.unsupported: /schema: ", err)

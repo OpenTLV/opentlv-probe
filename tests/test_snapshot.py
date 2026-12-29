@@ -86,12 +86,16 @@ class InvalidCaseTest(unittest.TestCase):
     def test_strict_json_violation(self) -> None:
         text = self.copy.path(EXAMPLE_2).read_text(encoding="utf-8")
         self.copy.write_bytes(EXAMPLE_2, text.replace('"width": 8,', '"width": 8.0,', 1).encode())
-        self.assert_case_defect("example.case.000002", "json.number")
+        snapshot = self.load()
+        self.assertFalse(snapshot.usable)
+        self.assertIn("json.number", codes(snapshot))
 
     def test_duplicate_member(self) -> None:
         text = self.copy.path(EXAMPLE_2).read_text(encoding="utf-8")
         self.copy.write_bytes(EXAMPLE_2, text.replace('"id":', '"id": "x", "id":', 1).encode())
-        self.assert_case_defect("example.case.000002", "json.duplicate-member")
+        snapshot = self.load()
+        self.assertFalse(snapshot.usable)
+        self.assertIn("json.duplicate-member", codes(snapshot))
 
     def test_case_schema_violation(self) -> None:
         document = self.copy.read(EXAMPLE_2)
@@ -137,22 +141,22 @@ class InvalidCaseTest(unittest.TestCase):
         self.copy.write_bytes("examples/cases/notes.txt", b"notes\n")
         self.copy.write("examples/cases/example.case.000000.json", self.copy.read(EXAMPLE_2))
         snapshot = self.load()
-        self.assertTrue(snapshot.usable)
-        self.assertEqual(codes(snapshot), ["case.path", "case.path"])
-        self.assertEqual(len(snapshot.cases), 3)
+        self.assertFalse(snapshot.usable)
+        self.assertIn("case.path", codes(snapshot))
+        self.assertFalse(snapshot.cases)
 
-    def test_unsupported_case_schema_is_not_a_defect(self) -> None:
+    def test_numbered_case_schema_rejects_snapshot(self) -> None:
         document = self.copy.read(EXAMPLE_2)
         document["schema"] = "urn:opentlv:corpus:schema:case:2"
         self.copy.write(EXAMPLE_2, document)
         snapshot = self.load()
-        self.assertEqual(snapshot.defects, ())
-        self.assertEqual(snapshot.unusable["example.case.000002"].reason, Unusable.UNSUPPORTED)
+        self.assertFalse(snapshot.usable)
+        self.assertIn("snapshot.numbered-identity", codes(snapshot))
 
-    def test_a_defect_leaves_other_cases_usable(self) -> None:
+    def test_unreadable_case_rejects_snapshot(self) -> None:
         self.copy.write_bytes(EXAMPLE_2, b"{")
         snapshot = self.load()
-        self.assertEqual(sorted(snapshot.cases), ["example.case.000001", "example.case.000003"])
+        self.assertEqual(snapshot.cases, {})
 
 
 class RegistryAndSchemaTest(unittest.TestCase):
@@ -178,7 +182,7 @@ class RegistryAndSchemaTest(unittest.TestCase):
 
     def test_unsupported_registry_schema(self) -> None:
         self.edit_registry(lambda registry: registry.update(schema="urn:opentlv:corpus:schema:registry:2"))
-        self.assert_unusable("registry.schema")
+        self.assert_unusable("snapshot.numbered-identity")
 
     def test_missing_registry(self) -> None:
         self.copy.path(REGISTRY).unlink()
@@ -197,14 +201,14 @@ class RegistryAndSchemaTest(unittest.TestCase):
         self.assert_unusable("registry.reason")
 
     def test_edition_lists_every_ancestor(self) -> None:
-        self.edit_registry(lambda registry: registry["standards"][0]["reasons"].remove("truncated.header"))
+        self.edit_registry(lambda registry: registry["standards"][0]["rules"][0]["requests"][0]["reasons"].remove("truncated.header"))
         self.assert_unusable("registry.reason")
 
     def test_payload_schema_matches_the_edition(self) -> None:
         self.edit_registry(
-            lambda registry: registry["standards"][0].update(payload_schema="urn:opentlv:corpus:schema:other:1")
+            lambda registry: registry["standards"][0].update(payload_schema="urn:opentlv:corpus:schema:other")
         )
-        self.assert_unusable("registry.payload-schema")
+        self.assert_unusable("snapshot.identity-mismatch")
 
     def test_lifecycle_log_of_another_collection(self) -> None:
         log = self.copy.read(EXAMPLE_LOG)
@@ -216,7 +220,7 @@ class RegistryAndSchemaTest(unittest.TestCase):
         log = self.copy.read(EXAMPLE_LOG)
         log["schema"] = "urn:opentlv:corpus:schema:lifecycle:2"
         self.copy.write(EXAMPLE_LOG, log)
-        self.assert_unusable("lifecycle.schema")
+        self.assert_unusable("snapshot.numbered-identity")
 
     def test_lifecycle_schema_violation(self) -> None:
         log = self.copy.read(EXAMPLE_LOG)
@@ -225,32 +229,32 @@ class RegistryAndSchemaTest(unittest.TestCase):
         self.assert_unusable("lifecycle.schema")
 
     def test_missing_payload_schema(self) -> None:
-        self.copy.path("schemas/fixed-1.schema.json").unlink()
+        self.copy.path("schemas/fixed.schema.json").unlink()
         snapshot = load_snapshot(self.copy.root, Collection.EXAMPLE)
         self.assertEqual(snapshot.cases, {})
-        self.assertIn("schema.missing", codes(snapshot))
-        self.assertEqual(codes(snapshot).count("case.payload"), 3)
+        self.assertIn("snapshot.schema-files", codes(snapshot))
+        self.assertFalse(snapshot.usable)
 
     def test_schema_must_be_self_contained(self) -> None:
-        schema = self.copy.read("schemas/fixed-1.schema.json")
+        schema = self.copy.read("schemas/fixed.schema.json")
         schema["allOf"] = [{"$ref": "https://example.com/other.schema.json"}]
-        self.copy.write("schemas/fixed-1.schema.json", schema)
+        self.copy.write("schemas/fixed.schema.json", schema)
         snapshot = load_snapshot(self.copy.root, Collection.EXAMPLE)
         self.assertEqual(snapshot.cases, {})
         self.assertIn("schema.reference", codes(snapshot))
 
     def test_schema_identity_must_match(self) -> None:
-        schema = self.copy.read("schemas/case-1.schema.json")
+        schema = self.copy.read("schemas/case.schema.json")
         schema["$id"] = "urn:opentlv:corpus:schema:case:9"
-        self.copy.write("schemas/case-1.schema.json", schema)
+        self.copy.write("schemas/case.schema.json", schema)
         snapshot = load_snapshot(self.copy.root, Collection.EXAMPLE)
         self.assertEqual(snapshot.cases, {})
-        self.assertIn("schema.identity", codes(snapshot))
+        self.assertIn("snapshot.numbered-identity", codes(snapshot))
 
     def test_schema_must_use_draft_2020_12(self) -> None:
-        schema = self.copy.read("schemas/case-1.schema.json")
+        schema = self.copy.read("schemas/case.schema.json")
         schema["$schema"] = "http://json-schema.org/draft-07/schema#"
-        self.copy.write("schemas/case-1.schema.json", schema)
+        self.copy.write("schemas/case.schema.json", schema)
         snapshot = load_snapshot(self.copy.root, Collection.EXAMPLE)
         self.assertEqual(snapshot.cases, {})
         self.assertIn("schema.dialect", codes(snapshot))
@@ -285,9 +289,9 @@ class GenericDomainTest(unittest.TestCase):
         self.assertEqual(case.checks()[1].requires, frozenset({"view-first"}))
 
     def test_payload_schema_is_applied(self) -> None:
-        schema = self.copy.read("schemas/demo-1.schema.json")
+        schema = self.copy.read("schemas/demo.schema.json")
         schema["properties"] = {"normative": {"properties": {"input": {"required": ["bits"]}}}}
-        self.copy.write("schemas/demo-1.schema.json", schema)
+        self.copy.write("schemas/demo.schema.json", schema)
         case_id = self.copy.write_demo_case(1)
         snapshot = self.load()
         self.assertIn("case.payload", codes(snapshot))
@@ -355,14 +359,14 @@ class GenericDomainTest(unittest.TestCase):
 
     def test_unregistered_standard(self) -> None:
         document = demo_case("demo.flat.000001")
-        document["normative"]["standard"]["ref"] = "urn:opentlv:corpus:standard:demo:2"
+        document["normative"]["standard"]["ref"] = "urn:opentlv:corpus:standard:missing"
         self.copy.write("demo/cases/demo.flat.000001.json", document)
         self.assertIn("case.standard", codes(self.load()))
 
     def test_missing_payload_schema_file(self) -> None:
-        self.copy.path("schemas/demo-1.schema.json").unlink()
+        self.copy.path("schemas/demo.schema.json").unlink()
         self.copy.write_demo_case(1)
-        self.assertIn("schema.missing", codes(self.load()))
+        self.assertIn("snapshot.schema-files", codes(self.load()))
 
 
 if __name__ == "__main__":

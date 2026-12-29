@@ -36,7 +36,7 @@ from referencing import Registry
 from .canonical import canonicalize
 from .evaluation import Disposition, ReasonMatch, Verdict
 from .reader import ReadStatus, SavedReport
-from .reporting import GROUPED_REPORT_SCHEMA, KNOWN_DEFECTS_REPORT_SCHEMA, REPORT_SCHEMA, package_version
+from .reporting import GROUPED_REPORT_SCHEMA, package_version
 from .schemas import shorten
 from .session import SessionStatus
 from .strictjson import JsonValue, parse
@@ -44,7 +44,7 @@ from .strictjson import JsonValue, parse
 COMPARISON_SCHEMA = "urn:opentlv:probe:schema:comparison:1"
 """The schema identity of the comparison artifact."""
 
-COMPARABLE_SCHEMAS = (REPORT_SCHEMA, KNOWN_DEFECTS_REPORT_SCHEMA, GROUPED_REPORT_SCHEMA)
+COMPARABLE_SCHEMAS = (GROUPED_REPORT_SCHEMA,)
 """The report versions whose comparison is specified, whatever else the reader accepts."""
 
 _SCHEMA_FILE = files("opentlv_probe") / "comparison" / "schemas" / "comparison-1.schema.json"
@@ -136,8 +136,16 @@ def _check_inputs(inputs: Sequence[ComparisonInput]) -> None:
             message = f"the report has {sessions} sessions, but its CI result must belong to one"
             raise NotComparable(Refusal.SESSIONS, index, message)
     first = _document(inputs[0])["corpus"]["collection"]
+    semantics = None
     for index, item in enumerate(inputs):
-        collection = _document(item)["corpus"]["collection"]
+        corpus = _document(item)["corpus"]
+        if corpus["usable"]:
+            current = {file["path"]: file["sha256"] for file in corpus["files"]
+                       if file["path"] == "registry.json" or file["path"].startswith("schemas/")}
+            if semantics is not None and current != semantics:
+                raise NotComparable(Refusal.UNSUPPORTED, index, "incompatible registry or schemas")
+            semantics = current
+        collection = corpus["collection"]
         if collection != first:
             message = f"the report has the collection {collection}, but the first report has {first}"
             raise NotComparable(Refusal.COLLECTIONS, index, message)
@@ -165,7 +173,7 @@ def _run(item: ComparisonInput) -> dict[str, Any]:
         "probe": document["probe"],
         "reproduction": {name: reproduction[name] for name in ("python", "platform", "dependencies")},
         "corpus": {
-            name: corpus[name] for name in ("collection", "conformance_evidence", "usable", "files", "defects")
+            name: corpus[name] for name in ("collection", "conformance_evidence", "usable", "snapshot", "files", "defects")
         },
         "selection": document["selection"],
         "adapter": None if session is None else session["adapter"],

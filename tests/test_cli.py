@@ -95,16 +95,16 @@ class SelectCommandTest(unittest.TestCase):
         copy.write_bytes(EXAMPLE_2, b'{"schema": 1.5}')
         code, out, err = run("select", "--corpus", str(copy.root), "--collection", "example")
         self.assertEqual(code, 1)
-        self.assertEqual(len(out.splitlines()), 1)
+        self.assertEqual(out, "")
         self.assertIn(f"defect: {EXAMPLE_2}: json.number:", err)
-        self.assertIn("excluded: example.case.000002: corpus-defect:", err)
+        self.assertIn("collection cannot be used", err)
 
     def test_unusable_collection_fails(self) -> None:
         copy = SnapshotCopy(self)
         copy.write_bytes("registry.json", b"{}")
         code, out, err = run("select", "--corpus", str(copy.root), "--case", "fixed.flat.000001")
         self.assertEqual((code, out), (1, ""))
-        self.assertIn("defect: registry.json: registry.schema:", err)
+        self.assertIn("defect: registry.json: snapshot.identity-mismatch:", err)
         self.assertIn("the conformance collection cannot be used", err)
 
 

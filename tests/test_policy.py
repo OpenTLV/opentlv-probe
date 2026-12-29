@@ -58,7 +58,7 @@ from opentlv_probe import (
 from opentlv_probe.adapter import parse_handshake
 from opentlv_probe.known_defects import match_evaluated
 
-EXAMPLES = files("opentlv_probe") / "declarations" / "examples" / "1" / "valid"
+EXAMPLES = files("opentlv_probe") / "declarations" / "examples" / "2" / "valid"
 REVISION = "0123456789abcdef0123456789abcdef01234567"
 LIBRARY = Identity("example-library", "2.4.1", REVISION)
 WITHOUT_REVISION = Identity("example-library", "2.4.1")
@@ -86,7 +86,9 @@ UNSUPPORTED = SupportDecision(Applicability.UNSUPPORTED, "no such request")
 
 
 def declarations(name: str) -> tuple[KnownDefect, ...]:
-    return read_known_defects((EXAMPLES / f"{name}.json").read_bytes())
+    unit = load_snapshot(SNAPSHOT, Collection.EXAMPLE)
+    return tuple(dataclasses.replace(entry, snapshot_sha256=unit.inputs.content)
+                 for entry in read_known_defects((EXAMPLES / f"{name}.json").read_bytes()))
 
 
 REVIEWED = declarations("reviewed")
@@ -100,14 +102,14 @@ def handshake(implementation: Identity) -> dict[str, Any]:
         identity["revision"] = implementation.revision
     return {
         "type": "handshake",
-        "version": 1,
+        "version": 2,
         "adapter": {"name": "policy-test-adapter", "version": "1"},
         "implementation": identity,
         "standards": [
             {
-                "ref": "urn:opentlv:corpus:standard:fixed:1",
-                "rules": ["flat"],
-                "requests": [{"operation": "decode", "strictness": "strict", "view": "sequence"}],
+                "ref": "urn:opentlv:corpus:standard:fixed",
+                "rules": "flat",
+                "request": {"operation": "decode", "strictness": "strict", "view": "sequence"},
                 "configurations": True,
                 "capabilities": [],
             }
@@ -349,11 +351,12 @@ class MatchingTest(PolicyTestCase):
     def test_rejections_match_by_their_reason(self) -> None:
         declared = read_known_defects(
             (
-                '{"schema": "urn:opentlv:probe:schema:known-defects:1", "declarations": [{"finding": "EX-1", '
+                '{"schema": "urn:opentlv:probe:schema:known-defects:2", "declarations": [{"finding": "EX-1", '
                 '"implementation": {"name": "example-library", "version": "2.4.1", "revision": "%s"}, '
-                '"check_id": "%s", "digest": "%s", "observation": {"outcome": "reject", "reason": "truncated.value"}, '
+                '"descriptor": ["urn:opentlv:corpus:standard:fixed","flat","decode","strict","sequence"], '
+                '"snapshot_sha256": "%s", "check_id": "%s", "digest": "%s", "observation": {"outcome": "reject", "reason": "truncated.value"}, '
                 '"review": {"status": "reviewed", "reviewers": ["r"], "date": "2026-12-15"}, "required": true}]}'
-                % (REVISION, CASE_1, A.digest)
+                % (REVISION, self.snapshot.inputs.content, CASE_1, A.digest)
             ).encode("utf-8")
         )
         cases = {
@@ -421,8 +424,8 @@ class MatchingTest(PolicyTestCase):
         results = [(e, evaluate(self.snapshot.cases[e.check.case_id], e)) for e in session.executions]
         for name, wrong in (("missing", results[:-1]), ("reordered", results[::-1]), ("none", [])):
             with self.subTest(name), self.assertRaisesRegex(ValueError, "do not follow the executions"):
-                match_evaluated(REVIEWED, session, wrong)
-        self.assertEqual(match_evaluated(REVIEWED, session, results), match_known_defects(REVIEWED, self.snapshot, session))
+                match_evaluated(REVIEWED, session, wrong, self.snapshot.inputs.content)
+        self.assertEqual(match_evaluated(REVIEWED, session, results, self.snapshot.inputs.content), match_known_defects(REVIEWED, self.snapshot, session))
 
     def test_known_needs_review_and_match(self) -> None:
         self.assertTrue(DeclarationMatch(A, DeclarationOutcome.MATCHED).known)

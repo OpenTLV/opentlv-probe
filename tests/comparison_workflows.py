@@ -44,7 +44,7 @@ DIRECTORY = TESTS / "data" / "comparisons" / "workflows"
 CASES = (2, 3, 4, 5, 7, 9)
 """An acceptance, three rejections, two permitted results, and a configuration that no run supports."""
 
-V3 = ("--report-version", "3")
+V3 = ("--report-version", "5")
 ANCESTOR: dict[str, Any] = {"outcome": "reject", "reason": "truncated"}
 LIMIT: dict[str, Any] = {"status": "unsupported", "cause": "limit", "limit": "value-length"}
 

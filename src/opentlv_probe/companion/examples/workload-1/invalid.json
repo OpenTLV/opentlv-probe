@@ -154,7 +154,7 @@
             },
             "check": {
               "check_id": "example.case.000002/decode",
-              "digest": "sha256:0ee7d06e6e6200492a9756e47f6d579c07c595036a3d5eb3f55a48f68960138b"
+              "digest": "sha256:a91ec2827b83c82722269503debb5dbe3afe7e9d10e69cb9682a8da15ea6a6b5"
             }
           },
           {
@@ -172,7 +172,7 @@
             },
             "check": {
               "check_id": "example.case.000001/decode",
-              "digest": "sha256:d9b1d4f77ae609c1ceea8e298c9ebc2818bb70b788bd15b83cfb82269d33febe"
+              "digest": "sha256:b409eb4522ccd9bf53000b27fbec8bac1802c963555dba9f3a3b7ca830be0163"
             }
           },
           {
@@ -190,7 +190,7 @@
             },
             "check": {
               "check_id": "example.case.000001/decode",
-              "digest": "sha256:d9b1d4f77ae609c1ceea8e298c9ebc2818bb70b788bd15b83cfb82269d33febe"
+              "digest": "sha256:b409eb4522ccd9bf53000b27fbec8bac1802c963555dba9f3a3b7ca830be0163"
             }
           }
         ]

@@ -21,12 +21,12 @@ from opentlv_probe.strictjson import parse
 
 PROTOCOL = files("opentlv_probe") / "protocol"
 DIALECT = "https://json-schema.org/draft/2020-12/schema"
-VERSION = 1
+VERSION = 2
 SCHEMA_NAMES = ("adapter-hello", "adapter-handshake", "adapter-request", "adapter-response")
 TRANSCRIPTS = ("decode", "limits")
 SUBJECT_MEMBERS = {"standard", "configuration", "input", "request"}
 
-FIXED = {"ref": "urn:opentlv:corpus:standard:fixed:1", "rules": "flat"}
+FIXED = {"ref": "urn:opentlv:corpus:standard:fixed", "rules": "flat"}
 SEQUENCE = {"operation": "decode", "strictness": "strict", "view": "sequence"}
 CONFIGURATION = {"tag": {"width": 1, "byte_order": "big-endian"}, "length": {"width": 1, "byte_order": "big-endian"}}
 
@@ -133,7 +133,7 @@ class TranscriptTest(unittest.TestCase):
             # Probe sends only requests that the declaration supports.
             standard = standards[request["standard"]["ref"]]
             self.assertIn(request["standard"]["rules"], standard["rules"])
-            self.assertIn(request["request"], standard["requests"])
+            self.assertEqual(request["request"], standard["request"])
             self.assertTrue(Draft202012Validator(standard["configurations"]).is_valid(request["configuration"]))
             # The transcripts show declared limits by their declared ids.
             if "limit" in response:
@@ -246,11 +246,11 @@ class HandshakeSchemaTest(unittest.TestCase):
         self.validator = validator("adapter-handshake")
         self.handshake = {
             "type": "handshake",
-            "version": 1,
+            "version": 2,
             "adapter": {"name": "a", "version": "1"},
             "implementation": {"name": "b", "version": "2"},
             "standards": [
-                {"ref": FIXED["ref"], "rules": ["flat"], "requests": [SEQUENCE], "configurations": True, "capabilities": []}
+                {"ref": FIXED["ref"], "rules": "flat", "request": SEQUENCE, "configurations": True, "capabilities": []}
             ],
             "limits": {"complete": True, "known": []},
         }
@@ -282,7 +282,7 @@ class HandshakeSchemaTest(unittest.TestCase):
                 handshake = dict(self.handshake, standards=[dict(standard, **change)])
                 self.assertFalse(self.validator.is_valid(handshake))
         self.assertFalse(self.validator.is_valid(dict(self.handshake, standards=[])))
-        self.assertFalse(self.validator.is_valid(dict(self.handshake, version=2)))
+        self.assertFalse(self.validator.is_valid(dict(self.handshake, version=1)))
 
 
 if __name__ == "__main__":

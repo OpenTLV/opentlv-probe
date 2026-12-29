@@ -13,33 +13,11 @@ contains no format-specific logic and no adapter for a concrete library.
 
 ## Status
 
-The installable Probe package
-provides the `opentlv-probe` command-line interface and an experimental
-Python API. They load one collection of a Corpus snapshot offline, validate
-it, verify its definition digests, project its lifecycle, and select its
-checks. They run the checks in one adapter session of version 1 of the
-[adapter protocol] ([#19]) with bounded streams, timeouts, and process tree
-cleanup ([#18]), evaluate each observation, and write a JSON report that
-validates against the published [report schema](docs/report.md), with the
-exit code as the CI result ([#21]), as described in [usage](#usage). The
-[development readiness](docs/governance.md#development-readiness) record
-lists the bootstrap evidence. The [release guide](docs/releasing.md)
-explains how to verify the signed tag, wheel and source distribution and
-install the verified wheel. Packages are available from the
-[GitHub Releases page](https://github.com/OpenTLV/opentlv-probe/releases).
-
-The design below was approved in [#16]. Phase 2 of [#16] delivers the first
-minimal runner, and its child issues track each part. Loading, selection,
-and digest verification are implemented ([#22]), and so are the support
-checks from the adapter handshake, bounded adapter execution ([#18]), and
-evaluation, reports, and exit codes ([#21]). The versioned
-[known-defect declaration contract] is specified, Probe reads and
-validates its documents ([#30]), matches declarations and applies the CI
-policy that tolerates reviewed known defects ([#31]), and `run` reads them
-with `--known-defects` and records them in report version 2 ([#32]). The
-Corpus
-[consumer contract] and [universal test case contract] define the data that
-Probe consumes.
+Probe runs against a pinned release-scoped Corpus snapshot. Protocol 2 adapters
+declare each request and its configuration schema independently. Single-session
+reports use version 5. Runs with isolation or resource controls use version 6.
+The [upgrade guide](docs/release-scoped-upgrade.md) describes the tested inputs,
+adapter changes, selection, declarations, replay and comparison.
 
 ## Responsibilities
 
@@ -134,228 +112,28 @@ benchmarking, fuzzing, and releases.
 
 ## Usage
 
-Install Probe with Python 3.11 or later from a checkout of this repository:
-
 ```sh
-python -m pip install .
+opentlv-probe select --corpus corpus --request urn:opentlv:corpus:standard:fixed flat lookup strict all
+opentlv-probe run --corpus corpus --report run.json -- path/to/adapter
+opentlv-probe check run.json
+opentlv-probe inspect run.json --format markdown
+opentlv-probe preflight run.json --corpus corpus
+opentlv-probe replay run.json --corpus corpus --report fresh.json --record replay.json -- path/to/adapter
+opentlv-probe compare --baseline run.json --candidate fresh.json --markdown comparison.md
 ```
 
-The installation provides the `opentlv-probe` command. `run` loads one
-collection of a Corpus snapshot, verifies it, runs the selected checks with
-an adapter, and writes the report. Everything after `--` is the adapter
-command, which Probe starts without a shell:
-
-```sh
-opentlv-probe run --corpus path/to/opentlv-corpus --report report.json -- path/to/adapter
-```
-
-To reproduce the 18-check stub execution from a clean installation, see the
-[TestLab handoff](docs/phase-2.md) for the commands, artifact pins and expected report.
-
-The [report](docs/report.md#writing-a-report) specification lists the
-options of `run`, the report members, and how the exit code is decided.
-
-To apply reviewed [known-defect declarations][known-defect declaration contract],
-name their document with `--known-defects`. Probe refuses an invalid
-document before it starts the adapter, with exit code 2 and no report.
-With the option, the report has version 2 and records each declaration,
-its outcome, and the disposition of each finding; without it, the report
-has version 1:
-
-```sh
-opentlv-probe run --corpus path/to/opentlv-corpus --known-defects known-defects.json --report report.json -- path/to/adapter
-```
-
-With `--report-version 3`, with or without `--known-defects`, the report has
-version 3. It also records the edition of each check and the counts of each
-[edition and request](docs/report.md#editions-and-requests), and lists those
-without a judged check. An exit code of 0 does not mean that every edition and
-request was judged, so for every report version, standard error lists
-those that were not:
-
-```sh
-opentlv-probe run --corpus path/to/opentlv-corpus --report-version 3 --report report.json -- path/to/adapter
-```
-
-By default, all checks run in one adapter process, and the run ends when it
-fails. For checks that do not depend on each other, `--restart-budget` continues
-with the checks that were not sent in a new process, at most as often as you
-permit, and `--isolation check` runs each check in a process of its own.
-`--cpu-time-limit` and `--memory-limit` limit each process on Windows and Linux:
-
-```sh
-opentlv-probe run --corpus path/to/opentlv-corpus --restart-budget 3 --cpu-time-limit 10 --report report.json -- path/to/adapter
-```
-
-A failed check is never repeated, and the exit code is 1 after any failed process,
-also when all later checks pass. If the platform cannot enforce a limit, no
-adapter starts, unless you add `--best-effort-limits`. Each of these options
-selects report version 4, which `replay` and `compare` do not support yet. The
-[adapter isolation](docs/adapter-isolation.md#usage) specification explains how to
-choose, and what isolation does not protect from.
-
-`select` loads and verifies the collection the same way and lists the
-checks that the selection yields. It executes nothing:
-
-```sh
-opentlv-probe select --corpus path/to/opentlv-corpus
-```
-
-| Option | Effect |
-| --- | --- |
-| `--corpus DIR` | The directory of the Corpus snapshot, such as a checkout of a Corpus release tag. Required |
-| `--collection NAME` | `conformance`, the default, or `example`. Example cases are never conformance evidence |
-| `--case ID` | Consider only the named case. Repeat it to name several. The lifecycle rules still apply |
-| `--include-deprecated` | Also select deprecated cases |
-
-The options of `select` are also options of `run`. Standard output has one
-line per selected check, with the check ID, the verified definition digest,
-and the lifecycle state, separated by tabs. Standard error lists Corpus
-defects, excluded cases, and a summary. This output is informational; it
-is not the report format.
-
-The exit codes of `select`:
-
-| Exit code | Meaning |
-| --- | --- |
-| 0 | The collection has no Corpus defects, and the selection is not empty |
-| 1 | The collection has a Corpus defect, or the selection is empty |
-| 2 | Command-line misuse, including a case ID that the collection does not contain and a snapshot path that is not a directory |
-
-`validate` checks a saved report offline, without a Corpus snapshot or an
-adapter, and `inspect` shows the run or one of its checks. Neither changes
-the report:
-
-```sh
-opentlv-probe validate report.json
-opentlv-probe inspect report.json
-opentlv-probe inspect report.json --check fixed.flat.000001/decode
-opentlv-probe inspect report.json --format markdown
-```
-
-`--format markdown` writes the same view as Markdown, for example for a CI job
-summary, with all text of the report escaped.
-
-The exit code of both commands is 0 for every valid report, also when the
-recorded run failed, 1 for an invalid or unsupported report, and 2 for command-line
-misuse. The [offline report reader](docs/report-reader.md) specification
-defines the checks, the diagnostics, and the views.
-
-`preflight` verifies whether a saved report can be replayed with the inputs
-that you supply. It compares the snapshot, the known-defect document, and the
-definition of each check with the recorded evidence, and never starts an
-adapter:
-
-```sh
-opentlv-probe preflight report.json --corpus path/to/opentlv-corpus
-opentlv-probe preflight report.json --corpus path/to/opentlv-corpus --check fixed.flat.000001/decode
-opentlv-probe preflight report.json --corpus path/to/opentlv-corpus --known-defects known-defects.json
-```
-
-It shows each item as `verified`, `changed`, `missing` from the inputs,
-`unavailable` in the report, or `unchecked`. Name the known-defect document
-exactly when the source run had one. Recorded commands and paths are only
-shown, never used. The exit code is 0 when every required input is verified,
-1 otherwise, also for an invalid report, and 2 for command-line misuse. The
-[replay](docs/replay.md#evidence) specification defines each item.
-
-`replay` verifies the same inputs, runs the checks of the report again, or
-only the one that `--check` names, and compares the results. You must give the
-adapter command after `--`, because Probe never uses the recorded one:
-
-```sh
-opentlv-probe replay report.json --corpus path/to/opentlv-corpus --report fresh.json --record record.json -- path/to/adapter
-opentlv-probe replay report.json --corpus path/to/opentlv-corpus --check fixed.flat.000001/decode --report fresh.json --record record.json -- path/to/adapter
-```
-
-It writes an ordinary report of the new run and a separate
-[replay record](docs/replay.md#replay-record), and never changes the source
-report. When an input is missing or changed, no adapter starts. The exit code
-describes the reproduction and not conformance: a reproduced mismatch exits
-with 0 and still has the verdict `fail`. Use `run` to decide conformance. The
-[replay guide](docs/replay-guide.md) has examples for every report version that
-run with the stub adapter.
-
-| Exit code | Meaning |
-| --- | --- |
-| 0 | `reproduced`: every check in scope gave the recorded evidence again |
-| 1 | `unverified`: for example, an input or identity changed, or the execution failed. Also an invalid report and output that cannot be written |
-| 2 | Command-line misuse |
-| 3 | `changed`: with verified inputs and identities, the outcome differs |
-
-`compare` compares saved reports offline: two or more peers without a direction,
-or a candidate with a named baseline. It writes the comparison as JSON, as
-Markdown, or both, and never changes a report:
-
-```sh
-opentlv-probe compare --peers first.json second.json third.json --json comparison.json
-opentlv-probe compare --baseline old.json --candidate new.json --json comparison.json --markdown comparison.md
-```
-
-Checks are compared only when their definitions are the same, and only checks
-that every run judged can agree. Regressions and improvements exist only with a
-named baseline. The result `equal` does not mean that the runs conform. The exit
-code never says what the comparison found: it is 0 when the comparison was
-written, 1 when the reports cannot be compared or an output cannot be written,
-and 2 for command-line misuse. The [report comparison](docs/report-comparison.md#command)
-specification defines the results, the JSON artifact, and the Markdown summary.
-The [comparison guide](docs/comparison-guide.md) has examples for several
-implementations, versions, and platforms, and describes the use in TestLab.
+Use `--case` or repeat `--request` to narrow a selection. The Python API exposes
+the same policy through `SelectionPolicy.of(requests=...)`. The
+[adapter protocol](docs/adapter-protocol.md) specifies the wire records. The
+[report contract](docs/report.md) defines the group counts, findings and exit codes.
+For bounded execution and continuation see [adapter isolation](docs/adapter-isolation.md).
 
 ### Snapshot verification
 
-Probe never uses the network. Choosing and pinning the snapshot belongs to
-the test execution configuration. Probe verifies the snapshot as follows:
-
-- **Snapshot boundary.** Probe resolves the `--corpus` directory once and
-  then reads only regular files below it, through plain relative paths. A
-  symbolic link or a Windows junction anywhere below the snapshot root is a
-  Corpus defect, wherever it points, and so is an entry that is not a
-  regular file where Probe expects one. The `--corpus` path itself may be
-  a link.
-- **Strict JSON.** Every document is UTF-8 without a byte order mark,
-  without duplicate member names, with integers only within
-  -(2^53 - 1) through 2^53 - 1 and without `-0`, and with strings of Unicode
-  scalar values.
-- **Schemas.** The registry, the lifecycle log, and each case are valid
-  against the schema that their `schema` identity names, and each case also
-  against the payload schema that the registry records for its edition.
-  Each identity resolves to `schemas/<name>-<version>.schema.json` in the
-  snapshot, whose `$id` must match. A schema must use JSON Schema Draft
-  2020-12 and must not refer outside itself. Formats, such as dates, are
-  checked.
-- **Registry.** Identities are unique, reasons form the dotted hierarchy,
-  each edition lists the ancestors of its reasons and only registered
-  capabilities, and its payload schema and contract directory match its
-  domain and edition.
-- **Collection.** A case file is named after its ID and lies in the
-  directory of its domain. Its namespace is registered for the collection,
-  permits its standard, and has allocated its serial. Its rule set,
-  requests, clauses, and capabilities are registered for its edition, and
-  its expected reasons are leaves of that edition. Assertion keys are
-  unique, never reuse a removed key, and no two assertions repeat a request
-  and its `requires`. Related cases exist in the same collection.
-- **Lifecycle and digests.** Probe projects the lifecycle log in `seq`
-  order: each event must be permitted from the current state, bound to the
-  current definition digest, and name an active replacement where it names
-  one. Probe computes each case's definition digest with its own
-  implementation of the contract's canonical JSON and SHA-256 computation,
-  and the projected digest must equal it. A correction after the phase
-  boundary is rejected.
-
-A case that fails a check is a Corpus defect and is never selected. A case
-whose case schema identity Probe does not support is unsupported, not a
-defect. An invalid registry or lifecycle log makes the whole collection
-unusable. Active cases are selected by default. Deprecated cases need
-`--include-deprecated`, also when named with `--case`. Invalid cases are
-never selected.
-
-Probe does not enforce the Corpus contributor rules that do not affect the
-meaning of a case: member order, ascending order of tags, related cases,
-and removed keys, case-insensitive uniqueness of contributor identities,
-review independence, licenses, and the history rules that compare
-revisions. The Corpus checks them before its data is merged. Probe never
-imports or runs Corpus contributor tools.
+Probe inspects both collections for incompatible identities and verifies the registry,
+schemas, selected collection's lifecycle and definition digests before running checks.
+The report records hashes of the captured bytes and the commit when these match Git.
+The [upgrade guide](docs/release-scoped-upgrade.md) gives the pin and digest algorithm.
 
 ## Repository layout
 

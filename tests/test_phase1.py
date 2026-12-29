@@ -13,7 +13,7 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
-from helpers import CORPUS_REVISION, INSTALLED_CLI, SNAPSHOT
+from helpers import CORPUS_REVISION, INSTALLED_CLI, PINNED, SNAPSHOT
 
 
 class PhaseOneTest(unittest.TestCase):
@@ -23,10 +23,10 @@ class PhaseOneTest(unittest.TestCase):
         paths = ["registry.json", "lifecycle.json", "schemas", "fixed/cases", "examples/cases", "examples/lifecycle.json"]
         tracked = subprocess.run(
             ["git", "diff", "--exit-code", "--name-only", CORPUS_REVISION, "--", *paths],
-            cwd=SNAPSHOT, capture_output=True, text=True,
+            cwd=PINNED, capture_output=True, text=True,
         )
         self.assertEqual(tracked.returncode, 0, tracked.stderr or tracked.stdout)
-        extra = subprocess.check_output(["git", "ls-files", "--others", "--", *paths], cwd=SNAPSHOT, text=True)
+        extra = subprocess.check_output(["git", "ls-files", "--others", "--", *paths], cwd=PINNED, text=True)
         self.assertEqual(extra, "")
 
     def test_pinned_conformance_run(self) -> None:
@@ -45,23 +45,23 @@ class PhaseOneTest(unittest.TestCase):
             document = json.loads(report.read_bytes())
             wire = [json.loads(line) for line in record.read_bytes().splitlines()]
 
-        schema = files("opentlv_probe") / "report" / "schemas" / "report-1.schema.json"
+        schema = files("opentlv_probe") / "report" / "schemas" / "report-5.schema.json"
         validator = Draft202012Validator(json.loads(schema.read_bytes()), format_checker=Draft202012Validator.FORMAT_CHECKER)
         validator.validate(document)
-        self.assertEqual(document["schema"], "urn:opentlv:probe:schema:report:1")
+        self.assertEqual(document["schema"], "urn:opentlv:probe:schema:report:5")
         self.assertTrue(document["corpus"]["conformance_evidence"])
         self.assertEqual(document["corpus"]["defects"], [])
         self.assertEqual(document["reproduction"]["command"], ["opentlv-probe", *args])
         self.assertEqual(document["ci"], {"result": "success", "exit_code": 0, "reasons": []})
         (implementation,) = document["implementations"]
-        self.assertEqual(implementation["session"]["protocol"]["selected"], 1)
+        self.assertEqual(implementation["session"]["protocol"]["selected"], 2)
         self.assertEqual(implementation["implementation"]["name"], "stub-implementation")
         counts = implementation["counts"]
         self.assertEqual([counts[key] for key in ("selected", "attempted", "judged", "pass")], [18] * 4)
         checks = implementation["checks"]
         self.assertEqual([c["check_id"] for c in checks], [f"fixed.flat.{i:06d}/decode" for i in range(1, 19)])
         self.assertEqual([c["reason_match"] for c in checks[11:]], ["exact"] * 7)
-        self.assertEqual(wire[0], {"type": "hello", "versions": [1]})
+        self.assertEqual(wire[0], {"type": "hello", "versions": [2]})
         observations = json.loads(responses.read_bytes())
         for check, request, entry in zip(checks, wire[1:], observations, strict=True):
             with self.subTest(check=check["check_id"]):

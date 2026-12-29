@@ -33,7 +33,7 @@ from opentlv_probe.views import comparison_view
 
 EXPECTED = DATA / "comparisons"
 BASELINE = ("--baseline", "report-1.json", "--candidate", "report-2.json")
-PEERS = ("--peers", "report-1.json", "report-2.json", "report-3.json")
+PEERS = ("--peers", "report-1.json", "report-2.json", "report-special.json")
 DIRECTED = re.compile(r"regress|improve|gained|lost|baseline|candidate|now-known|no-longer")
 
 
@@ -100,7 +100,7 @@ class CommandTestCase(CompareTestCase):
 class SavedReportTest(CommandTestCase):
     def test_outputs_equal_the_expected_files(self) -> None:
         # Real processes that refuse network access, child processes, and writing.
-        names = ("report-1.json", "report-2.json", "report-3.json")
+        names = ("report-1.json", "report-2.json", "report-special.json")
         for name in names:
             shutil.copyfile(SAVED / name, self.directory / name)
         version = json.dumps(package_version("opentlv-probe"))
@@ -269,7 +269,7 @@ class ExitCodeTest(CommandTestCase):
 
         good = self.file("success-v1")
         invalid, unsupported = self.file(b"{}", "invalid"), self.file(
-            encode({"schema": "urn:opentlv:probe:schema:report:5"}), "unsupported"
+            encode({"schema": "urn:opentlv:probe:schema:report:1"}), "unsupported"
         )
         # The reader accepts version 4, but its comparison is not specified yet.
         later = str(SAVED / "report-4.json")

@@ -294,9 +294,9 @@ It can compare them without an evaluator of its own:
    `selected` count of each run. Take a difference to the triage only from the
    source report. A comparison is not a finding.
 
-The Probe that compares can be newer than the one that made the reports. It
-accepts report versions 1 to 3, so reports of Probe v0.1.0 can be compared
-without running an adapter again. `compare` itself is not part of v0.1.0.
+Comparison accepts version 5 reports with verifiable manifests and matching
+registry and schema hashes. For archived reports use the
+[matching toolchain](release-scoped-upgrade.md).
 
 The names under `reports/` are placeholders, so no test runs these three
 commands.

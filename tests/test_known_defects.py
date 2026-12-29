@@ -30,11 +30,11 @@ from opentlv_probe import (
 from opentlv_probe.strictjson import parse
 
 DECLARATIONS = files("opentlv_probe") / "declarations"
-EXAMPLES = DECLARATIONS / "examples" / "1"
+EXAMPLES = DECLARATIONS / "examples" / "2"
 DIALECT = "https://json-schema.org/draft/2020-12/schema"
-IDENTITY = "urn:opentlv:probe:schema:known-defects:1"
+IDENTITY = "urn:opentlv:probe:schema:known-defects:2"
 
-DIGEST_1 = "sha256:d9b1d4f77ae609c1ceea8e298c9ebc2818bb70b788bd15b83cfb82269d33febe"
+DIGEST_1 = "sha256:b409eb4522ccd9bf53000b27fbec8bac1802c963555dba9f3a3b7ca830be0163"
 REVISION = "0123456789abcdef0123456789abcdef01234567"
 LIBRARY = Identity("example-library", "2.4.1", REVISION)
 
@@ -63,7 +63,7 @@ INVALID = {
 
 
 def load_schema() -> Any:
-    return parse((DECLARATIONS / "schemas" / "known-defects-1.schema.json").read_bytes())
+    return parse((DECLARATIONS / "schemas" / "known-defects-2.schema.json").read_bytes())
 
 
 def example(kind: str, name: str) -> bytes:
@@ -80,6 +80,8 @@ def declaration(**members: Any) -> dict[str, Any]:
         "implementation": {"name": "example-library", "version": "2.4.1", "revision": REVISION},
         "check_id": "example.case.000001/decode",
         "digest": DIGEST_1,
+        "descriptor": ['urn:opentlv:corpus:standard:fixed', 'flat', 'decode', 'strict', 'sequence'],
+        "snapshot_sha256": "2e30ad1ce2bd0596019718ac2a226f7b674182c43242f9c25e91e9e0e2cdae5f",
         "observation": {"outcome": "reject", "reason": "truncated.value"},
         "review": {"status": "reviewed", "reviewers": ["example-reviewer"], "date": "2026-12-15"},
         "required": True,
@@ -95,7 +97,7 @@ def document(*declarations: dict[str, Any]) -> dict[str, Any]:
 class SchemaTest(unittest.TestCase):
     def test_published_schema(self) -> None:
         names = sorted(entry.name for entry in (DECLARATIONS / "schemas").iterdir())
-        self.assertEqual(names, ["known-defects-1.schema.json"])
+        self.assertEqual(names, ["known-defects-2.schema.json"])
         self.assertEqual(KNOWN_DEFECTS_SCHEMAS, frozenset({IDENTITY}))
 
     def test_schema_is_self_contained_draft_2020_12(self) -> None:

@@ -8,7 +8,7 @@ selects its checks, runs them in one session of an adapter, evaluates
 every observation, and writes the JSON report. With `--known-defects`, it
 also reads a known-defect document, refuses an invalid one before it
 starts the adapter, matches its declarations, and writes report version 2;
-without it, it writes report version 1. With `--report-version 3`, it
+without it, it writes report version 1. With `--report-version 5`, it
 writes report version 3 in both cases, which records the results of each
 edition and request. Standard error always lists each selected combination
 of edition, rule set, and request without a judged check. The exit code is
@@ -28,7 +28,7 @@ the CI result of the report, which this list never changes:
 With `--isolation check`, `run` uses a session for each check, and with
 `--restart-budget`, it continues with the checks that were not sent after a
 session failed. `--cpu-time-limit` and `--memory-limit` limit each session.
-Any of these options selects report version 4, which `--report-version 4`
+Any of these options selects report version 6, which `--report-version 6`
 also does alone. A required limit that the platform cannot enforce starts
 no adapter and is a failed execution, exit code 1. A session that failed
 gives exit code 1 also when every later check passes.
@@ -201,6 +201,11 @@ def _add_selection(parser: argparse.ArgumentParser) -> None:
         help="consider only this case; repeat to name several. Lifecycle rules still apply",
     )
     parser.add_argument(
+        "--request", dest="requests", action="append", nargs=5, default=[],
+        metavar=("FORMAT_URN", "RULES", "OPERATION", "STRICTNESS", "VIEW"),
+        help="select an exact request descriptor; repeat for additional descriptors",
+    )
+    parser.add_argument(
         "--include-deprecated",
         action="store_true",
         help="also select deprecated cases. Invalid cases are never selected",
@@ -224,13 +229,13 @@ def _add_timeouts(parser: argparse.ArgumentParser) -> None:
 
 
 def _add_isolation(parser: argparse.ArgumentParser) -> None:
-    # Without a default, so that each option selects report version 4 also with its default value.
+    # Without a default, so that each option selects report version 6 also with its default value.
     parser.add_argument(
         "--isolation",
         choices=[mode.value for mode in IsolationMode],
         help=(
             "check: run each check in a session of its own; none: run all checks in one session (default: none). "
-            "The checks must not depend on each other. This option and the four after it select report version 4"
+            "The checks must not depend on each other. This option and the four after it select report version 6"
         ),
     )
     parser.add_argument(
@@ -307,11 +312,9 @@ def _parser() -> argparse.ArgumentParser:
     run_parser.add_argument(
         "--report-version",
         type=int,
-        choices=(3, 4),
+        choices=(5, 6),
         help=(
-            "write report version 3 or 4, with or without --known-defects. Both also record the results of each "
-            "edition and request, and version 4 the evidence of every session (default: version 4 with an option "
-            "for isolation, restarts, or limits, version 2 with --known-defects, otherwise version 1)"
+            "write request groups and snapshot provenance (5, default), or also record isolated sessions (6)"
         ),
     )
     _add_timeouts(run_parser)
@@ -337,16 +340,17 @@ def _parser() -> argparse.ArgumentParser:
         (
             "validate",
             "check that a saved report is valid and consistent",
-            "Read a saved report of version 1, 2, 3, or 4 offline and check its schema and its consistency.",
+            "Read a saved report of version 5 or 6 offline and check its schema and its consistency.",
         ),
         (
             "inspect",
             "show a saved report, or one of its checks",
-            "Read and validate a saved report of version 1, 2, 3, or 4 offline, and show the run or one check.",
+            "Read and validate a saved report of version 5 or 6 offline, and show the run or one check.",
         ),
     ):
         reader_parser = commands.add_parser(
             name,
+            aliases=["check"] if name == "validate" else [],
             help=summary,
             description=(
                 f"{description} The exit code never repeats the recorded CI result: 0 valid report, "
@@ -369,7 +373,7 @@ def _parser() -> argparse.ArgumentParser:
         "preflight",
         help="verify the inputs for a replay of a saved report",
         description=(
-            "Compare a saved report of version 1, 2, or 3 with a Corpus snapshot and a known-defect document, "
+            "Compare a saved report of version 5 with a Corpus snapshot and a known-defect document, "
             "without starting an adapter. Recorded commands and paths are never used. Exit code: 0 every "
             "required input is verified, 1 anything else, 2 misuse."
         ),
@@ -387,7 +391,7 @@ def _parser() -> argparse.ArgumentParser:
             "-- ADAPTER [ARGUMENT ...]"
         ),
         description=(
-            "Verify the inputs like preflight, run the checks of a saved report of version 1, 2, or 3 again in "
+            "Verify the inputs like preflight, run the checks of a saved report of version 5 again in "
             "one session of the adapter that follows --, and compare the results. Recorded commands and paths "
             "are never used. The exit code describes the reproduction and not conformance: 0 reproduced, "
             "1 unverified, 2 misuse, 3 changed."
@@ -411,7 +415,7 @@ def _parser() -> argparse.ArgumentParser:
             "[--json FILE] [--markdown FILE]"
         ),
         description=(
-            "Compare saved reports of version 1, 2, or 3 offline, and write the comparison as JSON, as Markdown, "
+            "Compare saved reports of version 5 offline, and write the comparison as JSON, as Markdown, "
             "or both. The reports are only read. The exit code never says what the comparison found: 0 the "
             "comparison was written, 1 reports that cannot be compared or output that cannot be written, 2 misuse."
         ),
@@ -451,7 +455,7 @@ def _load(arguments: argparse.Namespace, err: TextIO) -> tuple[int, Snapshot | N
         )
         return EXIT_SUCCESS, snapshot, None
 
-    selection = select(snapshot, SelectionPolicy.of(arguments.cases, arguments.include_deprecated))
+    selection = select(snapshot, SelectionPolicy.of(arguments.cases, arguments.include_deprecated, arguments.requests))
     if selection.unknown:
         names = ", ".join(selection.unknown)
         print(f"{PROGRAM}: error: the {snapshot.collection} collection has no case {names}", file=err)
@@ -586,7 +590,7 @@ def _print_session(status: str, detail: str, err: TextIO) -> None:
 
 
 def _sessions_settings(arguments: argparse.Namespace) -> tuple[Isolation, ResourceLimits] | None:
-    """Return the settings of an execution for report version 4, or `None` for the other versions.
+    """Return the settings of an execution for report version 6, or `None` for the other versions.
 
     Raises `ValueError` for options that contradict each other.
     """
@@ -600,9 +604,9 @@ def _sessions_settings(arguments: argparse.Namespace) -> tuple[Isolation, Resour
         "--memory-limit": arguments.memory_limit,
     }
     given = [name for name, value in values.items() if value is not None]
-    if given and arguments.report_version == 3:
-        raise ValueError(f"{given[0]} needs report version 4, so it cannot be used with --report-version 3")
-    if not given and arguments.report_version != 4:
+    if given and arguments.report_version == 5:
+        raise ValueError(f"{given[0]} needs report version 6, so it cannot be used with --report-version 5")
+    if not given and arguments.report_version != 6:
         return None
     isolation = Isolation(IsolationMode(arguments.isolation or IsolationMode.NONE), arguments.restart_budget or 0)
     return isolation, ResourceLimits(*limits, required=not arguments.best_effort_limits)
@@ -683,7 +687,7 @@ def _run(arguments: argparse.Namespace, argv: Sequence[str], out: TextIO, err: T
     if code != EXIT_SUCCESS or snapshot is None:
         return code
 
-    policy = SelectionPolicy.of(arguments.cases, arguments.include_deprecated)
+    policy = SelectionPolicy.of(arguments.cases, arguments.include_deprecated, arguments.requests)
     sessions: list[SessionResult | ExecutionResult] = []
     if selection is not None:
         command, controls = _adapter(arguments)
@@ -705,7 +709,7 @@ def _run(arguments: argparse.Namespace, argv: Sequence[str], out: TextIO, err: T
         command=[PROGRAM, *argv],
         known_defects=known_defects,
         known_defects_path=arguments.known_defects,
-        report_version=arguments.report_version if settings is None else 4,
+        report_version=arguments.report_version if settings is None else 6,
     )
     text = _report_text(report, err)
     if text is None:
@@ -773,7 +777,7 @@ def _read_saved(arguments: argparse.Namespace, out: TextIO | None, err: TextIO) 
     if report is None or report.document is None:
         return code
 
-    if arguments.command == "validate":
+    if arguments.command in ("validate", "check"):
         version, ci = report.document["schema"].rsplit(":", 1)[1], report.document["ci"]
         text = f"valid: report version {version}, recorded CI result {ci['result']} (exit code {ci['exit_code']})\n"
     elif arguments.check is not None and not has_check(report, arguments.check):
@@ -1059,7 +1063,7 @@ def main(argv: Sequence[str] | None = None, out: TextIO | None = None, err: Text
         return exit_.code if isinstance(exit_.code, int) else EXIT_USAGE
     if arguments.command == "run":
         return _run(arguments, arguments_list, out, err)
-    if arguments.command in ("validate", "inspect"):
+    if arguments.command in ("validate", "check", "inspect"):
         return _read_saved(arguments, out, err)
     if arguments.command == "preflight":
         return _preflight(arguments, out, err)

@@ -1,11 +1,11 @@
 {
   "schema": "urn:opentlv:probe:schema:workload:1",
   "name": "Corpus example message, rejected",
-  "digest": "sha256:3ca005657012f4c6947e5d5970fc17643d49c68c35a521106fcdcd2c913d9ba1",
+  "digest": "sha256:56719121c54ec1b4d9084c0caaeedc05233664647f9c02ce040a6254f068993f",
   "definition": {
     "operation": {
       "standard": {
-        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "ref": "urn:opentlv:corpus:standard:fixed",
         "rules": "flat"
       },
       "request": {
@@ -32,7 +32,7 @@
         },
         "check": {
           "check_id": "example.case.000003/decode",
-          "digest": "sha256:18cb32c903251a2020432e4adecd12b8d856b8f7502fe78514b1ec678ef906fe"
+          "digest": "sha256:38156e78f38fbfdc541acca650ca680ad3e242878f2de1977cccce5e9c5921d1"
         }
       }
     ],
