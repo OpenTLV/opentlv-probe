@@ -366,10 +366,11 @@ imports or runs Corpus contributor tools.
 | `src/opentlv_probe/report/` | The JSON Schemas of the [report](docs/report.md) versions |
 | `src/opentlv_probe/comparison/` | The JSON Schema of the [report comparison](docs/report-comparison.md#comparison-artifact) |
 | `src/opentlv_probe/declarations/` | The JSON Schema and examples of the [known-defect declaration contract] |
+| `src/opentlv_probe/companion/` | The JSON Schemas and examples of the [measured workload](docs/workload.md) and of the [Callgrind profile and energy calibration](docs/energy-evidence.md), which no command uses yet |
 | `tests/` | Tests and Probe-owned stub responses for the external Corpus snapshot |
 | `scripts/` | The release asset tool, which builds, verifies, and attaches the release assets; see [releasing](docs/releasing.md) |
 | `pyproject.toml` | Package metadata, the runtime dependency, and the command entry point |
-| `docs/` | The adapter protocol, [adapter isolation, continuation, and resource limits](docs/adapter-isolation.md), report, offline report reader, replay, report comparison, and known-defect declaration specifications, the replay and comparison guides, the execution boundary, contributor and release documentation, and the governance record |
+| `docs/` | The adapter protocol, [adapter isolation, continuation, and resource limits](docs/adapter-isolation.md), report, offline report reader, replay, report comparison, known-defect declaration, [workload](docs/workload.md), and [energy evidence](docs/energy-evidence.md) specifications, the replay and comparison guides, the execution boundary, contributor and release documentation, and the governance record |
 | `LICENSES/` | License texts referenced by the SPDX metadata |
 | `.github/` | Workflows, including Full CI and the Release workflow, and Dependabot configuration |
 

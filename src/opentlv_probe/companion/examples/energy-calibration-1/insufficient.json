@@ -1,0 +1,289 @@
+[
+  {
+    "name": "minimal",
+    "rule": "A valid document can miss several conditions",
+    "base": "minimal.json",
+    "patch": [],
+    "reasons": [
+      "training-workloads",
+      "holdout-workloads",
+      "holdout-implementations",
+      "readings"
+    ]
+  },
+  {
+    "name": "training-workloads",
+    "rule": "Two events need four training workloads",
+    "base": "two-events.json",
+    "patch": [
+      {
+        "op": "remove",
+        "path": "/samples/3"
+      },
+      {
+        "op": "replace",
+        "path": "/baseline/coefficient",
+        "value": "0.187193097327"
+      },
+      {
+        "op": "replace",
+        "path": "/baseline/max_error",
+        "value": "0.3079"
+      }
+    ],
+    "reasons": [
+      "training-workloads"
+    ]
+  },
+  {
+    "name": "holdout-workloads",
+    "rule": "Three holdout workloads are needed",
+    "base": "two-events.json",
+    "patch": [
+      {
+        "op": "remove",
+        "path": "/samples/6"
+      },
+      {
+        "op": "replace",
+        "path": "/baseline/max_error",
+        "value": "0.069"
+      }
+    ],
+    "reasons": [
+      "holdout-workloads"
+    ]
+  },
+  {
+    "name": "holdout-implementations",
+    "rule": "The holdout samples have two implementations",
+    "base": "two-events.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/samples/5/profile/implementation",
+        "value": {
+          "name": "example-library",
+          "version": "2.4.1"
+        }
+      }
+    ],
+    "reasons": [
+      "holdout-implementations"
+    ]
+  },
+  {
+    "name": "domain-coverage",
+    "rule": "Each kind of workload in the domain has a holdout sample",
+    "base": "two-events.json",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/domain/-",
+        "value": {
+          "operation": {
+            "standard": null,
+            "request": {
+              "operation": "decode",
+              "strictness": "strict",
+              "view": "sequence"
+            },
+            "semantics": "Decode one message and visit every element in order. The tag and the value of each element are read and not copied."
+          },
+          "outcome": "reject",
+          "region": {
+            "loop": true,
+            "setup": true,
+            "result_read": false,
+            "release": true
+          }
+        }
+      }
+    ],
+    "reasons": [
+      "domain-coverage"
+    ]
+  },
+  {
+    "name": "readings",
+    "rule": "Each sample has five readings",
+    "base": "two-events.json",
+    "patch": [
+      {
+        "op": "remove",
+        "path": "/samples/0/readings/2"
+      }
+    ],
+    "reasons": [
+      "readings"
+    ]
+  },
+  {
+    "name": "resolution",
+    "rule": "Each reading is at least 100 times the resolution",
+    "base": "two-events.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/measurement/resolution_uj",
+        "value": 100000
+      }
+    ],
+    "reasons": [
+      "resolution"
+    ]
+  },
+  {
+    "name": "error",
+    "rule": "The largest error is at most 0.25",
+    "base": "two-events.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/samples/6/readings/0/energy_uj",
+        "value": 24230304
+      },
+      {
+        "op": "replace",
+        "path": "/model/max_error",
+        "value": "0.6009"
+      },
+      {
+        "op": "replace",
+        "path": "/baseline/max_error",
+        "value": "0.9489"
+      }
+    ],
+    "reasons": [
+      "error"
+    ]
+  },
+  {
+    "name": "baseline",
+    "rule": "More events must predict better than Ir alone",
+    "base": "two-events.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/samples/4/readings",
+        "value": [
+          {
+            "executions": 10,
+            "duration_ns": 889920000,
+            "energy_uj": 11242791,
+            "idle_uj": 1779840
+          },
+          {
+            "executions": 10,
+            "duration_ns": 889920000,
+            "energy_uj": 11242791,
+            "idle_uj": 1779840
+          },
+          {
+            "executions": 10,
+            "duration_ns": 889920000,
+            "energy_uj": 11242791,
+            "idle_uj": 1779840
+          },
+          {
+            "executions": 10,
+            "duration_ns": 889920000,
+            "energy_uj": 11242791,
+            "idle_uj": 1779840
+          },
+          {
+            "executions": 10,
+            "duration_ns": 889920000,
+            "energy_uj": 11242791,
+            "idle_uj": 1779840
+          }
+        ]
+      },
+      {
+        "op": "replace",
+        "path": "/samples/5/readings",
+        "value": [
+          {
+            "executions": 10,
+            "duration_ns": 1583680000,
+            "energy_uj": 18938945,
+            "idle_uj": 3167360
+          },
+          {
+            "executions": 10,
+            "duration_ns": 1583680000,
+            "energy_uj": 18938945,
+            "idle_uj": 3167360
+          },
+          {
+            "executions": 10,
+            "duration_ns": 1583680000,
+            "energy_uj": 18938945,
+            "idle_uj": 3167360
+          },
+          {
+            "executions": 10,
+            "duration_ns": 1583680000,
+            "energy_uj": 18938945,
+            "idle_uj": 3167360
+          },
+          {
+            "executions": 10,
+            "duration_ns": 1583680000,
+            "energy_uj": 18938945,
+            "idle_uj": 3167360
+          }
+        ]
+      },
+      {
+        "op": "replace",
+        "path": "/samples/6/readings",
+        "value": [
+          {
+            "executions": 10,
+            "duration_ns": 1357440000,
+            "energy_uj": 13754989,
+            "idle_uj": 2714880
+          },
+          {
+            "executions": 10,
+            "duration_ns": 1357440000,
+            "energy_uj": 13754989,
+            "idle_uj": 2714880
+          },
+          {
+            "executions": 10,
+            "duration_ns": 1357440000,
+            "energy_uj": 13754989,
+            "idle_uj": 2714880
+          },
+          {
+            "executions": 10,
+            "duration_ns": 1357440000,
+            "energy_uj": 13754989,
+            "idle_uj": 2714880
+          },
+          {
+            "executions": 10,
+            "duration_ns": 1357440000,
+            "energy_uj": 13754989,
+            "idle_uj": 2714880
+          }
+        ]
+      },
+      {
+        "op": "replace",
+        "path": "/model/max_error",
+        "value": "0.1786"
+      },
+      {
+        "op": "replace",
+        "path": "/baseline/max_error",
+        "value": "0.0001"
+      }
+    ],
+    "reasons": [
+      "baseline"
+    ]
+  }
+]

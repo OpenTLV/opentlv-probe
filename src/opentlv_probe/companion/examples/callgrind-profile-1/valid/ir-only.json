@@ -1,0 +1,167 @@
+{
+  "schema": "urn:opentlv:probe:schema:callgrind-profile:1",
+  "workload": {
+    "schema": "urn:opentlv:probe:schema:workload:1",
+    "name": "Corpus example messages, accepted",
+    "digest": "sha256:034f22a873cc2d26afe0891f97220203b6e10cc74e8d5977c162e03c8380124f",
+    "definition": {
+      "operation": {
+        "standard": {
+          "ref": "urn:opentlv:corpus:standard:fixed:1",
+          "rules": "flat"
+        },
+        "request": {
+          "operation": "decode",
+          "strictness": "strict",
+          "view": "sequence"
+        },
+        "semantics": "Decode one message and visit every element in order. The tag and the value of each element are read and not copied."
+      },
+      "outcome": "accept",
+      "inputs": [
+        {
+          "sha256": "709e2c0f8e9913816003635450b0903a1e755c9661bdfc3dc9bdbcf8e05b473d",
+          "bytes": 15,
+          "configuration": {
+            "tag": {
+              "width": 2,
+              "byte_order": "little-endian"
+            },
+            "length": {
+              "width": 2,
+              "byte_order": "big-endian"
+            }
+          },
+          "check": {
+            "check_id": "example.case.000001/decode",
+            "digest": "sha256:d9b1d4f77ae609c1ceea8e298c9ebc2818bb70b788bd15b83cfb82269d33febe"
+          }
+        },
+        {
+          "sha256": "1c3c3a2ebf2a768cdc02c0c802fb02d283a95649edded209b4bc0ba99558e86c",
+          "bytes": 10,
+          "configuration": {
+            "tag": {
+              "width": 8,
+              "byte_order": "little-endian"
+            },
+            "length": {
+              "width": 1,
+              "byte_order": "big-endian"
+            }
+          },
+          "check": {
+            "check_id": "example.case.000002/decode",
+            "digest": "sha256:0ee7d06e6e6200492a9756e47f6d579c07c595036a3d5eb3f55a48f68960138b"
+          }
+        },
+        {
+          "sha256": "709e2c0f8e9913816003635450b0903a1e755c9661bdfc3dc9bdbcf8e05b473d",
+          "bytes": 15,
+          "configuration": {
+            "tag": {
+              "width": 2,
+              "byte_order": "little-endian"
+            },
+            "length": {
+              "width": 2,
+              "byte_order": "big-endian"
+            }
+          },
+          "check": {
+            "check_id": "example.case.000001/decode",
+            "digest": "sha256:d9b1d4f77ae609c1ceea8e298c9ebc2818bb70b788bd15b83cfb82269d33febe"
+          }
+        }
+      ],
+      "warm_up": 1,
+      "repetitions": 100000,
+      "operations": 300000,
+      "bytes": 4000000,
+      "region": {
+        "loop": true,
+        "setup": true,
+        "result_read": false,
+        "release": true
+      }
+    }
+  },
+  "source": {
+    "run": "example-run-1",
+    "collector": {
+      "name": "example-collector",
+      "version": "1.0.0"
+    },
+    "raw_sha256": "a65c613b93bad987d043094373bb0eed576967567fadea872764ac6ad4acf871",
+    "report": {
+      "schema": "urn:opentlv:probe:schema:report:1",
+      "sha256": "845e91831319e89c4d656bdb80c278ac09a7230d61e5dfd2e1b1fbb436ac8917"
+    }
+  },
+  "implementation": {
+    "name": "example-library",
+    "version": "2.4.1",
+    "revision": "0123456789abcdef0123456789abcdef01234567"
+  },
+  "build": {
+    "sha256": "e76fd27a6da3f4f904ce8d9aeb49b57b464237bb8c29c6ce015c248ed91d928b",
+    "compiler": {
+      "name": "gcc",
+      "version": "13.3.0"
+    },
+    "options": [
+      "-O2"
+    ]
+  },
+  "platform": {
+    "architecture": "x86_64",
+    "system": "linux"
+  },
+  "valgrind": {
+    "version": "3.22.0",
+    "cache_simulation": null,
+    "branch_simulation": false
+  },
+  "events": {
+    "Ir": {
+      "status": "counted",
+      "count": 96300000
+    },
+    "Dr": {
+      "status": "disabled"
+    },
+    "Dw": {
+      "status": "disabled"
+    },
+    "I1mr": {
+      "status": "disabled"
+    },
+    "D1mr": {
+      "status": "disabled"
+    },
+    "D1mw": {
+      "status": "disabled"
+    },
+    "ILmr": {
+      "status": "disabled"
+    },
+    "DLmr": {
+      "status": "disabled"
+    },
+    "DLmw": {
+      "status": "disabled"
+    },
+    "Bc": {
+      "status": "disabled"
+    },
+    "Bcm": {
+      "status": "disabled"
+    },
+    "Bi": {
+      "status": "disabled"
+    },
+    "Bim": {
+      "status": "disabled"
+    }
+  }
+}

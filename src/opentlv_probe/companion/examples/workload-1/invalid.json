@@ -1,0 +1,202 @@
+[
+  {
+    "name": "unsupported-version",
+    "rule": "Version 2 is not read",
+    "base": "corpus-accept.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/schema",
+        "value": "urn:opentlv:probe:schema:workload:2"
+      }
+    ],
+    "code": "workload.unsupported",
+    "pointer": "/schema"
+  },
+  {
+    "name": "no-operations",
+    "rule": "A workload counts at least one operation",
+    "base": "corpus-accept.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/definition/repetitions",
+        "value": 0
+      },
+      {
+        "op": "replace",
+        "path": "/definition/operations",
+        "value": 0
+      },
+      {
+        "op": "replace",
+        "path": "/definition/bytes",
+        "value": 0
+      }
+    ],
+    "code": "workload.invalid",
+    "pointer": "/definition/operations"
+  },
+  {
+    "name": "no-inputs",
+    "rule": "The input mix is not empty",
+    "base": "corpus-accept.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/definition/inputs",
+        "value": []
+      }
+    ],
+    "code": "workload.invalid",
+    "pointer": "/definition/inputs"
+  },
+  {
+    "name": "mixed-outcome",
+    "rule": "A workload has one outcome",
+    "base": "corpus-accept.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/definition/outcome",
+        "value": "mixed"
+      }
+    ],
+    "code": "workload.invalid",
+    "pointer": "/definition/outcome"
+  },
+  {
+    "name": "missing-warm-up",
+    "rule": "The warm-up is stated, also when there is none",
+    "base": "corpus-accept.json",
+    "patch": [
+      {
+        "op": "remove",
+        "path": "/definition/warm_up"
+      }
+    ],
+    "code": "workload.invalid",
+    "pointer": "/definition"
+  },
+  {
+    "name": "startup-in-region",
+    "rule": "Process start is always outside the measured region",
+    "base": "corpus-accept.json",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/definition/region/startup",
+        "value": true
+      }
+    ],
+    "code": "workload.invalid",
+    "pointer": "/definition/region"
+  },
+  {
+    "name": "operation-count",
+    "rule": "The operations are the inputs times the repetitions",
+    "base": "corpus-accept.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/definition/operations",
+        "value": 200000
+      },
+      {
+        "op": "replace",
+        "path": "/digest",
+        "value": "sha256:6dbbb862a1341127c653eb243d821cce3f04b0925fa5246038a0ad0931127ed2"
+      }
+    ],
+    "code": "workload.count",
+    "pointer": "/definition/operations"
+  },
+  {
+    "name": "byte-count",
+    "rule": "The bytes are those of all repetitions",
+    "base": "corpus-accept.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/definition/bytes",
+        "value": 40
+      },
+      {
+        "op": "replace",
+        "path": "/digest",
+        "value": "sha256:cd90b11a488e36bde4c89b02892776069b983f0ef35f7fc1961159b8f04c6af5"
+      }
+    ],
+    "code": "workload.count",
+    "pointer": "/definition/bytes"
+  },
+  {
+    "name": "reordered-inputs",
+    "rule": "The order of the inputs is part of the identity",
+    "base": "corpus-accept.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/definition/inputs",
+        "value": [
+          {
+            "sha256": "1c3c3a2ebf2a768cdc02c0c802fb02d283a95649edded209b4bc0ba99558e86c",
+            "bytes": 10,
+            "configuration": {
+              "tag": {
+                "width": 8,
+                "byte_order": "little-endian"
+              },
+              "length": {
+                "width": 1,
+                "byte_order": "big-endian"
+              }
+            },
+            "check": {
+              "check_id": "example.case.000002/decode",
+              "digest": "sha256:0ee7d06e6e6200492a9756e47f6d579c07c595036a3d5eb3f55a48f68960138b"
+            }
+          },
+          {
+            "sha256": "709e2c0f8e9913816003635450b0903a1e755c9661bdfc3dc9bdbcf8e05b473d",
+            "bytes": 15,
+            "configuration": {
+              "tag": {
+                "width": 2,
+                "byte_order": "little-endian"
+              },
+              "length": {
+                "width": 2,
+                "byte_order": "big-endian"
+              }
+            },
+            "check": {
+              "check_id": "example.case.000001/decode",
+              "digest": "sha256:d9b1d4f77ae609c1ceea8e298c9ebc2818bb70b788bd15b83cfb82269d33febe"
+            }
+          },
+          {
+            "sha256": "709e2c0f8e9913816003635450b0903a1e755c9661bdfc3dc9bdbcf8e05b473d",
+            "bytes": 15,
+            "configuration": {
+              "tag": {
+                "width": 2,
+                "byte_order": "little-endian"
+              },
+              "length": {
+                "width": 2,
+                "byte_order": "big-endian"
+              }
+            },
+            "check": {
+              "check_id": "example.case.000001/decode",
+              "digest": "sha256:d9b1d4f77ae609c1ceea8e298c9ebc2818bb70b788bd15b83cfb82269d33febe"
+            }
+          }
+        ]
+      }
+    ],
+    "code": "workload.digest",
+    "pointer": "/digest"
+  }
+]

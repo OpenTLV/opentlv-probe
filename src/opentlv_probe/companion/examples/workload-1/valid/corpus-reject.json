@@ -1,0 +1,50 @@
+{
+  "schema": "urn:opentlv:probe:schema:workload:1",
+  "name": "Corpus example message, rejected",
+  "digest": "sha256:3ca005657012f4c6947e5d5970fc17643d49c68c35a521106fcdcd2c913d9ba1",
+  "definition": {
+    "operation": {
+      "standard": {
+        "ref": "urn:opentlv:corpus:standard:fixed:1",
+        "rules": "flat"
+      },
+      "request": {
+        "operation": "decode",
+        "strictness": "strict",
+        "view": "sequence"
+      },
+      "semantics": "Decode one message until it is rejected. The elements before the error are not reported."
+    },
+    "outcome": "reject",
+    "inputs": [
+      {
+        "sha256": "a4414757d0d2e0b4b470d87e87ef1f6be48781c7cc1dab31c300ada999bd5122",
+        "bytes": 10,
+        "configuration": {
+          "tag": {
+            "width": 1,
+            "byte_order": "big-endian"
+          },
+          "length": {
+            "width": 8,
+            "byte_order": "big-endian"
+          }
+        },
+        "check": {
+          "check_id": "example.case.000003/decode",
+          "digest": "sha256:18cb32c903251a2020432e4adecd12b8d856b8f7502fe78514b1ec678ef906fe"
+        }
+      }
+    ],
+    "warm_up": 1,
+    "repetitions": 100000,
+    "operations": 100000,
+    "bytes": 1000000,
+    "region": {
+      "loop": true,
+      "setup": true,
+      "result_read": false,
+      "release": true
+    }
+  }
+}
