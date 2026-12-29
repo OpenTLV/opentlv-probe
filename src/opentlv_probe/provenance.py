@@ -6,7 +6,7 @@
 `preflight` compares a valid saved report with a supplied snapshot and
 known-defect document, before any adapter starts, and `verify_handshake`
 compares its identities with the handshake of a new session. After the run,
-`verify_files` compares the snapshot files that the fresh report records.
+`verify_files` checks the complete manifest against its recorded content pin.
 `docs/replay.md` specifies the evidence, its states, and the stages.
 
 This module starts no process. Every value of the report is data: Probe
@@ -31,6 +31,7 @@ from .evaluation import MISSING, expectation
 from .known_defects import KnownDefects, load_known_defects
 from .layout import SnapshotInputs, inspect_layout
 from .model import Case, Check, Collection, Defect, State
+from .paths import OutsideSnapshot
 from .reader import SavedReport
 from .reporting import (
     GROUPED_REPORT_SCHEMA,
@@ -324,8 +325,19 @@ def verify_files(source: SavedReport, snapshot: Snapshot) -> tuple[Item, ...]:
     """Read the caller-supplied snapshot again after the adapter exits."""
     if source.document is None:
         raise ValueError("only a valid report can be replayed")
+    if snapshot.inputs is None:
+        raise ValueError("post-run verification requires the snapshot captured at preflight")
     inputs = SnapshotInputs(snapshot.root)
     defects = inspect_layout(inputs)
+    # Layout inspection discovers additions. The trusted local preflight manifest
+    # supplies every consumed path, including any that layout inspection skips.
+    for path in sorted(snapshot.inputs.hashes.keys() - inputs.data.keys()):
+        try:
+            inputs.read(path)
+        except FileNotFoundError:
+            defects.append(Defect(path, "snapshot.missing", "recorded input is missing"))
+        except (OSError, OutsideSnapshot) as error:
+            defects.append(Defect(path, "snapshot.unreadable", str(error)))
     recorded = source.document["corpus"]["snapshot"]["sha256"]
     if defects:
         absent = any(defect.code == "snapshot.missing" for defect in defects)
@@ -334,7 +346,10 @@ def verify_files(source: SavedReport, snapshot: Snapshot) -> tuple[Item, ...]:
     else:
         pin = _compared("snapshot-content", Stage.AFTER_RUN, True, recorded, inputs.content,
                         "snapshot content differs")
-    files = [file_record(snapshot, path) for path in (REGISTRY_PATH, LOG_PATHS[snapshot.collection])]
+    files = [
+        {"path": path, "sha256": inputs.hashes.get(path)}
+        for path in (REGISTRY_PATH, LOG_PATHS[snapshot.collection])
+    ]
     return (pin, *_snapshot_files(Stage.AFTER_RUN, source.document, snapshot.collection, files))
 
 

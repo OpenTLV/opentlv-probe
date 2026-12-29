@@ -389,8 +389,10 @@ machine.
 
 ## Gaps of the report versions
 
-Replay verifies the complete input manifest before starting the adapter and
-reads the snapshot again after it exits. The definition digest describes the
+Replay verifies the complete input manifest before starting the adapter.
+After the adapter exits, Probe reads every file in the verified local manifest
+and checks the snapshot layout for additional inputs. It compares the content
+hash of that complete set with the source pin. The definition digest describes the
 normative content of one case. A change to another case or an informative
 field can preserve this digest while changing the required snapshot pin.
 Adapter binaries, process environment and machine load remain external inputs.

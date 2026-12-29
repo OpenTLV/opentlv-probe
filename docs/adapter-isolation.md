@@ -9,14 +9,11 @@ This document specifies how Probe can run the checks of one test execution in
 more than one adapter process, continue after a failed process, and limit the
 CPU time and memory of an adapter ([#85], part of [#52]).
 
-The [options](#options) of `run` and the experimental Python API request them
-([#88]), and [usage](#usage) shows how to choose. The [resource
-limits](#resource-limits) and the [cleanup](#cleanup) of a session come from
-[#86], and the [modes](#modes), the [transitions](#transitions), and the [session
-evidence](#session-evidence) in report version 6 from [#87]. `validate` and
-`inspect` read version 6, and [`replay` and `compare`](#replay-and-comparison)
-refuse it. Without these options, Probe runs one session as before, and its
-reports and exit codes do not change.
+The [options](#options) of `run` and the experimental Python API control
+[resource limits](#resource-limits), [session cleanup](#cleanup) ([#86]),
+and [continuation](#transitions) ([#85], [#87], [#88]). By default, Probe runs
+one session and writes report version 5. Isolation, continuation and resource
+options select version 6. `validate` and `inspect` read both versions.
 
 The key words "must", "must not", "should", and "may" are to be
 interpreted as described in [RFC 2119].
@@ -335,13 +332,10 @@ declaration tolerates an execution error, a limit event, or a stop reason.
 
 ## Session evidence
 
-The objects of report version 5 are closed, and each has room for one
-session of the same checks. The evidence of this document therefore has a new
-report version, [version 6](report.md#sessions-of-an-execution).
-
-Version 6 has every member of [version 5](report.md#formats-and-requests), with
-these changes in each element of `implementations`, which now records one test
-execution of an adapter instead of one session:
+[Report version 6](report.md#sessions-of-an-execution) records one execution
+per element of `implementations`. Each execution contains the following
+session evidence in addition to the request groups and checks it shares
+with [version 5](report.md#formats-and-requests).
 
 | Member | Content |
 | --- | --- |
@@ -407,13 +401,10 @@ A reader of version 6 must check, besides the rules for version 5 (the
 
 ## Replay and comparison
 
-`replay` and `compare` refuse version 6 until they implement these rules. Both
-the replay record and the comparison artifact record the status of a single
-session, so each needs a new version for reports of version 6.
-
-An execution with any of these [options](#options) therefore has a report that
-Probe can validate and inspect, but not replay or compare. Where a report must be
-replayed or compared, run the checks without these options as well.
+`replay` and `compare` accept version 5. To produce input for those commands,
+run the checks in a single session with the default report settings. Version 6
+can be validated and inspected. Supporting replay and comparison of version 6
+would require the following rules for multi-session evidence.
 
 **Replay.** The [replay](replay.md) contract applies with these additions:
 
@@ -455,9 +446,8 @@ differences.
   Together with `--report-version 5`, it is command-line misuse.
 - A value out of range, and `--best-effort-limits` without a limit, are misuse,
   with exit code 2 and no report. An unavailable limit is not misuse.
-- `replay` has none of these options yet. A limit needs the evidence of version 6,
-  so the three options for limits come with the [replay](#replay-and-comparison)
-  of that version. It will not have the first two.
+- These options apply to `run`. See [replay and comparison](#replay-and-comparison)
+  for the supported report version.
 
 ## Usage
 
@@ -572,9 +562,8 @@ This section describes the current code. Apart from the names that
   offline reader applies the same function to the recorded sessions.
 - `build_report` writes the result of `execute_sessions` only as version 6, and the
   result of `execute` only as version 5.
-- `run` uses `execute_sessions` for version 6. `execute`, which `replay` and `run`
-  without these options use, still runs one session. It passes no controls and does
-  not report the cleanup, because version 5 have no place for this evidence.
+- `run` uses `execute_sessions` for version 6. For version 5, `run` and
+  `replay` use `execute` to run a single session.
 
 On Windows, a thread reads the accounting and the messages of the job object every
 50 ms while the adapter runs. If a reading fails, Probe terminates the job, and
@@ -703,9 +692,8 @@ would be `true`, `sessions` would be empty, and the stop reason would be
 
 ## Compatibility
 
-- **Default.** A command without the new options keeps its one session, its
-  report version, and its exit codes. The status `resource-limit`, the stop
-  reasons, and the confirmation of the cleanup never appear in version 5.
+- **Default.** A run with the default options writes version 5. Version 6
+  records resource-limit events, stop reasons and cleanup confirmation.
 - **Adapter protocol.** Each process negotiates protocol 2. A restarted
   process must return the same complete handshake, including each request's
   configuration schema and capabilities.

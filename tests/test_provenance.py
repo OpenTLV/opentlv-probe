@@ -29,10 +29,10 @@ from helpers import CONFORMANCE_LOG, REGISTRY, SnapshotCopy
 from reference_runs import INVALID, MISMATCHES, PYTHON, SCENARIOS, STUB, Capture, Scenario, case_id, check_id
 from test_inspect import OFFLINE
 
-from opentlv_probe import AdapterCommand, ExecutionControls, Identity, InvalidKnownDefects, execute
+from opentlv_probe import AdapterCommand, ExecutionControls, Identity, InvalidKnownDefects, execute, load_snapshot
 from opentlv_probe.adapter import Handshake
 from opentlv_probe.cli import main
-from opentlv_probe.provenance import Item, ItemState, Preflight, ReplayReason, preflight, verify_handshake
+from opentlv_probe.provenance import Item, ItemState, Preflight, ReplayReason, preflight, verify_files, verify_handshake
 from opentlv_probe.reader import SavedReport, read_report
 
 VERIFIED, CHANGED, MISSING_INPUT, UNAVAILABLE, UNCHECKED = ItemState
@@ -158,6 +158,40 @@ class UnchangedInputTest(ProvenanceTestCase):
         corpus.write(CASE_2, case)
         self.assert_refused(self.verify("mismatch-v1", corpus, check=check_id(3)), "input-changed")
         self.assert_refused(self.verify("mismatch-v1", corpus, check=check_id(2)), "input-changed")
+
+
+class AfterRunManifestTest(ProvenanceTestCase):
+    def test_consumed_input_outside_the_layout_scan(self) -> None:
+        corpus = self.corpus()
+        snapshot = load_snapshot(corpus.root)
+        assert snapshot.inputs is not None
+        # Model a loader input consumed after layout inspection, before the report is built.
+        path = "supplement.json"
+        corpus.write_bytes(path, b"{}")
+        snapshot.inputs.read(path)
+        document = self.document("success-v1")
+        document["corpus"]["files"].append({"path": path, "sha256": snapshot.inputs.hashes[path]})
+        document["corpus"]["snapshot"]["sha256"] = snapshot.inputs.content
+        source = self.source(document)
+
+        pin = self.item(verify_files(source, snapshot), "snapshot-content")
+        self.assertIs(pin.state, VERIFIED)
+        self.assertEqual(pin.found, snapshot.inputs.content)
+        corpus.write_bytes(path, b"{}\n")
+        self.assertIs(self.item(verify_files(source, snapshot), "snapshot-content").state, CHANGED)
+        corpus.path(path).unlink()
+        self.assertIs(self.item(verify_files(source, snapshot), "snapshot-content").state, MISSING_INPUT)
+
+    def test_added_case_outside_the_replayed_collection(self) -> None:
+        corpus = self.corpus()
+        checked = self.verify("success-v1", corpus, check=check_id(2))
+        self.assertFalse(checked.refused)
+        assert checked.snapshot is not None
+        extra = corpus.read("examples/cases/example.case.000001.json")
+        extra["id"] = "example.case.000099"
+        corpus.write("examples/cases/example.case.000099.json", extra)
+        pin = self.item(verify_files(checked.source, checked.snapshot), "snapshot-content")
+        self.assertIs(pin.state, CHANGED)
 
 
 class SnapshotTest(ProvenanceTestCase):
