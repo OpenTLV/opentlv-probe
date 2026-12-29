@@ -235,7 +235,7 @@ class RunGroupsTest(GroupTestCase):
         self.assertNotIn("not judged", result[2])
 
     def test_other_versions_cannot_be_requested(self) -> None:
-        for version in ("1", "2", "4", "x"):
+        for version in ("1", "2", "5", "x"):
             with self.subTest(version):
                 self.assertEqual(self.run_editions(handshake(), "--report-version", version)[0], 2)
                 self.assertFalse(self.report.exists())

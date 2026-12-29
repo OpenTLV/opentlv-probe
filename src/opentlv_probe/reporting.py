@@ -598,10 +598,10 @@ def build_report(
     records the results of each edition and request. Raises `ValueError`
     for version 1 or 2, because `known_defects` decides between them.
 
-    Version 4 is internal until Probe has options for it. It needs the
-    results of `isolation.execute_sessions` instead of those of `execute`,
-    and the other versions have no place for them; `ValueError` refuses any
-    other combination.
+    With `report_version` 4, the report records executions in any number of
+    sessions. It needs the results of `execute_sessions` instead of those of
+    `execute`, and the other versions have no place for them; `ValueError`
+    refuses any other combination.
     """
     if report_version not in (None, 3, 4):
         raise ValueError(f"report version {report_version} cannot be requested")

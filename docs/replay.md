@@ -448,7 +448,9 @@ With other inputs:
   report with several sessions, which `run` never writes, is refused.
 - **New report versions.** Until this document specifies a version, its
   reports cannot be replayed, even when the reader accepts them. This applies to
-  version 4: `preflight` and `replay` exit with 1 and start no adapter. The
+  version 4, which `run` writes with an option for
+  [sessions or limits](adapter-isolation.md#options): `preflight` and `replay` exit
+  with 1 and start no adapter. `replay` has none of these options. The
   [additions for version 4](adapter-isolation.md#replay-and-comparison) need a new
   version of the replay record.
 - **Replay record.** Any change to its members or values needs a new version of

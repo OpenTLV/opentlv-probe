@@ -179,7 +179,7 @@ ID, digest, expectation, or finding, so it cannot leak one to an adapter.
 | Invalid, uncorrelated, or overlong response, or a failed write | `terminated` | `protocol-error` | Execution |
 | Standard output closed or the process exited | `terminated` | `crashed` | Execution |
 | No response in time | `terminated` | `timeout` | Execution |
-| The adapter ended after a [limit event](adapter-isolation.md#limit-events). `execute` requests no limit yet | `terminated` | `resource-limit` | Execution |
+| The adapter ended after a [limit event](adapter-isolation.md#limit-events). `execute` requests no limit, only `execute_sessions` does | `terminated` | `resource-limit` | Execution |
 | Output, a delay, or a nonzero status after the end of input | `exit-failed` | None, and the responses are kept | Execution |
 | A defect in Probe | `harness-error` | `harness-error` | Execution |
 | `bad-request` response | Continues | `bad-request` | Execution |
@@ -216,7 +216,7 @@ failure of execution takes precedence over a mismatch in `assess` only.
 - **More than one session.** `isolation.execute_sessions` is on the conformance side,
   like `execute`. It applies the same [pre-launch safeguards](#pre-launch-safeguards)
   once, before the first session, and calls `run_session` for each
-  [session](adapter-isolation.md). The CLI does not use it yet.
+  [session](adapter-isolation.md). `run` uses it for report version 4.
 
 ## Compatibility with v0.1.0
 

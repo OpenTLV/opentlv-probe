@@ -25,6 +25,14 @@ the CI result of the report, which this list never changes:
   read or is invalid. No report is written.
 - 3: unresolved conformance mismatch.
 
+With `--isolation check`, `run` uses a session for each check, and with
+`--restart-budget`, it continues with the checks that were not sent after a
+session failed. `--cpu-time-limit` and `--memory-limit` limit each session.
+Any of these options selects report version 4, which `--report-version 4`
+also does alone. A required limit that the platform cannot enforce starts
+no adapter and is a failed execution, exit code 1. A session that failed
+gives exit code 1 also when every later check passes.
+
 `opentlv-probe select` loads and verifies the same way and lists the checks
 that the selection yields. It executes nothing. Its output is informational
 and not a report format:
@@ -102,21 +110,23 @@ import math
 import os
 import re
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from importlib.metadata import version
 from pathlib import Path
 from typing import Any, TextIO, cast
 
 from .compare import ComparisonInput, NotComparable, compare_baseline, compare_peers, comparison_text
 from .execution import SessionResult, execute
+from .isolation import ExecutionResult, Isolation, IsolationMode, StopReason, execute_sessions
 from .known_defects import InvalidKnownDefects, KnownDefects, load_known_defects
 from .model import Collection
 from .provenance import REPLAYABLE_SCHEMAS, ItemState, preflight
 from .reader import SavedReport, json_text, read_report
 from .replay import Comparison, Replay, record, record_error, replay
 from .reporting import Report, build_report, report_error
+from .resources import LimitState, ResourceLimits
 from .selection import Selection, SelectionPolicy, select
-from .session import AdapterCommand, ExecutionControls
+from .session import AdapterCommand, Cleanup, ExecutionControls, SessionStatus
 from .snapshot import Snapshot, SnapshotNotFound, is_case_id, load_snapshot
 from .views import check_view, comparison_view, has_check, preflight_view, run_view
 
@@ -155,6 +165,22 @@ def _seconds(text: str) -> float:
     if not math.isfinite(value) or value <= 0:
         raise argparse.ArgumentTypeError(f"{text!r} is not a positive number of seconds")
     return value
+
+
+def _whole(settings: Callable[[int], object]) -> Callable[[str], int]:
+    """Return the type of an option with a whole number, whose range `settings` checks with a `ValueError`."""
+
+    def convert(text: str) -> int:
+        try:
+            if not (text.isascii() and text.isdigit()):
+                raise ValueError("it is not a whole number")
+            value = int(text)
+            settings(value)
+        except ValueError as error:
+            raise argparse.ArgumentTypeError(f"{text!r} is not valid: {error}") from None
+        return value
+
+    return convert
 
 
 def _add_selection(parser: argparse.ArgumentParser) -> None:
@@ -197,6 +223,47 @@ def _add_timeouts(parser: argparse.ArgumentParser) -> None:
         )
 
 
+def _add_isolation(parser: argparse.ArgumentParser) -> None:
+    # Without a default, so that each option selects report version 4 also with its default value.
+    parser.add_argument(
+        "--isolation",
+        choices=[mode.value for mode in IsolationMode],
+        help=(
+            "check: run each check in a session of its own; none: run all checks in one session (default: none). "
+            "The checks must not depend on each other. This option and the four after it select report version 4"
+        ),
+    )
+    parser.add_argument(
+        "--restart-budget",
+        type=_whole(lambda value: Isolation(restart_budget=value)),
+        metavar="N",
+        help=(
+            "after a failed session, continue with the checks that were not sent in a new session, at most N times "
+            "(default: 0). A check that was sent is never repeated, and the exit code stays 1"
+        ),
+    )
+    parser.add_argument(
+        "--cpu-time-limit",
+        type=_whole(lambda value: ResourceLimits(cpu_time=value)),
+        metavar="SECONDS",
+        help="limit of the CPU time of each session, in whole seconds (default: no limit)",
+    )
+    parser.add_argument(
+        "--memory-limit",
+        type=_whole(lambda value: ResourceLimits(memory=value)),
+        metavar="MIB",
+        help="limit of the memory of each session, in whole MiB (default: no limit)",
+    )
+    parser.add_argument(
+        "--best-effort-limits",
+        action="store_true",
+        help=(
+            "run without a limit that this platform cannot enforce, and say so. "
+            "By default, such a limit starts no adapter and the exit code is 1"
+        ),
+    )
+
+
 def _add_replay_inputs(parser: argparse.ArgumentParser, check: str) -> None:
     parser.add_argument("report", metavar="SOURCE", help="the saved report; it is only read")
     parser.add_argument("--corpus", required=True, metavar="DIR", help="directory of the Corpus snapshot")
@@ -219,7 +286,7 @@ def _parser() -> argparse.ArgumentParser:
         help="run the selected checks with an adapter and write the report",
         description=(
             "Load and verify one collection of a Corpus snapshot offline, run the selected checks in one "
-            "session of the adapter, evaluate the observations, apply the known-defect declarations, if "
+            "session of the adapter, or in more with --isolation or --restart-budget, evaluate the observations, apply the known-defect declarations, if "
             "given, and write the JSON report. The exit code is the CI result: 0 success, 1 failed "
             "execution, insufficient evidence, or outdated required declarations, 2 misuse, "
             "3 unresolved conformance mismatch."
@@ -234,19 +301,21 @@ def _parser() -> argparse.ArgumentParser:
         metavar="FILE",
         help=(
             "known-defect declarations to apply; an invalid document is misuse. "
-            "The report then has version 2 and records each declaration and its outcome"
+            "The report then has at least version 2 and records each declaration and its outcome"
         ),
     )
     run_parser.add_argument(
         "--report-version",
         type=int,
-        choices=(3,),
+        choices=(3, 4),
         help=(
-            "write report version 3, with or without --known-defects. It also records the results of each "
-            "edition and request (default: version 2 with --known-defects, otherwise version 1)"
+            "write report version 3 or 4, with or without --known-defects. Both also record the results of each "
+            "edition and request, and version 4 the evidence of every session (default: version 4 with an option "
+            "for isolation, restarts, or limits, version 2 with --known-defects, otherwise version 1)"
         ),
     )
     _add_timeouts(run_parser)
+    _add_isolation(run_parser)
     run_parser.add_argument(
         "adapter",
         nargs="+",
@@ -516,6 +585,52 @@ def _print_session(status: str, detail: str, err: TextIO) -> None:
     print(f"session: {status}: {detail}" if detail else f"session: {status}", file=err)
 
 
+def _sessions_settings(arguments: argparse.Namespace) -> tuple[Isolation, ResourceLimits] | None:
+    """Return the settings of an execution for report version 4, or `None` for the other versions.
+
+    Raises `ValueError` for options that contradict each other.
+    """
+    limits = (arguments.cpu_time_limit, arguments.memory_limit)
+    if arguments.best_effort_limits and limits == (None, None):
+        raise ValueError("--best-effort-limits needs --cpu-time-limit or --memory-limit")
+    values = {
+        "--isolation": arguments.isolation,
+        "--restart-budget": arguments.restart_budget,
+        "--cpu-time-limit": arguments.cpu_time_limit,
+        "--memory-limit": arguments.memory_limit,
+    }
+    given = [name for name, value in values.items() if value is not None]
+    if given and arguments.report_version == 3:
+        raise ValueError(f"{given[0]} needs report version 4, so it cannot be used with --report-version 3")
+    if not given and arguments.report_version != 4:
+        return None
+    isolation = Isolation(IsolationMode(arguments.isolation or IsolationMode.NONE), arguments.restart_budget or 0)
+    return isolation, ResourceLimits(*limits, required=not arguments.best_effort_limits)
+
+
+def _print_execution(execution: ExecutionResult, err: TextIO) -> None:
+    """Show limits without effect, the number of sessions, what went wrong in each, and why there is no other."""
+    stopped = execution.stop is StopReason.CONTROL_UNAVAILABLE
+    for name, control in (("CPU time", execution.resources.cpu_time), ("memory", execution.resources.memory)):
+        if control is not None and control.state is LimitState.UNAVAILABLE:
+            effect = "the adapter did not run" if stopped else "the adapter ran without it"
+            print(f"limit: the {name} limit is unavailable, so {effect}: {control.detail}", file=err)
+    isolation = execution.isolation
+    print(
+        f"sessions: {_count(len(execution.sessions), 'session')}, isolation {isolation.mode}, "
+        f"{execution.restarts_used} of {_count(isolation.restart_budget, 'restart')} used",
+        file=err,
+    )
+    for index, session in enumerate(execution.sessions):
+        if session.status is not SessionStatus.COMPLETED:
+            print(f"session {index}: {session.status}: {session.detail}", file=err)
+        if session.limit_events:
+            print(f"session {index}: limit reached: {', '.join(session.limit_events)}", file=err)
+        if session.cleanup is Cleanup.UNCONFIRMED:
+            print(f"session {index}: the cleanup of its processes is not confirmed", file=err)
+    print(f"stop: {execution.stop}" + (f": {execution.detail}" if execution.detail else ""), file=err)
+
+
 def _report_text(report: Report, err: TextIO) -> str | None:
     """Return exactly the text to write, or `None` for an invalid report, which is never published."""
     try:
@@ -539,6 +654,8 @@ def _print_report(report: Report, known_defects: bool, err: TextIO) -> None:
     for implementation, groups in zip(document["implementations"], report.groups, strict=True):
         counts = cast(dict[str, int], implementation["counts"])
         summary = ", ".join(f"{counts[name]} {label}" for name, label in _COUNTS)
+        if "not_run" in counts:
+            summary += f", {counts['not_run']} not run"
         if known_defects:
             summary += f", {counts['known']} known, {counts['unresolved']} unresolved"
         print(f"summary: {summary}", file=err)
@@ -555,6 +672,7 @@ def _result_line(result: str, exit_code: int, reasons: Sequence[str]) -> str:
 
 def _run(arguments: argparse.Namespace, argv: Sequence[str], out: TextIO, err: TextIO) -> int:
     try:
+        settings = _sessions_settings(arguments)
         report_path = _output_path(arguments.report)
         known_defects = None if arguments.known_defects is None else _known_defects(arguments.known_defects)
     except ValueError as error:
@@ -566,12 +684,17 @@ def _run(arguments: argparse.Namespace, argv: Sequence[str], out: TextIO, err: T
         return code
 
     policy = SelectionPolicy.of(arguments.cases, arguments.include_deprecated)
-    sessions: list[SessionResult] = []
+    sessions: list[SessionResult | ExecutionResult] = []
     if selection is not None:
         command, controls = _adapter(arguments)
-        session = execute(command, snapshot, selection.checks, controls)
-        sessions.append(session)
-        _print_session(session.status, session.detail, err)
+        if settings is None:
+            session = execute(command, snapshot, selection.checks, controls)
+            sessions.append(session)
+            _print_session(session.status, session.detail, err)
+        else:
+            execution = execute_sessions(command, snapshot, selection.checks, controls, *settings)
+            sessions.append(execution)
+            _print_execution(execution, err)
 
     report = build_report(
         snapshot,
@@ -582,7 +705,7 @@ def _run(arguments: argparse.Namespace, argv: Sequence[str], out: TextIO, err: T
         command=[PROGRAM, *argv],
         known_defects=known_defects,
         known_defects_path=arguments.known_defects,
-        report_version=arguments.report_version,
+        report_version=arguments.report_version if settings is None else 4,
     )
     text = _report_text(report, err)
     if text is None:

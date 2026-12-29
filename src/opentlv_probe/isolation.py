@@ -16,8 +16,8 @@ these rules; the offline report reader applies the same function to the
 recorded sessions. `docs/adapter-isolation.md` specifies them.
 
 This module is on the conformance side of the execution boundary, like
-`execution`, and is internal: no option of the command line and no name
-that `opentlv_probe` exports reaches it yet.
+`execution`. The command `run` uses it when an option asks for isolation,
+a restart budget, a resource limit, or report version 4.
 """
 
 from __future__ import annotations

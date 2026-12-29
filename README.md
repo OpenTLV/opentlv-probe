@@ -177,6 +177,23 @@ those that were not:
 opentlv-probe run --corpus path/to/opentlv-corpus --report-version 3 --report report.json -- path/to/adapter
 ```
 
+By default, all checks run in one adapter process, and the run ends when it
+fails. For checks that do not depend on each other, `--restart-budget` continues
+with the checks that were not sent in a new process, at most as often as you
+permit, and `--isolation check` runs each check in a process of its own.
+`--cpu-time-limit` and `--memory-limit` limit each process on Windows and Linux:
+
+```sh
+opentlv-probe run --corpus path/to/opentlv-corpus --restart-budget 3 --cpu-time-limit 10 --report report.json -- path/to/adapter
+```
+
+A failed check is never repeated, and the exit code is 1 after any failed process,
+also when all later checks pass. If the platform cannot enforce a limit, no
+adapter starts, unless you add `--best-effort-limits`. Each of these options
+selects report version 4, which `replay` and `compare` do not support yet. The
+[adapter isolation](docs/adapter-isolation.md#usage) specification explains how to
+choose, and what isolation does not protect from.
+
 `select` loads and verifies the collection the same way and lists the
 checks that the selection yields. It executes nothing:
 
@@ -352,7 +369,7 @@ imports or runs Corpus contributor tools.
 | `tests/` | Tests and Probe-owned stub responses for the external Corpus snapshot |
 | `scripts/` | The release asset tool, which builds, verifies, and attaches the release assets; see [releasing](docs/releasing.md) |
 | `pyproject.toml` | Package metadata, the runtime dependency, and the command entry point |
-| `docs/` | The adapter protocol, [adapter isolation, continuation, and resource limits](docs/adapter-isolation.md) (not available as options yet), report, offline report reader, replay, report comparison, and known-defect declaration specifications, the replay and comparison guides, the execution boundary, contributor and release documentation, and the governance record |
+| `docs/` | The adapter protocol, [adapter isolation, continuation, and resource limits](docs/adapter-isolation.md), report, offline report reader, replay, report comparison, and known-defect declaration specifications, the replay and comparison guides, the execution boundary, contributor and release documentation, and the governance record |
 | `LICENSES/` | License texts referenced by the SPDX metadata |
 | `.github/` | Workflows, including Full CI and the Release workflow, and Dependabot configuration |
 
