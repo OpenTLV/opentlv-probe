@@ -179,6 +179,7 @@ ID, digest, expectation, or finding, so it cannot leak one to an adapter.
 | Invalid, uncorrelated, or overlong response, or a failed write | `terminated` | `protocol-error` | Execution |
 | Standard output closed or the process exited | `terminated` | `crashed` | Execution |
 | No response in time | `terminated` | `timeout` | Execution |
+| The adapter ended after a [limit event](adapter-isolation.md#limit-events). `execute` requests no limit yet | `terminated` | `resource-limit` | Execution |
 | Output, a delay, or a nonzero status after the end of input | `exit-failed` | None, and the responses are kept | Execution |
 | A defect in Probe | `harness-error` | `harness-error` | Execution |
 | `bad-request` response | Continues | `bad-request` | Execution |
@@ -206,7 +207,8 @@ failure of execution takes precedence over a mismatch in `assess` only.
 - **Validation time.** Each request is built just before it is sent, so a
   request that Probe cannot build keeps the earlier observations. Validating
   every subject in the plan would lose them.
-- **Module dependencies.** The generic modules `session` and `adapter` import
+- **Module dependencies.** The generic modules `session`, `adapter`, and
+  `resources`, which has the [resource limits](adapter-isolation.md#implementation), import
   neither `snapshot`, `Case`, nor `Check`. The declaration types
   `SupportDeclaration`, `StandardSupport`, and `Request` are protocol data
   and are shared.

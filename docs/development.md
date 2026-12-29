@@ -197,6 +197,7 @@ locked `flit-core` of `requirements-test.txt` in the running environment.
 | `test_protocol.py` | The installed adapter protocol schemas, every record and the session order of each example transcript, and the request and response forms that the schemas permit and refuse |
 | `test_adapter.py` | Reading adapter records: strict JSON lines, handshake validation and declarations, response correlation and limits, and requests that carry only the subject |
 | `test_session.py` | Generic adapter sessions with the stub adapter and literal subjects, without a snapshot, check, or expectation: generic modules that import no conformance names, request order and contents, failures that keep earlier outcomes, subjects that Probe cannot send, and plans that are empty, reject the handshake, or fail, with the cleanup of descendant processes |
+| `test_resources.py` | [Limits of CPU time and memory](adapter-isolation.md#resource-limits) with the stub adapter: values out of range, limits that a platform or an inherited hard limit makes unavailable, required and best-effort limits, limits that cannot be applied to the process, limit events during the handshake, a request, and the exit, crashes, timeouts, and signals that are no limit event, the scope of each platform, and the confirmed cleanup of the process tree, with a surviving process and one that nobody reaps |
 | `test_execution.py` | Adapter sessions with the stub adapter `stub_adapter.py`: refused checks of invalid cases and checks that do not match their case, correlation without oracle leakage, support decisions from the handshake, protocol errors, contaminated standard output, standard input closed early, crashes, timeouts, exit failures, stream bounds under pressure, and the cleanup of descendant processes |
 | `test_evaluation.py` | Structural comparison, permitted alternatives, reason matching, differences, verdicts without an observation, and diagnostics that never affect a result, with injected observations against unchanged expectations |
 | `test_known_defects.py` | The installed known-defect declaration schema, every valid and invalid example, strict reading, the schema identity and hash of a loaded document, exact identities, canonical observations, duplicates and conflicts, and the review and member forms that the schema permits and refuses |
@@ -225,8 +226,9 @@ Linux.
 
 The execution tests start `stub_adapter.py` as a real child process with
 the base interpreter of the running Python, so each test takes up to about
-a second. They verify process tree cleanup with job objects on Windows and
-with process groups on Linux and macOS; CI covers only Linux.
+a second, and each test that reaches a CPU time limit a little longer. They
+verify process tree cleanup with job objects on Windows and with process groups on
+Linux and macOS, and resource limits on Windows and Linux; CI covers only Linux.
 
 Expected digests always come from the published Corpus contract. A test
 never compares a digest with one that Probe computed, except to build a

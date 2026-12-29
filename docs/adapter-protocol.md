@@ -146,7 +146,7 @@ them, and an adapter must not depend on them.
   gives none, and the working directory of the configuration or Probe's.
 
 Optional sessions for each check, continuation after a failure, and limits of
-CPU time and memory are [specified](adapter-isolation.md), but not implemented
+CPU time and memory are [specified](adapter-isolation.md), but cannot be requested
 yet.
 
 ## Records

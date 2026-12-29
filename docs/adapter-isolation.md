@@ -9,10 +9,12 @@ This document specifies how Probe can run the checks of one test execution in
 more than one adapter process, continue after a failed process, and limit the
 CPU time and memory of an adapter ([#85], part of [#52]).
 
-Nothing here is implemented yet. [#86] implements the resource limits and the
-cleanup, [#87] the sessions and their evidence, and [#88] the options of the
-command line and the Python API. Without these options, Probe runs one session
-as before, and its reports and exit codes do not change.
+The [resource limits](#resource-limits), their [events](#limit-events), and the
+[cleanup](#cleanup) are implemented for a single session ([#86]), but only inside of
+Probe: no option of the command line and no name that `opentlv_probe` exports
+requests a limit yet, see [implementation](#implementation). [#87] implements the
+sessions and their evidence, and [#88] the options. Without these options, Probe
+runs one session as before, and its reports and exit codes do not change.
 
 The key words "must", "must not", "should", and "may" are to be
 interpreted as described in [RFC 2119].
@@ -33,6 +35,7 @@ interpreted as described in [RFC 2119].
 - [Session evidence](#session-evidence)
 - [Replay and comparison](#replay-and-comparison)
 - [Options](#options)
+- [Implementation](#implementation)
 - [Examples](#examples)
 - [Compatibility](#compatibility)
 
@@ -173,6 +176,10 @@ unsent: the stop reason is then `finished`, the cleanup is recorded as
 On Linux and macOS, a descendant that left the process group is neither killed
 nor detected. It can overlap with the next session.
 
+On macOS, Probe cannot tell a terminated process from a running one that it may
+not signal. It therefore waits until the group no longer exists, so a process
+that nobody reaps leaves the cleanup unconfirmed.
+
 ## Accounting for checks
 
 Every selected check has exactly one record in the test execution:
@@ -236,7 +243,9 @@ limit for the whole test execution.
   that the user sets around Probe is not recorded.
 
 A limit must be in effect before the adapter runs its first instruction, and
-must never apply to Probe itself.
+must never apply to Probe itself. On Linux, a process can inherit an ignored or
+blocked `SIGXCPU`, which would disable the CPU time limit, so Probe restores the
+default for the adapter when it sets this limit.
 
 ### Unavailable limits
 
@@ -440,6 +449,27 @@ differences.
 - `replay` has the three options for limits, but not the first two.
 - The default values of the Python API give the behavior and the report version
   of today.
+
+## Implementation
+
+This section describes the current code, which is internal and can change:
+
+- `resources.resolve_limits` decides once, before the first session, which
+  requested limits are enforced. Its result, `ResourceControls`, has the evidence
+  of each limit and the reason to refuse the start.
+- `session.run_session` takes these controls and applies them to its process.
+  Its `SessionOutcome` has the limit events, the result of the cleanup, and
+  whether a limit could not be applied.
+- `execute` passes no controls and does not report the cleanup, because reports of
+  versions 1 to 3 have no place for this evidence. [#87] connects both.
+
+On Windows, a thread reads the accounting and the messages of the job object every
+50 ms while the adapter runs. If a reading fails, Probe terminates the job, and
+the session is a `harness-error`: the adapter must not go on without its limits.
+On Linux, the child process of Probe sets its own limits before it runs the
+adapter.
+
+The limits are tested on Windows and Linux. The hosted CI covers only Linux.
 
 ## Examples
 

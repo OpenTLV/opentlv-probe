@@ -30,6 +30,7 @@ from opentlv_probe import (
     Handshake,
     SessionStatus,
     adapter,
+    resources,
     session,
 )
 from opentlv_probe.adapter import Subject
@@ -62,6 +63,9 @@ class SessionTestCase(unittest.TestCase):
 
         return plan
 
+    def arguments(self, mode: str, **parameters: str) -> tuple[str, ...]:
+        return ("-I", str(STUB), mode, *(f"{name}={value}" for name, value in parameters.items()))
+
     def run_stub(
         self,
         mode: str,
@@ -69,8 +73,7 @@ class SessionTestCase(unittest.TestCase):
         controls: ExecutionControls = CONTROLS,
         **parameters: str,
     ) -> SessionOutcome:
-        parameters = {"record": str(self.record), **parameters}
-        arguments = ("-I", str(STUB), mode, *(f"{name}={value}" for name, value in parameters.items()))
+        arguments = self.arguments(mode, **{"record": str(self.record), **parameters})
         return run_session(AdapterCommand(PYTHON, arguments), plan or self.planned(SUBJECTS), controls)
 
     def received(self) -> list[dict[str, object]]:
@@ -96,7 +99,8 @@ def package_imports(module: ModuleType) -> dict[str, set[str]]:
 
 class ModuleBoundaryTest(unittest.TestCase):
     def test_generic_modules_import_no_conformance_names(self) -> None:
-        self.assertEqual(set(package_imports(session)), {"adapter"})
+        self.assertEqual(set(package_imports(session)), {"adapter", "resources"})
+        self.assertEqual(package_imports(resources), {})
         imports = package_imports(adapter)
         self.assertEqual(set(imports), {"model", "schemas", "strictjson", "support"})
         # Protocol data that both sides share, and no case, check, or decision.

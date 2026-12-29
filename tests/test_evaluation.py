@@ -183,6 +183,7 @@ class NotJudgedTest(EvaluationTestCase):
             ExecutionStatus.PROTOCOL_ERROR: Verdict.ERROR,
             ExecutionStatus.CRASHED: Verdict.ERROR,
             ExecutionStatus.TIMEOUT: Verdict.ERROR,
+            ExecutionStatus.RESOURCE_LIMIT: Verdict.ERROR,
             ExecutionStatus.HARNESS_ERROR: Verdict.ERROR,
             ExecutionStatus.NOT_RUN: Verdict.ERROR,
         }
