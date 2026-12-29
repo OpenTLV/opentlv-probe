@@ -5,12 +5,13 @@ SPDX-License-Identifier: MIT
 
 # Report
 
-This document specifies versions 1, 2, and 3 of the JSON report that Probe
+This document specifies versions 1 to 4 of the JSON report that Probe
 writes for a test execution, how Probe evaluates each check, and how the
 report decides the exit code. Version 2 adds the
 [known-defect declarations](#known-defect-declarations) that a test
-execution applies, and version 3 the [results of each edition and
-request](#editions-and-requests). With this document and the
+execution applies, version 3 the [results of each edition and
+request](#editions-and-requests), and version 4 the [sessions of an
+execution](#sessions-of-an-execution). With this document and the
 [report schemas](#published-files), a consumer such as TestLab can validate
 and read a report without reading Probe source code.
 
@@ -30,6 +31,7 @@ interpreted as described in [RFC 2119].
 - [Checks](#checks)
 - [Editions and requests](#editions-and-requests)
 - [Known-defect declarations](#known-defect-declarations)
+- [Sessions of an execution](#sessions-of-an-execution)
 - [Reproducibility](#reproducibility)
 - [Versioning and compatibility](#versioning-and-compatibility)
 
@@ -64,7 +66,12 @@ and the same evidence, and adds the members that
 [editions and requests](#editions-and-requests) describes. It serves both
 cases: without a known-defect document, its `known_defects` is `null`.
 Unless a section names a version, it applies to all of them, and what
-applies to version 2 also applies to version 3.
+applies to version 2 also applies to versions 3 and 4.
+
+No option of `run` writes version 4 yet. It records an execution in several
+adapter sessions, and [adapter isolation](adapter-isolation.md) specifies it.
+Where this document says "session", version 4 has the whole execution, see
+[sessions of an execution](#sessions-of-an-execution).
 
 ## Published files
 
@@ -73,15 +80,16 @@ applies to version 2 also applies to version 3.
 | [`report-1.schema.json`][report schema] | The report without declarations, `urn:opentlv:probe:schema:report:1` |
 | [`report-2.schema.json`][report schema 2] | The report with known-defect declarations, `urn:opentlv:probe:schema:report:2` |
 | [`report-3.schema.json`][report schema 3] | The report with the results of each edition and request, `urn:opentlv:probe:schema:report:3` |
+| [`report-4.schema.json`][report schema 4] | The report with the sessions of an execution, `urn:opentlv:probe:schema:report:4` |
 
 The schemas use JSON Schema Draft 2020-12, refer only within themselves,
 and are part of the Probe package. Every object that they define is
 closed, except the objects that Probe copies unchanged from the Corpus,
 the adapter, or a declaration: `expect`, `handshake`, `response`, and the
 declared `observation`. Probe validates the exact text of each report
-against the schema of its version, a report of version 2 or 3 also against the
-[declaration references](#validating-declaration-references), and a version 3
-report against the [rules for groups](#validating-groups), before it
+against the schema of its version, a report from version 2 also against the
+[declaration references](#validating-declaration-references), and a report from
+version 3 against the [rules for groups](#validating-groups), before it
 writes it. A report that fails these checks, which only a defect in Probe
 can cause, is not written:
 the command reports the first violation on standard error and exits with
@@ -130,7 +138,7 @@ another:
 
 | Result | Member | Values | Scope |
 | --- | --- | --- | --- |
-| Execution status | `execution.status` | `completed`, `unsupported`, `not-applicable`, `bad-request`, `protocol-error`, `crashed`, `timeout`, `harness-error`, `not-run` | Check |
+| Execution status | `execution.status` | `completed`, `unsupported`, `not-applicable`, `bad-request`, `protocol-error`, `crashed`, `timeout`, `harness-error`, `not-run`, and in version 4 `resource-limit` | Check |
 | Conformance verdict | `verdict` | `pass`, `fail`, `not-applicable`, `unsupported`, `error` | Check |
 | Reason match | `reason_match` | `exact`, `ancestor`, `mismatch`, `unavailable`, or `null` | Check |
 | Finding disposition | `disposition` | `unresolved`, `known` from version 2, or `null` | Check |
@@ -153,7 +161,7 @@ case and the observation, without any domain-specific logic.
 | `completed` | `pass` or `fail`, by comparison |
 | `unsupported` | `unsupported` |
 | `not-applicable` | `not-applicable` |
-| `bad-request`, `protocol-error`, `crashed`, `timeout`, `harness-error`, `not-run` | `error` |
+| `bad-request`, `protocol-error`, `crashed`, `timeout`, `resource-limit`, `harness-error`, `not-run` | `error` |
 
 A completed observation is compared with the `expect` member of the
 assertion. The expected results are `result`, or the alternatives of
@@ -233,7 +241,7 @@ Probe collects every condition that it finds, in this order, in
 | --- | --- |
 | `corpus-unusable` | The registry or the lifecycle log is invalid, so no case was executed |
 | `corpus-defect` | The collection has a Corpus defect |
-| `session-failed` | An adapter session did not complete, as its `session.status` records |
+| `session-failed` | An adapter session did not complete, as its `session.status` records. In version 4, see [sessions of an execution](#sessions-of-an-execution) |
 | `execution-error` | A check has the verdict `error` |
 | `support-conflict` | A check has a support conflict |
 | `no-judged-checks` | An implementation has no judged check, or no adapter ran; this includes an empty selection and selections that are all unsupported or not applicable |
@@ -303,7 +311,7 @@ Each element of `implementations` records one adapter session:
 | `session` | The session `status` and `detail`; the `protocol` versions `offered` and `selected`; the process `containment`; the effective `controls`; the adapter's `exit_status` and whether Probe `terminated` it; and the retained end of standard error |
 | `handshake` | The handshake record as the adapter wrote it, or `null` |
 | `counts` | The counts below |
-| `groups`, `not_judged` | Version 3 only: the [results of each edition and request](#editions-and-requests) |
+| `groups`, `not_judged` | From version 3: the [results of each edition and request](#editions-and-requests) |
 | `declarations` | From version 2: the [outcome of each declaration](#outcomes-in-each-session) in this session |
 | `checks` | One element for each selected check, ordered by check ID |
 
@@ -340,7 +348,7 @@ Each element of `checks` records one check:
 | `check_id`, `case_id`, `key` | The identity of the check: the case ID and the assertion key |
 | `digest` | The verified current definition digest of the case |
 | `state` | The projected lifecycle state, `active` or `deprecated` |
-| `standard` | Version 3 only: `normative.standard` of the case, `ref` and `rules`, unchanged |
+| `standard` | From version 3: `normative.standard` of the case, `ref` and `rules`, unchanged |
 | `request`, `requires` | The request and the required capabilities of the assertion |
 | `expect` | The `expect` member of the assertion, unchanged |
 | `support` | The support decision, `applicability` and `detail`, or `null` for a check that is `not-run`, as every check is without a valid handshake |
@@ -407,7 +415,7 @@ result: success (exit code 0); reasons: none
 
 ### Validating groups
 
-A schema cannot compare the groups with the checks. A version 3 report is
+A schema cannot compare the groups with the checks. A report from version 3 is
 valid only when these rules hold for each implementation:
 
 1. `groups` has exactly the combinations of `checks`, in ascending order.
@@ -502,6 +510,37 @@ decided by the [matching rules][known-defect declaration contract], which
 [offline report reader](report-reader.md) compares the recorded outcomes,
 verdicts, counts, and CI result with the recorded evidence.
 
+## Sessions of an execution
+
+An execution can use more than one adapter session, as
+[adapter isolation](adapter-isolation.md) specifies: a session for each check, or
+a new session after a failed one. Version 4 records it with one element of
+`implementations`, whose counts, groups, declaration outcomes, and checks cover
+all of its sessions. Every selected check still has exactly one record.
+
+Version 4 has the members of version 3 with these changes. The
+[session evidence](adapter-isolation.md#session-evidence) defines the new ones:
+
+| Place | Change |
+| --- | --- |
+| `implementations` | `session` is removed. `isolation`, `protocol`, `containment`, `controls`, and `sessions` are new, and `handshake` is the reference handshake |
+| `counts`, also of each group | `not_run`, the checks with the status `not-run`, is new. They also count as `error` |
+| `checks` | `session`, the index of the session that sent the check, or `null`, is new |
+| `execution.status` | `resource-limit` is new |
+
+The reason `session-failed` applies when the stop reason is not `finished`, any
+session did not complete, or the cleanup of any session is `unconfirmed`. A later
+session that passes therefore never hides an earlier failure. `no-judged-checks`
+is decided over all sessions together.
+
+Declarations are matched once for the execution, with the identity of the reference
+handshake. A check that failed to execute or was not run is no evidence for its
+declaration.
+
+`report_error` checks the schema, the declaration references, and the groups. The
+[offline report reader](report-reader.md#sessions-of-version-4-reportsession) also
+compares the sessions with the checks and with each other.
+
 ## Reproducibility
 
 A report contains no time stamps and no durations, and Probe writes its
@@ -543,6 +582,10 @@ different runs are compared.
   the commands of existing consumers keep writing the versions that they
   accept. One version serves test executions with and without declarations,
   because its consumers have to accept only one schema.
+- **Version 4.** Version 4 replaces `session` of each implementation with the
+  [sessions of an execution](#sessions-of-an-execution), so a consumer of version
+  3 needs changes to read it. No option writes it yet, `validate` and `inspect`
+  read it, and `preflight`, `replay`, and `compare` refuse it.
 - **Published schemas.** Probe first shipped report versions 1 and 2 in
   `v0.1.0-rc.1`. A consumer can pin both schemas to that tag.
 
@@ -553,3 +596,4 @@ different runs are compared.
 [report schema]: ../src/opentlv_probe/report/schemas/report-1.schema.json
 [report schema 2]: ../src/opentlv_probe/report/schemas/report-2.schema.json
 [report schema 3]: ../src/opentlv_probe/report/schemas/report-3.schema.json
+[report schema 4]: ../src/opentlv_probe/report/schemas/report-4.schema.json

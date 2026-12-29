@@ -6,14 +6,15 @@ SPDX-License-Identifier: MIT
 # Offline report reader
 
 This document specifies how Probe reads a saved [report](report.md) of
-version 1, 2, or 3: when it accepts the report, how it describes an invalid
+version 1, 2, 3, or 4: when it accepts the report, how it describes an invalid
 one, what it shows, and how its commands exit ([#60], part of [#47]).
 
 `opentlv-probe validate` and `opentlv-probe inspect` implement validation
 and inspection as specified here ([#61]), and `inspect --format markdown`
 writes the same views as Markdown ([#62]). Version 3 has rules and views of
 its own for the [results of each edition and request](report.md#editions-and-requests)
-([#63]).
+([#63]), and version 4 for the [sessions of an
+execution](report.md#sessions-of-an-execution) ([#87]).
 
 The key words "must", "must not", "should", and "may" are to be
 interpreted as described in [RFC 2119].
@@ -54,7 +55,7 @@ The reader reuses these checks, which `run` applies too:
 | Strict JSON | `strictjson.parse` | UTF-8 without a byte order mark, unique member names, integers within -(2^53 - 1) through 2^53 - 1, no fraction, exponent, or `-0`, and no lone surrogates |
 | Schema identity and schema | `report_error` | The members, types, and values of the version, the `ci.exit_code` of each `ci.result`, and most combinations of execution status, verdict, reason match, differences, and disposition within one check |
 | Declaration references | `report_error`, from version 2 | The [four reference rules](report.md#validating-declaration-references) |
-| Groups | `report_error`, version 3 | The [four rules for groups](report.md#validating-groups) |
+| Groups | `report_error`, from version 3 | The [four rules for groups](report.md#validating-groups) |
 | Protocol records | `adapter.parse_handshake`, `adapter.parse_response` | The schema of each record, unique standards and limits, usable configuration schemas, the answered request, and declared limits |
 
 They leave these gaps, which the [consistency rules](#consistency-rules)
@@ -98,8 +99,10 @@ object members have no effect on validity.
 ## Consistency rules
 
 Unless a rule names a version, it applies to all of them, and a rule for
-version 2 also applies to version 3. "Session" means one
-element of `implementations`.
+version 2 or 3 also applies to the later versions. "Session" means one
+element of `implementations`. In version 4, such an element is an execution with
+any number of sessions: the rules for sessions are [separate](#sessions-of-version-4-reportsession),
+and every other rule applies to the execution, unless it says otherwise.
 
 Each rule compares recorded values with each other. It never uses a value
 that the reader derived for another rule. For example, when a verdict
@@ -115,7 +118,8 @@ the reader reports each of them.
 3. Checks of the same case in a session have the same `digest` and `state`,
    and, in version 3, the same `standard`.
 4. The `request_id` values of a session, other than `null`, are unique. They
-   are otherwise opaque.
+   are otherwise opaque. In version 4, two sessions of an execution can use the
+   same ones.
 
 ### Selection: `report.selection`
 
@@ -133,6 +137,8 @@ the reader reports each of them.
    version 3, equal `standard`.
 
 ### Sessions: `report.session`
+
+These rules apply to versions 1 to 3:
 
 1. **Handshake.** `handshake`, `adapter`, `implementation`, and
    `session.protocol.selected` are all `null` or all present. When present,
@@ -158,6 +164,52 @@ the reader reports each of them.
 
 An incomplete session therefore keeps the checks that it judged before it
 failed, and they count as judged.
+
+### Sessions of version 4: `report.session`
+
+Rule 1 of the [sessions](#sessions-reportsession) applies to the reference
+handshake and `protocol.selected`, and rules 3 and 4 to each element of
+`sessions`. Without a session, there is no handshake. These rules replace the
+others:
+
+1. **Session of a check.** `session` of a check is an index of `sessions`, and is
+   `null` exactly when `request_id` is.
+2. **Requests.** The indexes do not decrease in the order of the checks.
+   `requests` of a session is the number of its checks, at most 1 with the mode
+   `check`.
+3. **Checks that were not run.** No check after a `not-run` check has a request,
+   and no check is `not-run` when the stop reason is `finished`. Every check is
+   `not-run` when there is no session, or when the first one has no handshake or
+   is `handshake-failed`.
+4. **Status.** The status of a session permits the statuses of its checks:
+
+   | Session status | Its checks |
+   | --- | --- |
+   | `completed`, `exit-failed` | `completed`, `unsupported`, `bad-request`. With the mode `none`, the session sent every check that was left, and with `check`, one if any was left. A session after the first sent at least one |
+   | `terminated` | The last one is `protocol-error`, `crashed`, `timeout`, or `resource-limit`, and the others are as in a `completed` session |
+   | `harness-error` | The last one can be `harness-error`, and the others are as in a `completed` session |
+   | `start-failed`, `handshake-failed` | None |
+
+   `cleanup` is `null` exactly for `start-failed`.
+5. **Handshakes.** The first session has the relation `reference`, or `null`
+   without a reference handshake. A later one has `equal`, `changed`, or `null`, and
+   only the last one can be `changed`. `null` and `changed` require the status
+   `handshake-failed`, `harness-error`, or, for `null`, `start-failed`. A later
+   session that is `handshake-failed` has no `equal` handshake.
+   `changed_handshake` is present exactly for `changed`, and differs from the
+   reference.
+6. **Transitions.** The `start` of each session and the stop reason are those that
+   the [transitions](adapter-isolation.md#transitions) give for the session before.
+   `restarts_used` is the number of sessions with the start `restart`, and at most
+   the budget. Without a session, the stop reason is `control-unavailable`, and a
+   required limit is `unavailable`.
+7. **Limits.** The effective value of an enforced limit is the requested one. A
+   required limit that is `unavailable` requires the stop reason
+   `control-unavailable`.
+8. **Limit events.** Only an enforced limit has an event, and only in a session that
+   started. The mechanism `rlimit-as` gives no event, and `rlimit-cpu` gives one
+   exactly with the exit status of `SIGXCPU`. A check that ended its session is
+   `resource-limit`, and not `crashed`, exactly when the session has a limit event.
 
 ### Executions: `report.execution`
 
@@ -187,7 +239,9 @@ handshake is missing.
 ### Protocol records: `report.record`
 
 1. `handshake` is a valid handshake record of a version in
-   `session.protocol.offered`, as the [adapter protocol] specifies.
+   `session.protocol.offered`, as the [adapter protocol] specifies. In version 4,
+   the versions are in `protocol.offered`, and the rule also applies to each
+   `changed_handshake`.
 2. `response` is a valid response record of the selected version, and names
    only a limit that the handshake declares.
 
@@ -230,6 +284,7 @@ from the verdict and is checked by the schema.
    that rules 1 to 6 report.
 10. Version 3: `not_judged` has exactly the combinations of the groups whose
     `judged` is 0, in the same order.
+11. Version 4: `not_run` is the number of checks with the status `not-run`.
 
 Zero judged checks are consistent when no check has the verdict `pass` or
 `fail`. The CI rules then require the reason `no-judged-checks`.
@@ -285,7 +340,7 @@ Each diagnostic has a code, a message, and, where one exists, a location:
 | --- | --- | --- |
 | `json.encoding`, `json.duplicate-member`, `json.number`, `json.string` | Strict JSON | None. The message names the member or the value where it is known |
 | `json.syntax` | JSON syntax | Line and column, counted from 1, except for a document that is nested too deeply |
-| `report.unsupported` | Unknown report or protocol version | `/schema`, or `session/protocol/selected` of the session |
+| `report.unsupported` | Unknown report or protocol version | `/schema`, or `session/protocol/selected` of the session. In version 4, `protocol/selected` of the execution or `changed_handshake` of the session |
 | `report.schema` | The report schema, or no object with a string `schema` | The value that violates it |
 | `report.identity`, `report.selection`, `report.session`, `report.execution`, `report.record`, `report.evaluation`, `report.count`, `report.declaration`, `report.ci` | The [consistency rules](#consistency-rules) of that name | The record that contradicts the others |
 
@@ -403,7 +458,10 @@ In this order:
    controls, status, and exit; every count; the declaration outcomes of
    version 2; the groups and the combinations without a judged check of version
    3, as tables; and one row for each check with its ID, execution status,
-   verdict, reason match, disposition, and, in version 2, declaration index.
+   verdict, in version 4 the index of its session, reason match, disposition, and,
+   in version 2, declaration index. In version 4, "Execution" with the isolation,
+   the stop reason, the limits, and the evidence of each of its sessions takes the
+   place of the session.
 7. **Diagnostics.** The session details and the retained standard error,
    labeled as diagnostics that never affect a result.
 
@@ -432,6 +490,9 @@ name, because their order carries no meaning.
 | `null` | `null`, with its meaning for that member | `exit_status`: the adapter did not start or was terminated |
 | `0` | `0` | `judged` |
 | An empty string or array | `""`, or an explicit empty list | `selection.cases` |
+
+Members that only version 4 has, such as `not_run`, are not shown for the
+versions before it, whose views stay as they are.
 
 The view must not replace one of these with another. In particular, it must
 not show `known` as 0 for version 1, or compute a count or a group that the
@@ -501,7 +562,7 @@ The names are the [reference runs](execution-boundary.md#reference-runs).
 | Any report converted to UTF-16 | `json.encoding` |
 | `success-v1` with a second `schema` member | `json.duplicate-member` |
 | `success-v1` with the count `0.0` | `json.number` |
-| `success-v1` with the identity `urn:opentlv:probe:schema:report:4` | `report.unsupported` at `/schema` |
+| `success-v1` with the identity `urn:opentlv:probe:schema:report:5` | `report.unsupported` at `/schema` |
 | `mismatch-v1` with the reason `stale-declaration`, which version 1 lacks | `report.schema` at `/ci/reasons/0` |
 | `success-v1` with `judged` 7 | `report.count` at `/implementations/0/counts/judged` |
 | `success-v1` with its first check repeated | `report.identity` at `/implementations/0/checks/1/check_id`, and others, such as the counts |
@@ -517,8 +578,8 @@ The names are the [reference runs](execution-boundary.md#reference-runs).
   [adapter protocol], and the [known-defect declaration contract]. They add
   no member and no value, and need no new report version.
 - **No false rejection.** A rule must accept every report of a session that
-  `execute` returned, from any release of Probe that writes version 1, 2, or 3,
-  apart from the limitation below. A rule that refuses such a report is a
+  `execute` or `execute_sessions` returned, from any release of Probe that writes
+  its version, apart from the limitation below. A rule that refuses such a report is a
   defect of the reader.
 - **Python API.** `build_report` also accepts sessions that a caller built
   itself, and a policy that did not yield the selection. The reader refuses
@@ -539,6 +600,7 @@ and strict JSON refuses with `json.number`.
 [#61]: https://github.com/OpenTLV/opentlv-probe/issues/61
 [#62]: https://github.com/OpenTLV/opentlv-probe/issues/62
 [#63]: https://github.com/OpenTLV/opentlv-probe/issues/63
+[#87]: https://github.com/OpenTLV/opentlv-probe/issues/87
 [run example]: ../tests/data/reports/report-1.run.txt
 [check example]: ../tests/data/reports/report-1.check.txt
 [markdown run example]: ../tests/data/reports/report-1.run.md

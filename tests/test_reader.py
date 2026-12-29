@@ -79,7 +79,7 @@ class ValidReportTest(ReaderTestCase):
                 self.assertEqual(report.document, document)
 
     def test_saved_reports_are_valid(self) -> None:
-        for version in (1, 2, 3):
+        for version in (1, 2, 3, 4):
             data = (DATA / "reports" / f"report-{version}.json").read_bytes()
             self.assertEqual(read_report(data).diagnostics, ())
 
@@ -153,7 +153,7 @@ class StageTest(ReaderTestCase):
 
     def test_versions(self) -> None:
         document = REPORTS["success-v1"]
-        for identity in ("urn:opentlv:probe:schema:report:4", "x"):
+        for identity in ("urn:opentlv:probe:schema:report:5", "x"):
             data = encode({**document, "schema": identity})
             self.assertEqual(self.one(data, ReadStatus.UNSUPPORTED)[:2], ("report.unsupported", "/schema"))
         for value, location in (([], "(document)"), ({}, "(document)"), ({"schema": 1}, "/schema")):

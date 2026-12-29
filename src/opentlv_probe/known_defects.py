@@ -40,6 +40,7 @@ from .adapter import Identity
 from .canonical import canonicalize
 from .evaluation import Evaluation, Verdict, evaluate
 from .execution import CheckExecution, SessionResult
+from .isolation import ExecutionResult
 from .schemas import shorten
 from .snapshot import Snapshot
 from .strictjson import JsonValue, StrictJsonError, parse
@@ -323,12 +324,14 @@ def require_unique(declarations: Sequence[KnownDefect]) -> None:
 
 def match_evaluated(
     declarations: Sequence[KnownDefect],
-    session: SessionResult,
+    session: SessionResult | ExecutionResult,
     results: Sequence[tuple[CheckExecution, Evaluation]],
 ) -> tuple[DeclarationMatch, ...]:
     """Match declarations against checks that the caller has already evaluated.
 
-    Each item of `results` pairs an execution of `session` with the
+    `session` is one session or a test execution in several ones, whose
+    declarations are matched once, with its reference handshake. Each item
+    of `results` pairs an execution of `session` with the
     evaluation that `evaluate` returns for it; this function trusts that
     pairing. It is internal to Probe, for a caller that evaluates the checks
     itself; `match_known_defects` evaluates them and needs no such

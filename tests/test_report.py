@@ -50,17 +50,22 @@ from opentlv_probe import (
     StreamCapture,
     SupportDecision,
     build_report,
+    isolation,
     load_known_defects,
     load_snapshot,
     report_error,
     select,
 )
 from opentlv_probe.adapter import parse_handshake
+from opentlv_probe.reporting import SESSIONS_REPORT_SCHEMA
+from opentlv_probe.resources import LimitState, ResourceLimit
+from opentlv_probe.session import Cleanup
 
 SCHEMAS = files("opentlv_probe") / "report" / "schemas"
 SCHEMA_FILE = SCHEMAS / "report-1.schema.json"
 SCHEMA_FILE_2 = SCHEMAS / "report-2.schema.json"
 SCHEMA_FILE_3 = SCHEMAS / "report-3.schema.json"
+SCHEMA_FILE_4 = SCHEMAS / "report-4.schema.json"
 DECLARATIONS_SCHEMA = files("opentlv_probe") / "declarations" / "schemas" / "known-defects-1.schema.json"
 KNOWN_DEFECTS_1 = "urn:opentlv:probe:schema:known-defects:1"
 DEMO = "urn:opentlv:corpus:standard:demo:1"
@@ -495,7 +500,7 @@ class DocumentTest(ReportTestCase):
 
     def test_unsupported_schema_identity(self) -> None:
         document = self.build(session(self.passing())).document
-        for identity in ("urn:opentlv:probe:schema:report:4", None, 1):
+        for identity in ("urn:opentlv:probe:schema:report:5", None, 1):
             with self.subTest(identity=identity):
                 changed = dict(document, schema=identity)
                 self.assertIn("unsupported report schema identity", report_error(changed) or "")
@@ -791,8 +796,11 @@ def read_schema(file: Any) -> Any:
 
 class SchemaTest(unittest.TestCase):
     def test_schemas_are_published_with_their_identities(self) -> None:
-        self.assertEqual(REPORT_SCHEMAS, (REPORT_SCHEMA, KNOWN_DEFECTS_REPORT_SCHEMA, GROUPED_REPORT_SCHEMA))
-        published = (SCHEMA_FILE, SCHEMA_FILE_2, SCHEMA_FILE_3)
+        self.assertEqual(
+            REPORT_SCHEMAS,
+            (REPORT_SCHEMA, KNOWN_DEFECTS_REPORT_SCHEMA, GROUPED_REPORT_SCHEMA, SESSIONS_REPORT_SCHEMA),
+        )
+        published = (SCHEMA_FILE, SCHEMA_FILE_2, SCHEMA_FILE_3, SCHEMA_FILE_4)
         self.assertEqual(sorted(entry.name for entry in SCHEMAS.iterdir()), [file.name for file in published])
         for identity, file in zip(REPORT_SCHEMAS, published, strict=True):
             with self.subTest(identity):
@@ -803,7 +811,7 @@ class SchemaTest(unittest.TestCase):
                 self.assertEqual(schema["properties"]["schema"], {"const": identity})
 
     def test_schemas_are_self_contained_and_closed(self) -> None:
-        for file in (SCHEMA_FILE, SCHEMA_FILE_2, SCHEMA_FILE_3):
+        for file in (SCHEMA_FILE, SCHEMA_FILE_2, SCHEMA_FILE_3, SCHEMA_FILE_4):
             with self.subTest(file.name):
                 self.assert_self_contained_and_closed(read_schema(file))
 
@@ -902,6 +910,50 @@ class SchemaTest(unittest.TestCase):
             schema["properties"]["known_defects"].pop("description", None)
             del schema["$defs"]["implementation"]["properties"]["declarations"]["description"]
         self.assertEqual(third, second)
+
+    def test_version_4_matches_the_engine(self) -> None:
+        definitions = read_schema(SCHEMA_FILE_4)["$defs"]
+
+        def values(name: str, *path: str) -> Any:
+            item = definitions[name]["properties"]
+            for part in path:
+                item = item[part]
+            return item["enum"] if "enum" in item else item["anyOf"][0]["enum"]
+
+        for found, engine in (
+            (values("check", "execution", "properties", "status"), ExecutionStatus),
+            (values("session", "status"), SessionStatus),
+            (values("session", "start"), isolation.SessionStart),
+            (values("session", "handshake"), isolation.HandshakeRelation),
+            (values("session", "cleanup"), Cleanup),
+            (values("isolation", "mode"), isolation.IsolationMode),
+            (values("isolation", "stop", "properties", "reason"), isolation.StopReason),
+            (values("cpu_time", "state"), LimitState),
+            (values("memory", "state"), LimitState),
+            (values("session", "limit_events")[3], ResourceLimit),
+        ):
+            with self.subTest(engine.__name__):
+                self.assertEqual(found, [item.value for item in engine])
+
+    def test_version_4_changes_only_the_sessions_of_version_3(self) -> None:
+        third, fourth = read_schema(SCHEMA_FILE_3), read_schema(SCHEMA_FILE_4)
+        old, new = third["$defs"], fourth["$defs"]
+        self.assertEqual(sorted(new.keys() - old.keys()), ["cpu_time", "isolation", "memory"])
+        self.assertEqual(old.keys() - new.keys(), set())
+        for name in old.keys() - {"implementation", "session", "counts", "check"}:
+            self.assertEqual(new[name], old[name], name)
+        for name, added, removed in (
+            ("implementation", ["isolation", "protocol", "containment", "controls", "sessions"], ["session"]),
+            ("counts", ["not_run"], []),
+            ("check", ["session"], []),
+        ):
+            with self.subTest(name):
+                self.assertEqual(new[name]["required"], list(new[name]["properties"]))
+                self.assertEqual([item for item in new[name]["required"] if item not in old[name]["required"]], added)
+                kept = [item for item in old[name]["required"] if item not in new[name]["required"]]
+                self.assertEqual(kept, removed)
+        self.assertEqual({**fourth["properties"], "schema": None, "implementations": None},
+                         {**third["properties"], "schema": None, "implementations": None})
 
 
 if __name__ == "__main__":

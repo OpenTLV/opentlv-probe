@@ -269,13 +269,16 @@ class ExitCodeTest(CommandTestCase):
 
         good = self.file("success-v1")
         invalid, unsupported = self.file(b"{}", "invalid"), self.file(
-            encode({"schema": "urn:opentlv:probe:schema:report:4"}), "unsupported"
+            encode({"schema": "urn:opentlv:probe:schema:report:5"}), "unsupported"
         )
+        # The reader accepts version 4, but its comparison is not specified yet.
+        later = str(SAVED / "report-4.json")
         other = self.file(self.changed("success-v1", example), "example")
         target = self.directory / "comparison.out"
         for second, messages in (
             (invalid, [f"{invalid}: report.schema: "]),
             (unsupported, [f"{unsupported}: report.unsupported: "]),
+            (later, [f"cannot compare {later}: the version of the report is not supported"]),
             (other, [f"cannot compare {other}: the report has the collection example"]),
         ):
             for inputs in (("--peers", good, second), ("--baseline", good, "--candidate", second)):

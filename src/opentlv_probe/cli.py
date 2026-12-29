@@ -111,7 +111,7 @@ from .compare import ComparisonInput, NotComparable, compare_baseline, compare_p
 from .execution import SessionResult, execute
 from .known_defects import InvalidKnownDefects, KnownDefects, load_known_defects
 from .model import Collection
-from .provenance import ItemState, preflight
+from .provenance import REPLAYABLE_SCHEMAS, ItemState, preflight
 from .reader import SavedReport, json_text, read_report
 from .replay import Comparison, Replay, record, record_error, replay
 from .reporting import Report, build_report, report_error
@@ -268,12 +268,12 @@ def _parser() -> argparse.ArgumentParser:
         (
             "validate",
             "check that a saved report is valid and consistent",
-            "Read a saved report of version 1, 2, or 3 offline and check its schema and its consistency.",
+            "Read a saved report of version 1, 2, 3, or 4 offline and check its schema and its consistency.",
         ),
         (
             "inspect",
             "show a saved report, or one of its checks",
-            "Read and validate a saved report of version 1, 2, or 3 offline, and show the run or one check.",
+            "Read and validate a saved report of version 1, 2, 3, or 4 offline, and show the run or one check.",
         ),
     ):
         reader_parser = commands.add_parser(
@@ -682,6 +682,10 @@ def _replay_inputs(arguments: argparse.Namespace, err: TextIO) -> tuple[int, Sav
         print(f"{PROGRAM}: error: {error}", file=err)
         return EXIT_USAGE, None, None
     code, source = _read_source(arguments.report, err)
+    if source is not None and source.document is not None and source.document["schema"] not in REPLAYABLE_SCHEMAS:
+        message = f"cannot replay {arguments.report}: the version of the report is not supported"
+        print(f"{PROGRAM}: error: {message}", file=err)
+        return EXIT_FAILURE, None, None
     if source is not None and arguments.check is not None and not has_check(source, arguments.check):
         return _unknown_check(arguments.check, err), None, None
     return code, source, known_defects

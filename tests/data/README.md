@@ -73,9 +73,10 @@ findings in `test_comparison_guide.py`.
 invented paths and versions; version 1 also has invented diagnostics that
 imitate a result and contain a control character. Version 3 is a run of the
 stub on the two synthetic editions of `test_report_groups.py`, also with
-invented paths. They need no Corpus
-checkout. `report-special.json` is a third one, a run of version 1 without
-judged checks, with invented text that contains Markdown, HTML, and control
+invented paths. Version 4 is a run of the stub on Linux with a CPU time limit,
+whose second check crashes the first session and whose third one runs after a
+restart. They need no Corpus checkout.
+`report-special.json` is another run of version 1 without judged checks, with invented text that contains Markdown, HTML, and control
 characters. The `.run.md` and `.check.md` files are the output with
 `--format markdown`. When a view changes on purpose, write the expected files
 again with `opentlv-probe inspect`, and review the diff.

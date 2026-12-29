@@ -46,6 +46,11 @@ path = [
   "tests/data/reports/report-3.json",
   "tests/data/reports/report-3.run.md",
   "tests/data/reports/report-3.run.txt",
+  "tests/data/reports/report-4.check.md",
+  "tests/data/reports/report-4.check.txt",
+  "tests/data/reports/report-4.json",
+  "tests/data/reports/report-4.run.md",
+  "tests/data/reports/report-4.run.txt",
   "tests/data/reports/report-special.check.md",
   "tests/data/reports/report-special.json",
   "tests/data/reports/report-special.run.md",
@@ -90,6 +95,7 @@ path = [
   "src/opentlv_probe/report/schemas/report-1.schema.json",
   "src/opentlv_probe/report/schemas/report-2.schema.json",
   "src/opentlv_probe/report/schemas/report-3.schema.json",
+  "src/opentlv_probe/report/schemas/report-4.schema.json",
   # Replay record schema (JSON), which has no comment syntax. See
   # docs/replay.md.
   "src/opentlv_probe/record/schemas/replay-1.schema.json",

@@ -517,7 +517,7 @@ class InputTest(CompareTestCase):
             session["checks"].insert(1, session["checks"][0])
 
         def version(document: dict[str, Any]) -> None:
-            document["schema"] = "urn:opentlv:probe:schema:report:4"
+            document["schema"] = "urn:opentlv:probe:schema:report:5"
 
         def sessions(document: dict[str, Any]) -> None:
             document["implementations"] *= 2

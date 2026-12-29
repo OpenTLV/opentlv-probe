@@ -21,6 +21,11 @@ from Probe. Parameters:
 - `size=N`: the number of bytes for the flood and overlong modes, and of
   MiB for the allocation modes.
 - `after=N`: answer the first N requests normally before the mode applies.
+- `sessions=PATH`: the JSON document in PATH is a list of argument lists, each
+  a mode with its parameters. The first process takes the first list, the
+  next one the second, and so on, and the last list applies to all further
+  ones. They add to the parameters of the command. PATH with the suffix
+  `.started` counts the processes with one byte for each.
 """
 
 from __future__ import annotations
@@ -63,6 +68,15 @@ def spin() -> None:
 def main() -> None:
     mode = sys.argv[1]
     parameters = dict(argument.split("=", 1) for argument in sys.argv[2:])
+    if "sessions" in parameters:
+        with open(parameters["sessions"] + ".started", "ab") as started:
+            started.write(b".")
+            started.flush()
+            number = started.tell()
+        with open(parameters["sessions"], encoding="utf-8") as file:
+            scripts = json.load(file)
+        mode, *changed = scripts[min(number, len(scripts)) - 1]
+        parameters.update(argument.split("=", 1) for argument in changed)
     size = int(parameters.get("size", "0"))
     after = int(parameters.get("after", "0"))
     stdin = sys.stdin.buffer

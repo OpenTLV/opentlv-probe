@@ -447,7 +447,10 @@ With other inputs:
 - **Reports of the Python API.** They are replayed under the same rules. A
   report with several sessions, which `run` never writes, is refused.
 - **New report versions.** Until this document specifies a version, its
-  reports cannot be replayed, even when the reader accepts them.
+  reports cannot be replayed, even when the reader accepts them. This applies to
+  version 4: `preflight` and `replay` exit with 1 and start no adapter. The
+  [additions for version 4](adapter-isolation.md#replay-and-comparison) need a new
+  version of the replay record.
 - **Replay record.** Any change to its members or values needs a new version of
   its schema identity.
 
