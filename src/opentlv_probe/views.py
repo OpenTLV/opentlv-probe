@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Marek Cingel
 # SPDX-License-Identifier: MIT
 
-"""Text and Markdown views of a valid saved report, the text view of a preflight, and the Markdown view of a
-comparison, for people.
+"""Text and Markdown views of a valid saved report, the text view of a preflight, and the Markdown views of a
+comparison and of an energy comparison, for people.
 
 `run_view` shows a whole report and `check_view` one check in every
 session. A view has no evidence of its own: it shows recorded values, with
@@ -16,7 +16,8 @@ quotation marks, so no text of a report can imitate them.
 
 `comparison_view` shows the comparison artifact in the same way and reads
 nothing else, so it cannot state more than the artifact.
-`docs/report-comparison.md` specifies it.
+`docs/report-comparison.md` specifies it. `energy_view` does the same for
+the energy comparison artifact, which `docs/energy-evidence.md` specifies.
 
 Both formats of a report come from the same functions, which write to
 `_Lines` or `_Markdown`. Markdown puts every value in a code span, so that no text of a
@@ -863,3 +864,126 @@ def _compared_run(lines: _Lines, run: dict[str, Any]) -> None:
     for member in ("collection", "conformance_evidence", "usable"):
         lines.row(2, member, _word(corpus[member]))
     _corpus_evidence(lines, corpus)
+
+
+# Energy comparison view ------------------------------------------------------
+
+_ENERGY_NOTE = (
+    "Derived from the energy comparison artifact of saved Callgrind profiles, which remain the evidence for every "
+    "count. An estimate is a prediction for the target of the calibration, not a measurement. It is neither a "
+    "conformance verdict nor a CI result."
+)
+_SYNTHETIC_NOTE = (
+    "**Synthetic evidence:** the calibration has invented values, so no energy here says anything about a real "
+    "computer."
+)
+_NO_ENERGY = "no estimate"
+_ENERGY = ("value", "low", "high")
+
+
+def energy_view(document: dict[str, Any]) -> str:
+    """Return the Markdown view of a valid energy comparison artifact."""
+    calibration, runs, comparisons = document["calibration"], document["runs"], document["comparisons"]
+    names = ["reference", *(f"run {index}" for index in range(1, len(runs)))]
+    synthetic = calibration is not None and calibration["evidence"] == "synthetic"
+    lines = _Markdown("Probe energy comparison", _ENERGY_NOTE + (f"\n\n{_SYNTHETIC_NOTE}" if synthetic else ""))
+
+    lines.section("Result")
+    lines.row(1, "schema", document["schema"])
+    lines.row(1, "probe version", _text(document["probe"]["version"]))
+    if calibration is None:
+        lines.row(1, "calibration", _null("none was given"))
+    else:
+        lines.row(1, "calibration", f"{calibration['id']}, revision {calibration['revision']}")
+        lines.row(1, "evidence", calibration["evidence"])
+        lines.row(1, "target", _text(calibration["target"]["name"]))
+        lines.row(1, "boundary", calibration["measurement"]["boundary"])
+        lines.row(1, "idle energy", calibration["measurement"]["idle"])
+        lines.row(1, "instrument accuracy", _text(calibration["measurement"]["accuracy"], _NO_ACCURACY))
+    rows = [
+        (name, *(_optional(run["implementation"], item) for item in _IDENTITY), _text(run["path"]))
+        for name, run in zip(names, runs, strict=True)
+    ]
+    lines.table(2, "runs", ("run", *_IDENTITY, "profile"), rows)
+    rows = []
+    for name, run in zip(names, runs, strict=True):
+        found = run["estimate"]
+        rows.append(
+            (name, *(4 * [_NO_ENERGY]), ", ".join(reason["code"] for reason in run["reasons"]))
+            if found is None
+            else (name, *(found["per_million"][item] for item in _ENERGY), found["max_error"], found["evidence"])
+        )
+    unit = "J per million operations"
+    columns = ("run", f"estimate in {unit}", *_ENERGY[1:], "max_error", "evidence or reasons")
+    lines.table(2, "estimated energy", columns, rows)
+    if comparisons:
+        rows = []
+        for item in comparisons:
+            difference = item["difference"]
+            shown = 3 * ["not compared"] if difference is None else [difference[member] for member in _ENERGY]
+            reasons = ", ".join(dict.fromkeys(reason["code"] for reason in item["reasons"])) or "[]"
+            rows.append((names[item["run"]], item["result"], *shown, reasons))
+        columns = ("run", "result", f"difference in {unit}", *_ENERGY[1:], "reasons")
+        lines.table(2, "comparison with the reference", columns, rows)
+        for result, meaning in _ENERGY_RESULTS.items():
+            if any(item["result"] == result for item in comparisons):
+                lines.row(2, result, meaning)
+    else:
+        lines.section("Comparison with the reference")
+        lines.row(1, "comparisons", "[] (there is no other run)")
+    rows = [
+        (event, *(run["counters"][event].get("per_operation", run["counters"][event]["status"]) for run in runs))
+        for event in runs[0]["counters"]
+    ]
+    lines.table(2, "counts per operation", ("event", *names), rows)
+
+    if comparisons and any(item["reasons"] for item in comparisons):
+        lines.section("Exclusions")
+        for item in comparisons:
+            if item["reasons"]:
+                lines.row(1, names[item["run"]], item["result"])
+                _reasons(lines, 2, item["reasons"])
+    if calibration is not None:
+        lines.section("Calibration")
+        _members(lines, 1, {name: value for name, value in calibration.items() if name != "insufficiencies"})
+        lines.row(1, "insufficiencies", None if calibration["insufficiencies"] else "[]")
+        _reasons(lines, 2, calibration["insufficiencies"])
+    for name, run in zip(names, runs, strict=True):
+        lines.section(name.capitalize())
+        _members(lines, 1, {member: value for member, value in run.items() if member not in ("estimate", "reasons")})
+        lines.row(1, "estimate", _null("the reasons follow") if run["estimate"] is None else None)
+        _members(lines, 2, run["estimate"] or {})
+        lines.row(1, "reasons", None if run["reasons"] else "[]")
+        _reasons(lines, 2, run["reasons"])
+    return lines.text()
+
+
+_NO_ACCURACY = "none is stated"
+_ENERGY_RESULTS = {
+    "refused": "the work or the conditions differ, so nothing is compared",
+    "counts-only": "a run has no estimate, which is not an energy of zero",
+    "inconclusive": "the intervals overlap, so neither run is shown to need less energy",
+    "lower": "the whole interval of the run is below that of the reference",
+    "higher": "the whole interval of the run is above that of the reference",
+}
+
+
+def _reasons(lines: _Lines, depth: int, reasons: Sequence[dict[str, Any]]) -> None:
+    for reason in reasons:
+        lines.row(depth, reason["code"])
+        lines.row(depth + 1, "location", _text(reason["location"], "it has none"))
+        lines.row(depth + 1, "message", _text(reason["message"]))
+
+
+def _members(lines: _Lines, depth: int, members: dict[str, Any]) -> None:
+    """Show every member of a closed object of an artifact, with text as JSON."""
+    for name, value in members.items():
+        if isinstance(value, dict) and value:
+            lines.row(depth, name)
+            _members(lines, depth + 1, value)
+        elif isinstance(value, list) and value and isinstance(value[0], dict):
+            for index, item in enumerate(value):
+                lines.row(depth, f"{name} {index}")
+                _members(lines, depth + 1, item)
+        else:
+            lines.row(depth, name, json_text(value))

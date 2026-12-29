@@ -1,0 +1,1000 @@
+{
+  "schema": "urn:opentlv:probe:schema:energy-comparison:1",
+  "probe": {
+    "version": "VERSION"
+  },
+  "calibration": {
+    "path": "tests/data/energy/calibration.json",
+    "sha256": "83954ee2e65091f040eb086139f49e24fd1717c0edbd8563bd3338bd5da5b910",
+    "id": "example-fixed-decode-package",
+    "revision": 1,
+    "evidence": "synthetic",
+    "target": {
+      "name": "example-target",
+      "cpu": "Example CPU 1000",
+      "configuration": "fixed frequency, turbo off, one core in use",
+      "platform": {
+        "architecture": "x86_64",
+        "system": "linux"
+      }
+    },
+    "measurement": {
+      "boundary": "cpu-package",
+      "method": "hardware-counter",
+      "instrument": "example package energy counter",
+      "resolution_uj": 62,
+      "accuracy": null,
+      "idle": "subtracted"
+    },
+    "valgrind": {
+      "version": "3.22.0",
+      "cache_simulation": {
+        "i1": {
+          "size": 32768,
+          "associativity": 8,
+          "line_size": 64
+        },
+        "d1": {
+          "size": 32768,
+          "associativity": 8,
+          "line_size": 64
+        },
+        "ll": {
+          "size": 8388608,
+          "associativity": 16,
+          "line_size": 64
+        },
+        "hardware_prefetch": false
+      },
+      "branch_simulation": true
+    },
+    "domain": [
+      {
+        "operation": {
+          "standard": {
+            "ref": "urn:opentlv:corpus:standard:fixed",
+            "rules": "flat"
+          },
+          "request": {
+            "operation": "decode",
+            "strictness": "strict",
+            "view": "sequence"
+          },
+          "semantics": "Decode one message and visit every element in order. The tag and the value of each element are read and not copied."
+        },
+        "outcome": "accept",
+        "region": {
+          "loop": true,
+          "setup": true,
+          "result_read": false,
+          "release": true
+        }
+      }
+    ],
+    "model": {
+      "form": "linear",
+      "fit": "relative-least-squares",
+      "coefficients": {
+        "Ir": "0.15",
+        "Dr": "0.2"
+      },
+      "max_error": "0.0403"
+    },
+    "baseline": {
+      "coefficient": "0.197144809906",
+      "max_error": "0.2419"
+    },
+    "insufficiencies": []
+  },
+  "runs": [
+    {
+      "path": "tests/data/energy/alpha-1.0.json",
+      "sha256": "295079fec8cb376b476971343a2f89d86fe6db6a3bca50fa09c8ae8d66c27f4a",
+      "source": {
+        "run": "example-alpha-1.0",
+        "collector": {
+          "name": "example-collector",
+          "version": "1.0.0"
+        },
+        "raw_sha256": "423bea82501e5f1a9eaa2b93562a5ff8700c32e46413e37a6d437c1e0da56c58",
+        "report": null
+      },
+      "implementation": {
+        "name": "Alpha",
+        "version": "1.0"
+      },
+      "build": {
+        "sha256": "15cb4fdf9a6841cf50aaac07f4e2ce320a99f190c24937923c8b856cab057f12",
+        "compiler": {
+          "name": "gcc",
+          "version": "13.3.0"
+        },
+        "options": [
+          "-O2"
+        ]
+      },
+      "platform": {
+        "architecture": "x86_64",
+        "system": "linux"
+      },
+      "valgrind": {
+        "version": "3.22.0",
+        "cache_simulation": {
+          "i1": {
+            "size": 32768,
+            "associativity": 8,
+            "line_size": 64
+          },
+          "d1": {
+            "size": 32768,
+            "associativity": 8,
+            "line_size": 64
+          },
+          "ll": {
+            "size": 8388608,
+            "associativity": 16,
+            "line_size": 64
+          },
+          "hardware_prefetch": false
+        },
+        "branch_simulation": true
+      },
+      "workload": {
+        "name": "Fixed decode, accepted messages",
+        "digest": "sha256:5c0ffcc615f9d2724115248641987e407e46fe52fd550f35d54e181236ab33f5",
+        "definition": {
+          "operation": {
+            "standard": {
+              "ref": "urn:opentlv:corpus:standard:fixed",
+              "rules": "flat"
+            },
+            "request": {
+              "operation": "decode",
+              "strictness": "strict",
+              "view": "sequence"
+            },
+            "semantics": "Decode one message and visit every element in order. The tag and the value of each element are read and not copied."
+          },
+          "outcome": "accept",
+          "inputs": 5,
+          "warm_up": 1,
+          "repetitions": 100000,
+          "operations": 500000,
+          "bytes": 5100000,
+          "region": {
+            "loop": true,
+            "setup": true,
+            "result_read": false,
+            "release": true
+          }
+        }
+      },
+      "unit": "events per operation",
+      "counters": {
+        "Ir": {
+          "status": "counted",
+          "count": 10000000000,
+          "per_operation": "20000"
+        },
+        "Dr": {
+          "status": "counted",
+          "count": 2500000000,
+          "per_operation": "5000"
+        },
+        "Dw": {
+          "status": "counted",
+          "count": 500000000,
+          "per_operation": "1000"
+        },
+        "I1mr": {
+          "status": "counted",
+          "count": 40,
+          "per_operation": "0.00008"
+        },
+        "D1mr": {
+          "status": "counted",
+          "count": 900,
+          "per_operation": "0.0018"
+        },
+        "D1mw": {
+          "status": "counted",
+          "count": 300,
+          "per_operation": "0.0006"
+        },
+        "ILmr": {
+          "status": "counted",
+          "count": 38,
+          "per_operation": "0.000076"
+        },
+        "DLmr": {
+          "status": "counted",
+          "count": 700,
+          "per_operation": "0.0014"
+        },
+        "DLmw": {
+          "status": "counted",
+          "count": 250,
+          "per_operation": "0.0005"
+        },
+        "Bc": {
+          "status": "counted",
+          "count": 1250000000,
+          "per_operation": "2500"
+        },
+        "Bcm": {
+          "status": "counted",
+          "count": 10000000,
+          "per_operation": "20"
+        },
+        "Bi": {
+          "status": "counted",
+          "count": 20000000,
+          "per_operation": "40"
+        },
+        "Bim": {
+          "status": "counted",
+          "count": 500000,
+          "per_operation": "1"
+        }
+      },
+      "estimate": {
+        "evidence": "synthetic",
+        "per_million": {
+          "value": "4",
+          "low": "3.8388",
+          "high": "4.1612",
+          "unit": "J per million operations"
+        },
+        "per_operation": {
+          "value": "4000",
+          "low": "3838.8",
+          "high": "4161.2",
+          "unit": "nJ per operation"
+        },
+        "region": {
+          "value": "2",
+          "low": "1.9194",
+          "high": "2.0806",
+          "unit": "J"
+        },
+        "max_error": "0.0403",
+        "baseline_error": "0.2419"
+      },
+      "reasons": []
+    },
+    {
+      "path": "tests/data/energy/alpha-1.1.json",
+      "sha256": "e828cd26b8110fbd55c0a36b7c26a7f8d889efdfb61d2e86b6041fb5d6fa5454",
+      "source": {
+        "run": "example-alpha-1.1",
+        "collector": {
+          "name": "example-collector",
+          "version": "1.0.0"
+        },
+        "raw_sha256": "ccdabb9f043303d81bb398c8112ac60b7c542b4101e42237f106745b65618689",
+        "report": null
+      },
+      "implementation": {
+        "name": "Alpha",
+        "version": "1.1"
+      },
+      "build": {
+        "sha256": "81b83c26a270196242b01b0d3246b5348d1c03f13822dec8afbc2ced39ef5d26",
+        "compiler": {
+          "name": "gcc",
+          "version": "13.3.0"
+        },
+        "options": [
+          "-O2"
+        ]
+      },
+      "platform": {
+        "architecture": "x86_64",
+        "system": "linux"
+      },
+      "valgrind": {
+        "version": "3.22.0",
+        "cache_simulation": {
+          "i1": {
+            "size": 32768,
+            "associativity": 8,
+            "line_size": 64
+          },
+          "d1": {
+            "size": 32768,
+            "associativity": 8,
+            "line_size": 64
+          },
+          "ll": {
+            "size": 8388608,
+            "associativity": 16,
+            "line_size": 64
+          },
+          "hardware_prefetch": false
+        },
+        "branch_simulation": true
+      },
+      "workload": {
+        "name": "Fixed decode, accepted messages",
+        "digest": "sha256:5c0ffcc615f9d2724115248641987e407e46fe52fd550f35d54e181236ab33f5",
+        "definition": {
+          "operation": {
+            "standard": {
+              "ref": "urn:opentlv:corpus:standard:fixed",
+              "rules": "flat"
+            },
+            "request": {
+              "operation": "decode",
+              "strictness": "strict",
+              "view": "sequence"
+            },
+            "semantics": "Decode one message and visit every element in order. The tag and the value of each element are read and not copied."
+          },
+          "outcome": "accept",
+          "inputs": 5,
+          "warm_up": 1,
+          "repetitions": 100000,
+          "operations": 500000,
+          "bytes": 5100000,
+          "region": {
+            "loop": true,
+            "setup": true,
+            "result_read": false,
+            "release": true
+          }
+        }
+      },
+      "unit": "events per operation",
+      "counters": {
+        "Ir": {
+          "status": "counted",
+          "count": 9800000000,
+          "per_operation": "19600"
+        },
+        "Dr": {
+          "status": "counted",
+          "count": 2450000000,
+          "per_operation": "4900"
+        },
+        "Dw": {
+          "status": "counted",
+          "count": 500000000,
+          "per_operation": "1000"
+        },
+        "I1mr": {
+          "status": "counted",
+          "count": 40,
+          "per_operation": "0.00008"
+        },
+        "D1mr": {
+          "status": "counted",
+          "count": 900,
+          "per_operation": "0.0018"
+        },
+        "D1mw": {
+          "status": "counted",
+          "count": 300,
+          "per_operation": "0.0006"
+        },
+        "ILmr": {
+          "status": "counted",
+          "count": 38,
+          "per_operation": "0.000076"
+        },
+        "DLmr": {
+          "status": "counted",
+          "count": 700,
+          "per_operation": "0.0014"
+        },
+        "DLmw": {
+          "status": "counted",
+          "count": 250,
+          "per_operation": "0.0005"
+        },
+        "Bc": {
+          "status": "counted",
+          "count": 1200000000,
+          "per_operation": "2400"
+        },
+        "Bcm": {
+          "status": "counted",
+          "count": 10000000,
+          "per_operation": "20"
+        },
+        "Bi": {
+          "status": "counted",
+          "count": 20000000,
+          "per_operation": "40"
+        },
+        "Bim": {
+          "status": "counted",
+          "count": 500000,
+          "per_operation": "1"
+        }
+      },
+      "estimate": {
+        "evidence": "synthetic",
+        "per_million": {
+          "value": "3.92",
+          "low": "3.76202",
+          "high": "4.07798",
+          "unit": "J per million operations"
+        },
+        "per_operation": {
+          "value": "3920",
+          "low": "3762.02",
+          "high": "4077.98",
+          "unit": "nJ per operation"
+        },
+        "region": {
+          "value": "1.96",
+          "low": "1.88101",
+          "high": "2.03899",
+          "unit": "J"
+        },
+        "max_error": "0.0403",
+        "baseline_error": "0.2419"
+      },
+      "reasons": []
+    },
+    {
+      "path": "tests/data/energy/beta-2.0.json",
+      "sha256": "10489529a4ab61571915684109253031344376592c45e3f5451028cf0c39b7e5",
+      "source": {
+        "run": "example-beta-2.0",
+        "collector": {
+          "name": "example-collector",
+          "version": "1.0.0"
+        },
+        "raw_sha256": "6e7a2db10a5367624da1b173ec76ff5664548132d1eb55c26a18c0141997fd24",
+        "report": null
+      },
+      "implementation": {
+        "name": "Beta",
+        "version": "2.0"
+      },
+      "build": {
+        "sha256": "603114f5383bc44fb4cb5c719fba3ada9e4d67a04f26edcc5973f85c9d4ca225",
+        "compiler": {
+          "name": "gcc",
+          "version": "13.3.0"
+        },
+        "options": [
+          "-O2"
+        ]
+      },
+      "platform": {
+        "architecture": "x86_64",
+        "system": "linux"
+      },
+      "valgrind": {
+        "version": "3.22.0",
+        "cache_simulation": {
+          "i1": {
+            "size": 32768,
+            "associativity": 8,
+            "line_size": 64
+          },
+          "d1": {
+            "size": 32768,
+            "associativity": 8,
+            "line_size": 64
+          },
+          "ll": {
+            "size": 8388608,
+            "associativity": 16,
+            "line_size": 64
+          },
+          "hardware_prefetch": false
+        },
+        "branch_simulation": true
+      },
+      "workload": {
+        "name": "Fixed decode, accepted messages",
+        "digest": "sha256:5c0ffcc615f9d2724115248641987e407e46fe52fd550f35d54e181236ab33f5",
+        "definition": {
+          "operation": {
+            "standard": {
+              "ref": "urn:opentlv:corpus:standard:fixed",
+              "rules": "flat"
+            },
+            "request": {
+              "operation": "decode",
+              "strictness": "strict",
+              "view": "sequence"
+            },
+            "semantics": "Decode one message and visit every element in order. The tag and the value of each element are read and not copied."
+          },
+          "outcome": "accept",
+          "inputs": 5,
+          "warm_up": 1,
+          "repetitions": 100000,
+          "operations": 500000,
+          "bytes": 5100000,
+          "region": {
+            "loop": true,
+            "setup": true,
+            "result_read": false,
+            "release": true
+          }
+        }
+      },
+      "unit": "events per operation",
+      "counters": {
+        "Ir": {
+          "status": "counted",
+          "count": 7000000000,
+          "per_operation": "14000"
+        },
+        "Dr": {
+          "status": "counted",
+          "count": 1750000000,
+          "per_operation": "3500"
+        },
+        "Dw": {
+          "status": "counted",
+          "count": 350000000,
+          "per_operation": "700"
+        },
+        "I1mr": {
+          "status": "counted",
+          "count": 40,
+          "per_operation": "0.00008"
+        },
+        "D1mr": {
+          "status": "counted",
+          "count": 900,
+          "per_operation": "0.0018"
+        },
+        "D1mw": {
+          "status": "counted",
+          "count": 300,
+          "per_operation": "0.0006"
+        },
+        "ILmr": {
+          "status": "counted",
+          "count": 38,
+          "per_operation": "0.000076"
+        },
+        "DLmr": {
+          "status": "counted",
+          "count": 700,
+          "per_operation": "0.0014"
+        },
+        "DLmw": {
+          "status": "counted",
+          "count": 250,
+          "per_operation": "0.0005"
+        },
+        "Bc": {
+          "status": "counted",
+          "count": 750000000,
+          "per_operation": "1500"
+        },
+        "Bcm": {
+          "status": "counted",
+          "count": 7500000,
+          "per_operation": "15"
+        },
+        "Bi": {
+          "status": "counted",
+          "count": 0,
+          "per_operation": "0"
+        },
+        "Bim": {
+          "status": "counted",
+          "count": 0,
+          "per_operation": "0"
+        }
+      },
+      "estimate": {
+        "evidence": "synthetic",
+        "per_million": {
+          "value": "2.8",
+          "low": "2.68716",
+          "high": "2.91284",
+          "unit": "J per million operations"
+        },
+        "per_operation": {
+          "value": "2800",
+          "low": "2687.16",
+          "high": "2912.84",
+          "unit": "nJ per operation"
+        },
+        "region": {
+          "value": "1.4",
+          "low": "1.34358",
+          "high": "1.45642",
+          "unit": "J"
+        },
+        "max_error": "0.0403",
+        "baseline_error": "0.2419"
+      },
+      "reasons": []
+    },
+    {
+      "path": "tests/data/energy/gamma-3.2.json",
+      "sha256": "814daba623d4d0c462f833ddc989babab33968278485862de95a7dd7b56493d6",
+      "source": {
+        "run": "example-gamma-3.2",
+        "collector": {
+          "name": "example-collector",
+          "version": "1.0.0"
+        },
+        "raw_sha256": "cc5e4d93cafe8e0c30271a5b2605db16dafb9a2fac9b15f10ce99c609a5eee70",
+        "report": null
+      },
+      "implementation": {
+        "name": "Gamma",
+        "version": "3.2"
+      },
+      "build": {
+        "sha256": "67fcf05827f9d6244643cf9704626b7c6657e9cd1cc7d84eea6b5c34d40a3ad5",
+        "compiler": {
+          "name": "gcc",
+          "version": "13.3.0"
+        },
+        "options": [
+          "-O2"
+        ]
+      },
+      "platform": {
+        "architecture": "x86_64",
+        "system": "linux"
+      },
+      "valgrind": {
+        "version": "3.22.0",
+        "cache_simulation": {
+          "i1": {
+            "size": 32768,
+            "associativity": 8,
+            "line_size": 64
+          },
+          "d1": {
+            "size": 32768,
+            "associativity": 8,
+            "line_size": 64
+          },
+          "ll": {
+            "size": 8388608,
+            "associativity": 16,
+            "line_size": 64
+          },
+          "hardware_prefetch": false
+        },
+        "branch_simulation": true
+      },
+      "workload": {
+        "name": "Fixed decode, accepted messages",
+        "digest": "sha256:5c0ffcc615f9d2724115248641987e407e46fe52fd550f35d54e181236ab33f5",
+        "definition": {
+          "operation": {
+            "standard": {
+              "ref": "urn:opentlv:corpus:standard:fixed",
+              "rules": "flat"
+            },
+            "request": {
+              "operation": "decode",
+              "strictness": "strict",
+              "view": "sequence"
+            },
+            "semantics": "Decode one message and visit every element in order. The tag and the value of each element are read and not copied."
+          },
+          "outcome": "accept",
+          "inputs": 5,
+          "warm_up": 1,
+          "repetitions": 100000,
+          "operations": 500000,
+          "bytes": 5100000,
+          "region": {
+            "loop": true,
+            "setup": true,
+            "result_read": false,
+            "release": true
+          }
+        }
+      },
+      "unit": "events per operation",
+      "counters": {
+        "Ir": {
+          "status": "counted",
+          "count": 8500000000,
+          "per_operation": "17000"
+        },
+        "Dr": {
+          "status": "not-recorded"
+        },
+        "Dw": {
+          "status": "counted",
+          "count": 450000000,
+          "per_operation": "900"
+        },
+        "I1mr": {
+          "status": "counted",
+          "count": 40,
+          "per_operation": "0.00008"
+        },
+        "D1mr": {
+          "status": "counted",
+          "count": 900,
+          "per_operation": "0.0018"
+        },
+        "D1mw": {
+          "status": "counted",
+          "count": 300,
+          "per_operation": "0.0006"
+        },
+        "ILmr": {
+          "status": "counted",
+          "count": 38,
+          "per_operation": "0.000076"
+        },
+        "DLmr": {
+          "status": "counted",
+          "count": 700,
+          "per_operation": "0.0014"
+        },
+        "DLmw": {
+          "status": "counted",
+          "count": 250,
+          "per_operation": "0.0005"
+        },
+        "Bc": {
+          "status": "counted",
+          "count": 1000000000,
+          "per_operation": "2000"
+        },
+        "Bcm": {
+          "status": "counted",
+          "count": 9000000,
+          "per_operation": "18"
+        },
+        "Bi": {
+          "status": "counted",
+          "count": 5000000,
+          "per_operation": "10"
+        },
+        "Bim": {
+          "status": "counted",
+          "count": 500000,
+          "per_operation": "1"
+        }
+      },
+      "estimate": null,
+      "reasons": [
+        {
+          "code": "event-unavailable",
+          "location": "/events/Dr",
+          "message": "the model needs events that were not counted: Dr is not-recorded"
+        }
+      ]
+    },
+    {
+      "path": "tests/data/energy/beta-2.0-short.json",
+      "sha256": "4693356459928f25feaeb1ca3d1f97db0869532c43c04cb1ba15e0cc5db55dc4",
+      "source": {
+        "run": "example-beta-2.0-short",
+        "collector": {
+          "name": "example-collector",
+          "version": "1.0.0"
+        },
+        "raw_sha256": "d6c97a9bdd069baacb4b19b1ffee91f5ac5007842e4e84d4d9c2bca32c26fb3a",
+        "report": null
+      },
+      "implementation": {
+        "name": "Beta",
+        "version": "2.0"
+      },
+      "build": {
+        "sha256": "603114f5383bc44fb4cb5c719fba3ada9e4d67a04f26edcc5973f85c9d4ca225",
+        "compiler": {
+          "name": "gcc",
+          "version": "13.3.0"
+        },
+        "options": [
+          "-O2"
+        ]
+      },
+      "platform": {
+        "architecture": "x86_64",
+        "system": "linux"
+      },
+      "valgrind": {
+        "version": "3.22.0",
+        "cache_simulation": {
+          "i1": {
+            "size": 32768,
+            "associativity": 8,
+            "line_size": 64
+          },
+          "d1": {
+            "size": 32768,
+            "associativity": 8,
+            "line_size": 64
+          },
+          "ll": {
+            "size": 8388608,
+            "associativity": 16,
+            "line_size": 64
+          },
+          "hardware_prefetch": false
+        },
+        "branch_simulation": true
+      },
+      "workload": {
+        "name": "Fixed decode, accepted messages",
+        "digest": "sha256:f762e8657a0ac822c292cb81dfdeee1d16bb343c5c45084f4d45419e7461766a",
+        "definition": {
+          "operation": {
+            "standard": {
+              "ref": "urn:opentlv:corpus:standard:fixed",
+              "rules": "flat"
+            },
+            "request": {
+              "operation": "decode",
+              "strictness": "strict",
+              "view": "sequence"
+            },
+            "semantics": "Decode one message and visit every element in order. The tag and the value of each element are read and not copied."
+          },
+          "outcome": "accept",
+          "inputs": 5,
+          "warm_up": 1,
+          "repetitions": 50000,
+          "operations": 250000,
+          "bytes": 2550000,
+          "region": {
+            "loop": true,
+            "setup": true,
+            "result_read": false,
+            "release": true
+          }
+        }
+      },
+      "unit": "events per operation",
+      "counters": {
+        "Ir": {
+          "status": "counted",
+          "count": 3500000000,
+          "per_operation": "14000"
+        },
+        "Dr": {
+          "status": "counted",
+          "count": 875000000,
+          "per_operation": "3500"
+        },
+        "Dw": {
+          "status": "counted",
+          "count": 175000000,
+          "per_operation": "700"
+        },
+        "I1mr": {
+          "status": "counted",
+          "count": 40,
+          "per_operation": "0.00016"
+        },
+        "D1mr": {
+          "status": "counted",
+          "count": 900,
+          "per_operation": "0.0036"
+        },
+        "D1mw": {
+          "status": "counted",
+          "count": 300,
+          "per_operation": "0.0012"
+        },
+        "ILmr": {
+          "status": "counted",
+          "count": 38,
+          "per_operation": "0.000152"
+        },
+        "DLmr": {
+          "status": "counted",
+          "count": 700,
+          "per_operation": "0.0028"
+        },
+        "DLmw": {
+          "status": "counted",
+          "count": 250,
+          "per_operation": "0.001"
+        },
+        "Bc": {
+          "status": "counted",
+          "count": 375000000,
+          "per_operation": "1500"
+        },
+        "Bcm": {
+          "status": "counted",
+          "count": 3750000,
+          "per_operation": "15"
+        },
+        "Bi": {
+          "status": "counted",
+          "count": 0,
+          "per_operation": "0"
+        },
+        "Bim": {
+          "status": "counted",
+          "count": 0,
+          "per_operation": "0"
+        }
+      },
+      "estimate": {
+        "evidence": "synthetic",
+        "per_million": {
+          "value": "2.8",
+          "low": "2.68716",
+          "high": "2.91284",
+          "unit": "J per million operations"
+        },
+        "per_operation": {
+          "value": "2800",
+          "low": "2687.16",
+          "high": "2912.84",
+          "unit": "nJ per operation"
+        },
+        "region": {
+          "value": "0.7",
+          "low": "0.67179",
+          "high": "0.72821",
+          "unit": "J"
+        },
+        "max_error": "0.0403",
+        "baseline_error": "0.2419"
+      },
+      "reasons": []
+    }
+  ],
+  "comparisons": [
+    {
+      "run": 1,
+      "reference": 0,
+      "result": "inconclusive",
+      "reasons": [],
+      "difference": {
+        "value": "-0.08",
+        "low": "-0.399176",
+        "high": "0.239176",
+        "unit": "J per million operations"
+      }
+    },
+    {
+      "run": 2,
+      "reference": 0,
+      "result": "lower",
+      "reasons": [],
+      "difference": {
+        "value": "-1.2",
+        "low": "-1.47404",
+        "high": "-0.92596",
+        "unit": "J per million operations"
+      }
+    },
+    {
+      "run": 3,
+      "reference": 0,
+      "result": "counts-only",
+      "reasons": [
+        {
+          "code": "no-estimate",
+          "location": "/runs/3/reasons",
+          "message": "the run has no estimate"
+        }
+      ],
+      "difference": null
+    },
+    {
+      "run": 4,
+      "reference": 0,
+      "result": "refused",
+      "reasons": [
+        {
+          "code": "workload",
+          "location": "/workload/digest",
+          "message": "the definitions differ in: repetitions, operations, bytes"
+        }
+      ],
+      "difference": null
+    }
+  ]
+}

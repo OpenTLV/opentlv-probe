@@ -577,7 +577,8 @@ class InputTest(CompareTestCase):
 class ArtifactTest(CompareTestCase):
     def test_the_published_schema(self) -> None:
         directory = files("opentlv_probe") / "comparison" / "schemas"
-        self.assertEqual([item.name for item in directory.iterdir()], ["comparison-1.schema.json"])
+        names = sorted(item.name for item in directory.iterdir())
+        self.assertEqual(names, ["comparison-1.schema.json", "energy-comparison-1.schema.json"])
         schema = json.loads((directory / "comparison-1.schema.json").read_text(encoding="utf-8"))
         Draft202012Validator.check_schema(schema)
         self.assertEqual(schema["$id"], COMPARISON_SCHEMA)

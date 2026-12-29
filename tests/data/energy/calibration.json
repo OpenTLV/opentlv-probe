@@ -1,0 +1,1416 @@
+{
+  "schema": "urn:opentlv:probe:schema:energy-calibration:1",
+  "id": "example-fixed-decode-package",
+  "revision": 1,
+  "evidence": "synthetic",
+  "target": {
+    "name": "example-target",
+    "cpu": "Example CPU 1000",
+    "configuration": "fixed frequency, turbo off, one core in use",
+    "platform": {
+      "architecture": "x86_64",
+      "system": "linux"
+    }
+  },
+  "measurement": {
+    "boundary": "cpu-package",
+    "method": "hardware-counter",
+    "instrument": "example package energy counter",
+    "resolution_uj": 62,
+    "accuracy": null,
+    "idle": "subtracted"
+  },
+  "valgrind": {
+    "version": "3.22.0",
+    "cache_simulation": {
+      "i1": {
+        "size": 32768,
+        "associativity": 8,
+        "line_size": 64
+      },
+      "d1": {
+        "size": 32768,
+        "associativity": 8,
+        "line_size": 64
+      },
+      "ll": {
+        "size": 8388608,
+        "associativity": 16,
+        "line_size": 64
+      },
+      "hardware_prefetch": false
+    },
+    "branch_simulation": true
+  },
+  "domain": [
+    {
+      "operation": {
+        "standard": {
+          "ref": "urn:opentlv:corpus:standard:fixed",
+          "rules": "flat"
+        },
+        "request": {
+          "operation": "decode",
+          "strictness": "strict",
+          "view": "sequence"
+        },
+        "semantics": "Decode one message and visit every element in order. The tag and the value of each element are read and not copied."
+      },
+      "outcome": "accept",
+      "region": {
+        "loop": true,
+        "setup": true,
+        "result_read": false,
+        "release": true
+      }
+    }
+  ],
+  "model": {
+    "form": "linear",
+    "fit": "relative-least-squares",
+    "coefficients": {
+      "Ir": "0.15",
+      "Dr": "0.2"
+    },
+    "max_error": "0.0403"
+  },
+  "baseline": {
+    "coefficient": "0.197144809906",
+    "max_error": "0.2419"
+  },
+  "samples": [
+    {
+      "role": "training",
+      "profile": {
+        "schema": "urn:opentlv:probe:schema:callgrind-profile:1",
+        "workload": {
+          "schema": "urn:opentlv:probe:schema:workload:1",
+          "name": "synthetic messages t1",
+          "digest": "sha256:3b48065d777c07dd6ff67759f502598328ec67aa8708e5004f82332c97b3a920",
+          "definition": {
+            "operation": {
+              "standard": {
+                "ref": "urn:opentlv:corpus:standard:fixed",
+                "rules": "flat"
+              },
+              "request": {
+                "operation": "decode",
+                "strictness": "strict",
+                "view": "sequence"
+              },
+              "semantics": "Decode one message and visit every element in order. The tag and the value of each element are read and not copied."
+            },
+            "outcome": "accept",
+            "inputs": [
+              {
+                "sha256": "1f6c5b29aa75809edf340b19ced863de95cd683eaf044698aafb108a104ab41c",
+                "bytes": 1024,
+                "configuration": null,
+                "check": null
+              }
+            ],
+            "warm_up": 1,
+            "repetitions": 400000,
+            "operations": 400000,
+            "bytes": 409600000,
+            "region": {
+              "loop": true,
+              "setup": true,
+              "result_read": false,
+              "release": true
+            }
+          }
+        },
+        "source": {
+          "run": "example-callgrind-t1",
+          "collector": {
+            "name": "example-collector",
+            "version": "1.0.0"
+          },
+          "raw_sha256": "8840b74820ccba770b1e6f1df24c075299c2d6504041e413ddf20d73553cc2fe",
+          "report": null
+        },
+        "implementation": {
+          "name": "example-library",
+          "version": "2.4.1"
+        },
+        "build": {
+          "sha256": "e76fd27a6da3f4f904ce8d9aeb49b57b464237bb8c29c6ce015c248ed91d928b",
+          "compiler": {
+            "name": "gcc",
+            "version": "13.3.0"
+          },
+          "options": [
+            "-O2"
+          ]
+        },
+        "platform": {
+          "architecture": "x86_64",
+          "system": "linux"
+        },
+        "valgrind": {
+          "version": "3.22.0",
+          "cache_simulation": {
+            "i1": {
+              "size": 32768,
+              "associativity": 8,
+              "line_size": 64
+            },
+            "d1": {
+              "size": 32768,
+              "associativity": 8,
+              "line_size": 64
+            },
+            "ll": {
+              "size": 8388608,
+              "associativity": 16,
+              "line_size": 64
+            },
+            "hardware_prefetch": false
+          },
+          "branch_simulation": true
+        },
+        "events": {
+          "Ir": {
+            "status": "counted",
+            "count": 4000000000
+          },
+          "Dr": {
+            "status": "counted",
+            "count": 400000000
+          },
+          "Dw": {
+            "status": "counted",
+            "count": 200000000
+          },
+          "I1mr": {
+            "status": "counted",
+            "count": 40
+          },
+          "D1mr": {
+            "status": "counted",
+            "count": 4000000
+          },
+          "D1mw": {
+            "status": "counted",
+            "count": 12
+          },
+          "ILmr": {
+            "status": "counted",
+            "count": 40
+          },
+          "DLmr": {
+            "status": "counted",
+            "count": 9
+          },
+          "DLmw": {
+            "status": "counted",
+            "count": 0
+          },
+          "Bc": {
+            "status": "counted",
+            "count": 400000000
+          },
+          "Bcm": {
+            "status": "counted",
+            "count": 40000
+          },
+          "Bi": {
+            "status": "counted",
+            "count": 0
+          },
+          "Bim": {
+            "status": "counted",
+            "count": 0
+          }
+        }
+      },
+      "source": {
+        "run": "example-native-t1",
+        "collector": {
+          "name": "example-collector",
+          "version": "1.0.0"
+        },
+        "raw_sha256": "f9bf8b4a0676700dc165f1cb2439b86d8cc8e26483a375c12fcdc46630bf4836"
+      },
+      "readings": [
+        {
+          "executions": 10,
+          "duration_ns": 680000000,
+          "energy_uj": 8092000,
+          "idle_uj": 1360000
+        },
+        {
+          "executions": 10,
+          "duration_ns": 680000000,
+          "energy_uj": 8194000,
+          "idle_uj": 1360000
+        },
+        {
+          "executions": 10,
+          "duration_ns": 680000000,
+          "energy_uj": 8160000,
+          "idle_uj": 1360000
+        },
+        {
+          "executions": 10,
+          "duration_ns": 680000000,
+          "energy_uj": 8126000,
+          "idle_uj": 1360000
+        },
+        {
+          "executions": 10,
+          "duration_ns": 680000000,
+          "energy_uj": 8228000,
+          "idle_uj": 1360000
+        }
+      ]
+    },
+    {
+      "role": "training",
+      "profile": {
+        "schema": "urn:opentlv:probe:schema:callgrind-profile:1",
+        "workload": {
+          "schema": "urn:opentlv:probe:schema:workload:1",
+          "name": "synthetic messages t2",
+          "digest": "sha256:5c40a8dbce42029d84b1037d3489ab9a34aa47a3f6f3ad2775bb6a9fa08aca16",
+          "definition": {
+            "operation": {
+              "standard": {
+                "ref": "urn:opentlv:corpus:standard:fixed",
+                "rules": "flat"
+              },
+              "request": {
+                "operation": "decode",
+                "strictness": "strict",
+                "view": "sequence"
+              },
+              "semantics": "Decode one message and visit every element in order. The tag and the value of each element are read and not copied."
+            },
+            "outcome": "accept",
+            "inputs": [
+              {
+                "sha256": "fed0ef4ac957dbdb7953dbf342241ec8c9f3818786ef0769ca71a769497aec6b",
+                "bytes": 1024,
+                "configuration": null,
+                "check": null
+              },
+              {
+                "sha256": "378d4902a77aeec934d2214d2423ca28cf289c2a8f8e522e4ba54f4bcb817c7c",
+                "bytes": 4096,
+                "configuration": null,
+                "check": null
+              }
+            ],
+            "warm_up": 1,
+            "repetitions": 200000,
+            "operations": 400000,
+            "bytes": 1024000000,
+            "region": {
+              "loop": true,
+              "setup": true,
+              "result_read": false,
+              "release": true
+            }
+          }
+        },
+        "source": {
+          "run": "example-callgrind-t2",
+          "collector": {
+            "name": "example-collector",
+            "version": "1.0.0"
+          },
+          "raw_sha256": "4a0c80106b8535a466e5702b60e4b66669be5d33457426a5e1455a4d450ac05a",
+          "report": null
+        },
+        "implementation": {
+          "name": "other-library",
+          "version": "1.0.0"
+        },
+        "build": {
+          "sha256": "cbbcdbd4215db564ca670109451180c7b6c25c84ae7f992f1b92df242d4aaa0e",
+          "compiler": {
+            "name": "gcc",
+            "version": "13.3.0"
+          },
+          "options": [
+            "-O2"
+          ]
+        },
+        "platform": {
+          "architecture": "x86_64",
+          "system": "linux"
+        },
+        "valgrind": {
+          "version": "3.22.0",
+          "cache_simulation": {
+            "i1": {
+              "size": 32768,
+              "associativity": 8,
+              "line_size": 64
+            },
+            "d1": {
+              "size": 32768,
+              "associativity": 8,
+              "line_size": 64
+            },
+            "ll": {
+              "size": 8388608,
+              "associativity": 16,
+              "line_size": 64
+            },
+            "hardware_prefetch": false
+          },
+          "branch_simulation": true
+        },
+        "events": {
+          "Ir": {
+            "status": "counted",
+            "count": 6000000000
+          },
+          "Dr": {
+            "status": "counted",
+            "count": 1800000000
+          },
+          "Dw": {
+            "status": "counted",
+            "count": 300000000
+          },
+          "I1mr": {
+            "status": "counted",
+            "count": 40
+          },
+          "D1mr": {
+            "status": "counted",
+            "count": 18000000
+          },
+          "D1mw": {
+            "status": "counted",
+            "count": 12
+          },
+          "ILmr": {
+            "status": "counted",
+            "count": 40
+          },
+          "DLmr": {
+            "status": "counted",
+            "count": 9
+          },
+          "DLmw": {
+            "status": "counted",
+            "count": 0
+          },
+          "Bc": {
+            "status": "counted",
+            "count": 600000000
+          },
+          "Bcm": {
+            "status": "counted",
+            "count": 40000
+          },
+          "Bi": {
+            "status": "counted",
+            "count": 0
+          },
+          "Bim": {
+            "status": "counted",
+            "count": 0
+          }
+        }
+      },
+      "source": {
+        "run": "example-native-t2",
+        "collector": {
+          "name": "example-collector",
+          "version": "1.0.0"
+        },
+        "raw_sha256": "1369ce9b92c73b9688de2ec08ec74a68d8547181f2a85af97e3795360340ff55"
+      },
+      "readings": [
+        {
+          "executions": 10,
+          "duration_ns": 1260000000,
+          "energy_uj": 14994000,
+          "idle_uj": 2520000
+        },
+        {
+          "executions": 10,
+          "duration_ns": 1260000000,
+          "energy_uj": 15183000,
+          "idle_uj": 2520000
+        },
+        {
+          "executions": 10,
+          "duration_ns": 1260000000,
+          "energy_uj": 15120000,
+          "idle_uj": 2520000
+        },
+        {
+          "executions": 10,
+          "duration_ns": 1260000000,
+          "energy_uj": 15057000,
+          "idle_uj": 2520000
+        },
+        {
+          "executions": 10,
+          "duration_ns": 1260000000,
+          "energy_uj": 15246000,
+          "idle_uj": 2520000
+        }
+      ]
+    },
+    {
+      "role": "training",
+      "profile": {
+        "schema": "urn:opentlv:probe:schema:callgrind-profile:1",
+        "workload": {
+          "schema": "urn:opentlv:probe:schema:workload:1",
+          "name": "synthetic messages t3",
+          "digest": "sha256:7b65dff3c8e8d43beb08230805a117557e09d083e7c20597dc3bf993a626092d",
+          "definition": {
+            "operation": {
+              "standard": {
+                "ref": "urn:opentlv:corpus:standard:fixed",
+                "rules": "flat"
+              },
+              "request": {
+                "operation": "decode",
+                "strictness": "strict",
+                "view": "sequence"
+              },
+              "semantics": "Decode one message and visit every element in order. The tag and the value of each element are read and not copied."
+            },
+            "outcome": "accept",
+            "inputs": [
+              {
+                "sha256": "dd1f76db73d877b46f94b961efe2c22a5a38282b949066abb822959cd1eb8f2f",
+                "bytes": 8192,
+                "configuration": null,
+                "check": null
+              }
+            ],
+            "warm_up": 1,
+            "repetitions": 200000,
+            "operations": 200000,
+            "bytes": 1638400000,
+            "region": {
+              "loop": true,
+              "setup": true,
+              "result_read": false,
+              "release": true
+            }
+          }
+        },
+        "source": {
+          "run": "example-callgrind-t3",
+          "collector": {
+            "name": "example-collector",
+            "version": "1.0.0"
+          },
+          "raw_sha256": "9d66bfac1dddcc941458dd40b2dd5a2d84bff798e1cb46a0b03d241a65ce0360",
+          "report": null
+        },
+        "implementation": {
+          "name": "example-library",
+          "version": "2.4.1"
+        },
+        "build": {
+          "sha256": "e76fd27a6da3f4f904ce8d9aeb49b57b464237bb8c29c6ce015c248ed91d928b",
+          "compiler": {
+            "name": "gcc",
+            "version": "13.3.0"
+          },
+          "options": [
+            "-O2"
+          ]
+        },
+        "platform": {
+          "architecture": "x86_64",
+          "system": "linux"
+        },
+        "valgrind": {
+          "version": "3.22.0",
+          "cache_simulation": {
+            "i1": {
+              "size": 32768,
+              "associativity": 8,
+              "line_size": 64
+            },
+            "d1": {
+              "size": 32768,
+              "associativity": 8,
+              "line_size": 64
+            },
+            "ll": {
+              "size": 8388608,
+              "associativity": 16,
+              "line_size": 64
+            },
+            "hardware_prefetch": false
+          },
+          "branch_simulation": true
+        },
+        "events": {
+          "Ir": {
+            "status": "counted",
+            "count": 4800000000
+          },
+          "Dr": {
+            "status": "counted",
+            "count": 960000000
+          },
+          "Dw": {
+            "status": "counted",
+            "count": 240000000
+          },
+          "I1mr": {
+            "status": "counted",
+            "count": 40
+          },
+          "D1mr": {
+            "status": "counted",
+            "count": 9600000
+          },
+          "D1mw": {
+            "status": "counted",
+            "count": 12
+          },
+          "ILmr": {
+            "status": "counted",
+            "count": 40
+          },
+          "DLmr": {
+            "status": "counted",
+            "count": 9
+          },
+          "DLmw": {
+            "status": "counted",
+            "count": 0
+          },
+          "Bc": {
+            "status": "counted",
+            "count": 480000000
+          },
+          "Bcm": {
+            "status": "counted",
+            "count": 20000
+          },
+          "Bi": {
+            "status": "counted",
+            "count": 0
+          },
+          "Bim": {
+            "status": "counted",
+            "count": 0
+          }
+        }
+      },
+      "source": {
+        "run": "example-native-t3",
+        "collector": {
+          "name": "example-collector",
+          "version": "1.0.0"
+        },
+        "raw_sha256": "c4c61f7ff69d68f7572c60cf5359f67557dd972d8dd869788bf2d1de9ace7b79"
+      },
+      "readings": [
+        {
+          "executions": 10,
+          "duration_ns": 912000000,
+          "energy_uj": 10852800,
+          "idle_uj": 1824000
+        },
+        {
+          "executions": 10,
+          "duration_ns": 912000000,
+          "energy_uj": 10989600,
+          "idle_uj": 1824000
+        },
+        {
+          "executions": 10,
+          "duration_ns": 912000000,
+          "energy_uj": 10944000,
+          "idle_uj": 1824000
+        },
+        {
+          "executions": 10,
+          "duration_ns": 912000000,
+          "energy_uj": 10898400,
+          "idle_uj": 1824000
+        },
+        {
+          "executions": 10,
+          "duration_ns": 912000000,
+          "energy_uj": 11035200,
+          "idle_uj": 1824000
+        }
+      ]
+    },
+    {
+      "role": "training",
+      "profile": {
+        "schema": "urn:opentlv:probe:schema:callgrind-profile:1",
+        "workload": {
+          "schema": "urn:opentlv:probe:schema:workload:1",
+          "name": "synthetic messages t4",
+          "digest": "sha256:a1b3ed6a0ca705099cf7bec6e68edf98c3192ab41c6b12d8a1575822eb85d3f2",
+          "definition": {
+            "operation": {
+              "standard": {
+                "ref": "urn:opentlv:corpus:standard:fixed",
+                "rules": "flat"
+              },
+              "request": {
+                "operation": "decode",
+                "strictness": "strict",
+                "view": "sequence"
+              },
+              "semantics": "Decode one message and visit every element in order. The tag and the value of each element are read and not copied."
+            },
+            "outcome": "accept",
+            "inputs": [
+              {
+                "sha256": "48d3b38002965988d40807dcda4a1296f628798159f351be52796f8b9dd6afe2",
+                "bytes": 8192,
+                "configuration": null,
+                "check": null
+              },
+              {
+                "sha256": "9ec2e65556e6e8dce0cdefbe9bc845574a0aea3237fa36c2f9c347343e5f02d3",
+                "bytes": 512,
+                "configuration": null,
+                "check": null
+              },
+              {
+                "sha256": "72cfc4b32d06004c4d1681d175ea3d5ea1186072b95fd83e323e813af7964b55",
+                "bytes": 64,
+                "configuration": null,
+                "check": null
+              }
+            ],
+            "warm_up": 1,
+            "repetitions": 100000,
+            "operations": 300000,
+            "bytes": 876800000,
+            "region": {
+              "loop": true,
+              "setup": true,
+              "result_read": false,
+              "release": true
+            }
+          }
+        },
+        "source": {
+          "run": "example-callgrind-t4",
+          "collector": {
+            "name": "example-collector",
+            "version": "1.0.0"
+          },
+          "raw_sha256": "b78d706d1f066502333d5e2226ccc4a76772715135dc06b752376dc3423982ac",
+          "report": null
+        },
+        "implementation": {
+          "name": "other-library",
+          "version": "1.0.0"
+        },
+        "build": {
+          "sha256": "cbbcdbd4215db564ca670109451180c7b6c25c84ae7f992f1b92df242d4aaa0e",
+          "compiler": {
+            "name": "gcc",
+            "version": "13.3.0"
+          },
+          "options": [
+            "-O2"
+          ]
+        },
+        "platform": {
+          "architecture": "x86_64",
+          "system": "linux"
+        },
+        "valgrind": {
+          "version": "3.22.0",
+          "cache_simulation": {
+            "i1": {
+              "size": 32768,
+              "associativity": 8,
+              "line_size": 64
+            },
+            "d1": {
+              "size": 32768,
+              "associativity": 8,
+              "line_size": 64
+            },
+            "ll": {
+              "size": 8388608,
+              "associativity": 16,
+              "line_size": 64
+            },
+            "hardware_prefetch": false
+          },
+          "branch_simulation": true
+        },
+        "events": {
+          "Ir": {
+            "status": "counted",
+            "count": 9000000000
+          },
+          "Dr": {
+            "status": "counted",
+            "count": 4500000000
+          },
+          "Dw": {
+            "status": "counted",
+            "count": 450000000
+          },
+          "I1mr": {
+            "status": "counted",
+            "count": 40
+          },
+          "D1mr": {
+            "status": "counted",
+            "count": 45000000
+          },
+          "D1mw": {
+            "status": "counted",
+            "count": 12
+          },
+          "ILmr": {
+            "status": "counted",
+            "count": 40
+          },
+          "DLmr": {
+            "status": "counted",
+            "count": 9
+          },
+          "DLmw": {
+            "status": "counted",
+            "count": 0
+          },
+          "Bc": {
+            "status": "counted",
+            "count": 900000000
+          },
+          "Bcm": {
+            "status": "counted",
+            "count": 30000
+          },
+          "Bi": {
+            "status": "counted",
+            "count": 0
+          },
+          "Bim": {
+            "status": "counted",
+            "count": 0
+          }
+        }
+      },
+      "source": {
+        "run": "example-native-t4",
+        "collector": {
+          "name": "example-collector",
+          "version": "1.0.0"
+        },
+        "raw_sha256": "585641bd720e8f6d948dd4700c12d27d1d4f8b8e4514fd1fe3ae1bc9a472ccd1"
+      },
+      "readings": [
+        {
+          "executions": 10,
+          "duration_ns": 2250000000,
+          "energy_uj": 26775000,
+          "idle_uj": 4500000
+        },
+        {
+          "executions": 10,
+          "duration_ns": 2250000000,
+          "energy_uj": 27112500,
+          "idle_uj": 4500000
+        },
+        {
+          "executions": 10,
+          "duration_ns": 2250000000,
+          "energy_uj": 27000000,
+          "idle_uj": 4500000
+        },
+        {
+          "executions": 10,
+          "duration_ns": 2250000000,
+          "energy_uj": 26887500,
+          "idle_uj": 4500000
+        },
+        {
+          "executions": 10,
+          "duration_ns": 2250000000,
+          "energy_uj": 27225000,
+          "idle_uj": 4500000
+        }
+      ]
+    },
+    {
+      "role": "holdout",
+      "profile": {
+        "schema": "urn:opentlv:probe:schema:callgrind-profile:1",
+        "workload": {
+          "schema": "urn:opentlv:probe:schema:workload:1",
+          "name": "synthetic messages h1",
+          "digest": "sha256:d6c9871cdade29f8387c4a13e4a888bddcfbb17a8166cdc92004bdf6fbd6af6e",
+          "definition": {
+            "operation": {
+              "standard": {
+                "ref": "urn:opentlv:corpus:standard:fixed",
+                "rules": "flat"
+              },
+              "request": {
+                "operation": "decode",
+                "strictness": "strict",
+                "view": "sequence"
+              },
+              "semantics": "Decode one message and visit every element in order. The tag and the value of each element are read and not copied."
+            },
+            "outcome": "accept",
+            "inputs": [
+              {
+                "sha256": "00060e2208f81ea5cd84682bef0c31066468a19157b9f401aef1e6b0dd38fa4c",
+                "bytes": 2048,
+                "configuration": null,
+                "check": null
+              }
+            ],
+            "warm_up": 1,
+            "repetitions": 400000,
+            "operations": 400000,
+            "bytes": 819200000,
+            "region": {
+              "loop": true,
+              "setup": true,
+              "result_read": false,
+              "release": true
+            }
+          }
+        },
+        "source": {
+          "run": "example-callgrind-h1",
+          "collector": {
+            "name": "example-collector",
+            "version": "1.0.0"
+          },
+          "raw_sha256": "909ea1aa7f32936cb025adf369d57afe4e8aa791143666184ae77c431f850f1d",
+          "report": null
+        },
+        "implementation": {
+          "name": "example-library",
+          "version": "2.4.1"
+        },
+        "build": {
+          "sha256": "e76fd27a6da3f4f904ce8d9aeb49b57b464237bb8c29c6ce015c248ed91d928b",
+          "compiler": {
+            "name": "gcc",
+            "version": "13.3.0"
+          },
+          "options": [
+            "-O2"
+          ]
+        },
+        "platform": {
+          "architecture": "x86_64",
+          "system": "linux"
+        },
+        "valgrind": {
+          "version": "3.22.0",
+          "cache_simulation": {
+            "i1": {
+              "size": 32768,
+              "associativity": 8,
+              "line_size": 64
+            },
+            "d1": {
+              "size": 32768,
+              "associativity": 8,
+              "line_size": 64
+            },
+            "ll": {
+              "size": 8388608,
+              "associativity": 16,
+              "line_size": 64
+            },
+            "hardware_prefetch": false
+          },
+          "branch_simulation": true
+        },
+        "events": {
+          "Ir": {
+            "status": "counted",
+            "count": 4800000000
+          },
+          "Dr": {
+            "status": "counted",
+            "count": 720000000
+          },
+          "Dw": {
+            "status": "counted",
+            "count": 240000000
+          },
+          "I1mr": {
+            "status": "counted",
+            "count": 40
+          },
+          "D1mr": {
+            "status": "counted",
+            "count": 7200000
+          },
+          "D1mw": {
+            "status": "counted",
+            "count": 12
+          },
+          "ILmr": {
+            "status": "counted",
+            "count": 40
+          },
+          "DLmr": {
+            "status": "counted",
+            "count": 9
+          },
+          "DLmw": {
+            "status": "counted",
+            "count": 0
+          },
+          "Bc": {
+            "status": "counted",
+            "count": 480000000
+          },
+          "Bcm": {
+            "status": "counted",
+            "count": 40000
+          },
+          "Bi": {
+            "status": "counted",
+            "count": 0
+          },
+          "Bim": {
+            "status": "counted",
+            "count": 0
+          }
+        }
+      },
+      "source": {
+        "run": "example-native-h1",
+        "collector": {
+          "name": "example-collector",
+          "version": "1.0.0"
+        },
+        "raw_sha256": "9525af1d8941e7849cd2601992c52cbcb375cef6b08e62cd04644b061f295b64"
+      },
+      "readings": [
+        {
+          "executions": 10,
+          "duration_ns": 889920000,
+          "energy_uj": 10590048,
+          "idle_uj": 1779840
+        },
+        {
+          "executions": 10,
+          "duration_ns": 889920000,
+          "energy_uj": 10723536,
+          "idle_uj": 1779840
+        },
+        {
+          "executions": 10,
+          "duration_ns": 889920000,
+          "energy_uj": 10679040,
+          "idle_uj": 1779840
+        },
+        {
+          "executions": 10,
+          "duration_ns": 889920000,
+          "energy_uj": 10634544,
+          "idle_uj": 1779840
+        },
+        {
+          "executions": 10,
+          "duration_ns": 889920000,
+          "energy_uj": 10768032,
+          "idle_uj": 1779840
+        }
+      ]
+    },
+    {
+      "role": "holdout",
+      "profile": {
+        "schema": "urn:opentlv:probe:schema:callgrind-profile:1",
+        "workload": {
+          "schema": "urn:opentlv:probe:schema:workload:1",
+          "name": "synthetic messages h2",
+          "digest": "sha256:870b50c7d00fe4dc2bf0e983302c2a459c98462adf3beba4996afe3ad985f20e",
+          "definition": {
+            "operation": {
+              "standard": {
+                "ref": "urn:opentlv:corpus:standard:fixed",
+                "rules": "flat"
+              },
+              "request": {
+                "operation": "decode",
+                "strictness": "strict",
+                "view": "sequence"
+              },
+              "semantics": "Decode one message and visit every element in order. The tag and the value of each element are read and not copied."
+            },
+            "outcome": "accept",
+            "inputs": [
+              {
+                "sha256": "ef281985c65fe7201f79ee7858ac83dddbfe04274e81852e946854494a714aaf",
+                "bytes": 2048,
+                "configuration": null,
+                "check": null
+              },
+              {
+                "sha256": "8040868f450c268637baba1f1170f7fcbce159f2a9be4da92221bc85a67d83ed",
+                "bytes": 6144,
+                "configuration": null,
+                "check": null
+              }
+            ],
+            "warm_up": 1,
+            "repetitions": 200000,
+            "operations": 400000,
+            "bytes": 1638400000,
+            "region": {
+              "loop": true,
+              "setup": true,
+              "result_read": false,
+              "release": true
+            }
+          }
+        },
+        "source": {
+          "run": "example-callgrind-h2",
+          "collector": {
+            "name": "example-collector",
+            "version": "1.0.0"
+          },
+          "raw_sha256": "16e0360d6c68d56c5fcb00176745969315a3f2e7db995c82243f8b56cd690964",
+          "report": null
+        },
+        "implementation": {
+          "name": "other-library",
+          "version": "1.0.0"
+        },
+        "build": {
+          "sha256": "cbbcdbd4215db564ca670109451180c7b6c25c84ae7f992f1b92df242d4aaa0e",
+          "compiler": {
+            "name": "gcc",
+            "version": "13.3.0"
+          },
+          "options": [
+            "-O2"
+          ]
+        },
+        "platform": {
+          "architecture": "x86_64",
+          "system": "linux"
+        },
+        "valgrind": {
+          "version": "3.22.0",
+          "cache_simulation": {
+            "i1": {
+              "size": 32768,
+              "associativity": 8,
+              "line_size": 64
+            },
+            "d1": {
+              "size": 32768,
+              "associativity": 8,
+              "line_size": 64
+            },
+            "ll": {
+              "size": 8388608,
+              "associativity": 16,
+              "line_size": 64
+            },
+            "hardware_prefetch": false
+          },
+          "branch_simulation": true
+        },
+        "events": {
+          "Ir": {
+            "status": "counted",
+            "count": 8000000000
+          },
+          "Dr": {
+            "status": "counted",
+            "count": 2080000000
+          },
+          "Dw": {
+            "status": "counted",
+            "count": 400000000
+          },
+          "I1mr": {
+            "status": "counted",
+            "count": 40
+          },
+          "D1mr": {
+            "status": "counted",
+            "count": 20800000
+          },
+          "D1mw": {
+            "status": "counted",
+            "count": 12
+          },
+          "ILmr": {
+            "status": "counted",
+            "count": 40
+          },
+          "DLmr": {
+            "status": "counted",
+            "count": 9
+          },
+          "DLmw": {
+            "status": "counted",
+            "count": 0
+          },
+          "Bc": {
+            "status": "counted",
+            "count": 800000000
+          },
+          "Bcm": {
+            "status": "counted",
+            "count": 40000
+          },
+          "Bi": {
+            "status": "counted",
+            "count": 0
+          },
+          "Bim": {
+            "status": "counted",
+            "count": 0
+          }
+        }
+      },
+      "source": {
+        "run": "example-native-h2",
+        "collector": {
+          "name": "example-collector",
+          "version": "1.0.0"
+        },
+        "raw_sha256": "73219724726ee2ea1c9e5c0427b4caa013f8d7e88f6b54be7c6bf6ceadc1a70d"
+      },
+      "readings": [
+        {
+          "executions": 10,
+          "duration_ns": 1583680000,
+          "energy_uj": 18845792,
+          "idle_uj": 3167360
+        },
+        {
+          "executions": 10,
+          "duration_ns": 1583680000,
+          "energy_uj": 19083344,
+          "idle_uj": 3167360
+        },
+        {
+          "executions": 10,
+          "duration_ns": 1583680000,
+          "energy_uj": 19004160,
+          "idle_uj": 3167360
+        },
+        {
+          "executions": 10,
+          "duration_ns": 1583680000,
+          "energy_uj": 18924976,
+          "idle_uj": 3167360
+        },
+        {
+          "executions": 10,
+          "duration_ns": 1583680000,
+          "energy_uj": 19162528,
+          "idle_uj": 3167360
+        }
+      ]
+    },
+    {
+      "role": "holdout",
+      "profile": {
+        "schema": "urn:opentlv:probe:schema:callgrind-profile:1",
+        "workload": {
+          "schema": "urn:opentlv:probe:schema:workload:1",
+          "name": "synthetic messages h3",
+          "digest": "sha256:4d99c93995ff6167d8a60623d1fb8a45bfac24dcb09ffbe1d86735f20211cc77",
+          "definition": {
+            "operation": {
+              "standard": {
+                "ref": "urn:opentlv:corpus:standard:fixed",
+                "rules": "flat"
+              },
+              "request": {
+                "operation": "decode",
+                "strictness": "strict",
+                "view": "sequence"
+              },
+              "semantics": "Decode one message and visit every element in order. The tag and the value of each element are read and not copied."
+            },
+            "outcome": "accept",
+            "inputs": [
+              {
+                "sha256": "8e92c9b1c51c0be55b445f04a2a9d9398350368b37781c3a31ab1582c8da3d00",
+                "bytes": 16384,
+                "configuration": null,
+                "check": null
+              }
+            ],
+            "warm_up": 1,
+            "repetitions": 200000,
+            "operations": 200000,
+            "bytes": 3276800000,
+            "region": {
+              "loop": true,
+              "setup": true,
+              "result_read": false,
+              "release": true
+            }
+          }
+        },
+        "source": {
+          "run": "example-callgrind-h3",
+          "collector": {
+            "name": "example-collector",
+            "version": "1.0.0"
+          },
+          "raw_sha256": "b595450b5f63680d84c37bb49608b16985b13302d1acc34c70f47093e40721b6",
+          "report": null
+        },
+        "implementation": {
+          "name": "example-library",
+          "version": "2.4.1"
+        },
+        "build": {
+          "sha256": "e76fd27a6da3f4f904ce8d9aeb49b57b464237bb8c29c6ce015c248ed91d928b",
+          "compiler": {
+            "name": "gcc",
+            "version": "13.3.0"
+          },
+          "options": [
+            "-O2"
+          ]
+        },
+        "platform": {
+          "architecture": "x86_64",
+          "system": "linux"
+        },
+        "valgrind": {
+          "version": "3.22.0",
+          "cache_simulation": {
+            "i1": {
+              "size": 32768,
+              "associativity": 8,
+              "line_size": 64
+            },
+            "d1": {
+              "size": 32768,
+              "associativity": 8,
+              "line_size": 64
+            },
+            "ll": {
+              "size": 8388608,
+              "associativity": 16,
+              "line_size": 64
+            },
+            "hardware_prefetch": false
+          },
+          "branch_simulation": true
+        },
+        "events": {
+          "Ir": {
+            "status": "counted",
+            "count": 5600000000
+          },
+          "Dr": {
+            "status": "counted",
+            "count": 2520000000
+          },
+          "Dw": {
+            "status": "counted",
+            "count": 280000000
+          },
+          "I1mr": {
+            "status": "counted",
+            "count": 40
+          },
+          "D1mr": {
+            "status": "counted",
+            "count": 25200000
+          },
+          "D1mw": {
+            "status": "counted",
+            "count": 12
+          },
+          "ILmr": {
+            "status": "counted",
+            "count": 40
+          },
+          "DLmr": {
+            "status": "counted",
+            "count": 9
+          },
+          "DLmw": {
+            "status": "counted",
+            "count": 0
+          },
+          "Bc": {
+            "status": "counted",
+            "count": 560000000
+          },
+          "Bcm": {
+            "status": "counted",
+            "count": 20000
+          },
+          "Bi": {
+            "status": "counted",
+            "count": 0
+          },
+          "Bim": {
+            "status": "counted",
+            "count": 0
+          }
+        }
+      },
+      "source": {
+        "run": "example-native-h3",
+        "collector": {
+          "name": "example-collector",
+          "version": "1.0.0"
+        },
+        "raw_sha256": "f3ae673336efc245f9103b38812249114291bad4f89f44183a5fb9e59b17db1c"
+      },
+      "readings": [
+        {
+          "executions": 10,
+          "duration_ns": 1357440000,
+          "energy_uj": 16153536,
+          "idle_uj": 2714880
+        },
+        {
+          "executions": 10,
+          "duration_ns": 1357440000,
+          "energy_uj": 16357152,
+          "idle_uj": 2714880
+        },
+        {
+          "executions": 10,
+          "duration_ns": 1357440000,
+          "energy_uj": 16289280,
+          "idle_uj": 2714880
+        },
+        {
+          "executions": 10,
+          "duration_ns": 1357440000,
+          "energy_uj": 16221408,
+          "idle_uj": 2714880
+        },
+        {
+          "executions": 10,
+          "duration_ns": 1357440000,
+          "energy_uj": 16425024,
+          "idle_uj": 2714880
+        }
+      ]
+    }
+  ]
+}

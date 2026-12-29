@@ -26,6 +26,7 @@ interpreted as described in [RFC 2119].
 - [Minimum standard](#minimum-standard)
 - [Compatibility](#compatibility)
 - [Estimating energy](#estimating-energy)
+- [Comparing energy](#comparing-energy)
 - [Limits of the evidence](#limits-of-the-evidence)
 - [Responsibilities](#responsibilities)
 - [Serialization and versions](#serialization-and-versions)
@@ -36,8 +37,9 @@ interpreted as described in [RFC 2119].
 The schemas and examples are published with the package. The module
 `opentlv_probe.callgrind` [reads profiles](#reading-profiles) ([#94]), and
 `opentlv_probe.energy` reads calibrations and [estimates
-energy](#estimating-energy) ([#95]). No command uses them yet. [#96] adds the
-views of a comparison.
+energy](#estimating-energy) ([#95]). The optional command `opentlv-probe energy`
+[compares](#comparing-energy) saved profiles ([#96]), and the
+[energy guide](energy-guide.md) shows its use.
 
 **No target is supported yet.** A calibration of a real target needs native
 measurements that meet the [minimum standard](#minimum-standard), and none
@@ -48,11 +50,12 @@ real profile is its counts.
 | --- | --- |
 | [`callgrind-profile-1.schema.json`][profile schema] | `urn:opentlv:probe:schema:callgrind-profile:1` |
 | [`energy-calibration-1.schema.json`][calibration schema] | `urn:opentlv:probe:schema:energy-calibration:1` |
-| [`examples/`][examples] | [Examples](#examples) of both, and of their compatibility |
+| [`energy-comparison-1.schema.json`][comparison schema] | `urn:opentlv:probe:schema:energy-comparison:1` |
+| [`examples/`][examples] | [Examples](#examples) of the profile and the calibration, and of their compatibility |
 
 ## Principles
 
-- **Optional and separate.** Both artifacts are companions of a run. Conformance
+- **Optional and separate.** All these artifacts are companions of a run. Conformance
   reports, verdicts, exit codes, and CI results do not depend on them.
 - **Native energy only.** The energy in a calibration comes from an instrument
   that measured native runs. The energy or time of a profiled run, the duration
@@ -466,6 +469,71 @@ target, the boundary, the idle policy, and the accuracy of the instrument, which
 the calibration has. An invalid document gives neither: `estimate` refuses it
 with an exception.
 
+## Comparing energy
+
+```text
+opentlv-probe energy PROFILE [PROFILE ...] [--calibration FILE] [--json FILE] [--markdown FILE]
+```
+
+The command reads one or more profiles and at most one calibration offline. The
+first profile is the reference, and each other one is compared with it. Runs are
+never ranked. At least one output is needed, and `-` is standard output. A
+summary goes to standard error.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | The outputs were written, whatever the result, also without any estimate |
+| 1 | A profile or the calibration is invalid or unsupported, or an output cannot be written |
+| 2 | Misuse, such as no output, a file that cannot be read, or an output that is an input |
+
+The exit code never says what the comparison found, and no conformance report,
+verdict, or CI result depends on it.
+
+### Results of a comparison
+
+The first row that applies gives the result:
+
+| `result` | Applies when | `reasons` |
+| --- | --- | --- |
+| `refused` | The [counts cannot be compared](#comparison-of-counts) | Every reason, with pointers into both profiles |
+| `counts-only` | The reference or the run has no estimate | `no-estimate` for each, with a pointer into the artifact |
+| `inconclusive` | The [intervals](#uncertainty) overlap, or share a bound | None |
+| `lower`, `higher` | The whole interval of the run is below or above that of the reference | None |
+
+Only the last three have a `difference`: the energy of the run less that of the
+reference. Its interval goes from the lowest energy of the run less the highest of
+the reference to the highest less the lowest. It includes zero exactly when the
+result is `inconclusive`.
+
+### Energy comparison artifact
+
+| Member | Content |
+| --- | --- |
+| `schema` | `urn:opentlv:probe:schema:energy-comparison:1` |
+| `probe` | The `version` of Probe |
+| `calibration` | `null`, or the path, the SHA-256, and every member of the calibration except its samples, with the `insufficiencies` |
+| `runs` | For each profile its path, SHA-256, source, implementation, build, platform, and settings, the workload with the number of inputs in place of the inputs, every counter, and the estimate or the reasons why it is `null` |
+| `comparisons` | For each run after the first its index, the result, the reasons, and the difference |
+
+- Without a calibration, the reason of each run is `no-calibration`. The others
+  are those of an [estimate](#estimate).
+- An estimate has its `evidence`, the energy in each [unit](#units), and the
+  largest errors of the model and the baseline.
+- A counter that was not counted has only its status. It has no number.
+- Decisions use exact numbers. The text of a number has 6 significant digits, or
+  all digits before the decimal point if there are more. A value is rounded half
+  to even, and the bounds of an interval outward. A number other than zero is
+  never written as zero.
+- The artifact has the exact counts and coefficients, so every rounded number can
+  be recalculated from it.
+- The same inputs, paths, and version of Probe give the same bytes. There is no
+  time stamp.
+
+The Markdown summary is made from the artifact alone and shows every value of it.
+Synthetic evidence is stated at its top and next to every estimate. All text of
+the inputs is in code spans, as in a
+[report summary](report-reader.md#markdown). Programs must read the artifact.
+
 ## Limits of the evidence
 
 - Callgrind counts user-space instructions. Work of the kernel, waiting, and
@@ -486,7 +554,7 @@ with an exception.
 | Party | Owns |
 | --- | --- |
 | Collector, such as TestLab | Drivers for each library, running Callgrind, access to energy instruments, native measurements, the choice of samples, and publishing raw evidence |
-| Probe | The contracts, offline reading and validation, estimates, and comparison. Probe runs no profiler and reads no sensor |
+| Probe | The contracts, offline reading and validation, estimates, and comparisons. Probe runs no profiler and reads no sensor |
 | Corpus | Messages, expectations, check IDs, and definition digests |
 
 ## Serialization and versions
@@ -529,5 +597,6 @@ the largest error of 0.0403, the interval is 3.8388 J to 4.1612 J per million.
 [RFC 2119]: https://www.rfc-editor.org/rfc/rfc2119
 [callgrind format]: https://valgrind.org/docs/manual/cl-format.html
 [profile schema]: ../src/opentlv_probe/companion/schemas/callgrind-profile-1.schema.json
+[comparison schema]: ../src/opentlv_probe/comparison/schemas/energy-comparison-1.schema.json
 [calibration schema]: ../src/opentlv_probe/companion/schemas/energy-calibration-1.schema.json
 [examples]: ../src/opentlv_probe/companion/examples/

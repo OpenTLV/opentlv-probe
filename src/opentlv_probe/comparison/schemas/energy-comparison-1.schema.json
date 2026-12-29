@@ -1,0 +1,1151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:opentlv:probe:schema:energy-comparison:1",
+  "title": "OpenTLV Probe energy comparison, version 1",
+  "description": "The output of opentlv-probe energy. docs/energy-evidence.md specifies it.",
+  "$ref": "#/$defs/comparison",
+  "$defs": {
+    "comparison": {
+      "description": "The counts and estimated energies of one or more profiles, each compared with the first. An estimate is a prediction and not a measurement. It is no conformance report.",
+      "type": "object",
+      "required": [
+        "schema",
+        "probe",
+        "calibration",
+        "runs",
+        "comparisons"
+      ],
+      "properties": {
+        "schema": {
+          "const": "urn:opentlv:probe:schema:energy-comparison:1"
+        },
+        "probe": {
+          "description": "The Probe that made the comparison.",
+          "type": "object",
+          "required": [
+            "version"
+          ],
+          "properties": {
+            "version": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        "calibration": {
+          "description": "The calibration of every estimate, or null when none was given.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/calibration"
+            }
+          ]
+        },
+        "runs": {
+          "description": "The profiles in the given order. The first is the reference.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/run"
+          }
+        },
+        "comparisons": {
+          "description": "One comparison with the reference for every other run, in their order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/result"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "calibration": {
+      "description": "The identity and conclusions of the calibration. Its samples are only in its file.",
+      "type": "object",
+      "required": [
+        "path",
+        "sha256",
+        "id",
+        "revision",
+        "evidence",
+        "target",
+        "measurement",
+        "valgrind",
+        "domain",
+        "model",
+        "baseline",
+        "insufficiencies"
+      ],
+      "properties": {
+        "path": {
+          "description": "The path as given.",
+          "type": "string"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "id": {
+          "description": "The name of the calibration, the same for all its revisions.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+        },
+        "revision": {
+          "description": "The revision of the calibration. Any change of the document gets a new one.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "evidence": {
+          "description": "native: independent measurements on the target. synthetic: invented values for tests and examples, which support no statement about a real target.",
+          "enum": [
+            "native",
+            "synthetic"
+          ]
+        },
+        "target": {
+          "description": "The computer that the model describes.",
+          "type": "object",
+          "required": [
+            "name",
+            "cpu",
+            "configuration",
+            "platform"
+          ],
+          "properties": {
+            "name": {
+              "$ref": "#/$defs/label"
+            },
+            "cpu": {
+              "description": "The exact processor model.",
+              "$ref": "#/$defs/label"
+            },
+            "configuration": {
+              "description": "The settings that affect power, such as the frequency policy, turbo, and the cores in use.",
+              "$ref": "#/$defs/label"
+            },
+            "platform": {
+              "$ref": "#/$defs/platform"
+            }
+          },
+          "additionalProperties": false
+        },
+        "measurement": {
+          "description": "How the native energy was measured.",
+          "type": "object",
+          "required": [
+            "boundary",
+            "method",
+            "instrument",
+            "resolution_uj",
+            "accuracy",
+            "idle"
+          ],
+          "properties": {
+            "boundary": {
+              "description": "The parts of the target whose energy was measured.",
+              "enum": [
+                "cpu-cores",
+                "cpu-package",
+                "cpu-package-and-memory",
+                "device"
+              ]
+            },
+            "method": {
+              "description": "The kind of instrument.",
+              "enum": [
+                "hardware-counter",
+                "on-board-sensor",
+                "external-meter"
+              ]
+            },
+            "instrument": {
+              "description": "The exact instrument, or the interface of the counter.",
+              "$ref": "#/$defs/label"
+            },
+            "resolution_uj": {
+              "description": "The smallest difference that the instrument shows, in microjoules, rounded up.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "accuracy": {
+              "description": "The stated relative accuracy of the instrument, or null when none is stated.",
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/decimal"
+                }
+              ]
+            },
+            "idle": {
+              "description": "included: the energy has the idle power of the boundary. subtracted: idle_uj of each reading is subtracted.",
+              "enum": [
+                "included",
+                "subtracted"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "valgrind": {
+          "description": "The Valgrind version and settings of every sample, which a profile must have too.",
+          "$ref": "#/$defs/valgrind"
+        },
+        "domain": {
+          "description": "The kinds of workloads that the model is for.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 256,
+          "uniqueItems": true,
+          "items": {
+            "description": "One kind of workload.",
+            "type": "object",
+            "required": [
+              "operation",
+              "outcome",
+              "region"
+            ],
+            "properties": {
+              "operation": {
+                "$ref": "#/$defs/operation"
+              },
+              "outcome": {
+                "$ref": "#/$defs/outcome"
+              },
+              "region": {
+                "$ref": "#/$defs/region"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "model": {
+          "description": "The model.",
+          "type": "object",
+          "required": [
+            "form",
+            "fit",
+            "coefficients",
+            "max_error"
+          ],
+          "properties": {
+            "form": {
+              "description": "The energy is the sum of each count times its coefficient, without a constant.",
+              "const": "linear"
+            },
+            "fit": {
+              "description": "How the coefficients follow from the training samples.",
+              "const": "relative-least-squares"
+            },
+            "coefficients": {
+              "description": "The required events, always with Ir, and the energy of each event in nanojoules.",
+              "type": "object",
+              "required": [
+                "Ir"
+              ],
+              "propertyNames": {
+                "enum": [
+                  "Ir",
+                  "Dr",
+                  "Dw",
+                  "I1mr",
+                  "D1mr",
+                  "D1mw",
+                  "ILmr",
+                  "DLmr",
+                  "DLmw",
+                  "Bc",
+                  "Bcm",
+                  "Bi",
+                  "Bim"
+                ]
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/positive_decimal"
+              }
+            },
+            "max_error": {
+              "description": "The largest relative error of a holdout reading, rounded up to four decimal places. It is the uncertainty of every estimate.",
+              "$ref": "#/$defs/decimal"
+            }
+          },
+          "additionalProperties": false
+        },
+        "baseline": {
+          "description": "The same fit and validation with Ir as the only event.",
+          "type": "object",
+          "required": [
+            "coefficient",
+            "max_error"
+          ],
+          "properties": {
+            "coefficient": {
+              "$ref": "#/$defs/positive_decimal"
+            },
+            "max_error": {
+              "$ref": "#/$defs/decimal"
+            }
+          },
+          "additionalProperties": false
+        },
+        "insufficiencies": {
+          "description": "The conditions of the minimum standard that it does not meet.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reason"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "run": {
+      "description": "One profile with its counts, and either an estimate or the reasons why there is none.",
+      "type": "object",
+      "required": [
+        "path",
+        "sha256",
+        "source",
+        "implementation",
+        "build",
+        "platform",
+        "valgrind",
+        "workload",
+        "unit",
+        "counters",
+        "estimate",
+        "reasons"
+      ],
+      "properties": {
+        "path": {
+          "description": "The path as given.",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "The SHA-256 of the profile.",
+          "$ref": "#/$defs/sha256"
+        },
+        "source": {
+          "description": "Where the counts come from.",
+          "type": "object",
+          "required": [
+            "run",
+            "collector",
+            "raw_sha256",
+            "report"
+          ],
+          "properties": {
+            "run": {
+              "description": "The run of the collector, as an opaque reference.",
+              "$ref": "#/$defs/label"
+            },
+            "collector": {
+              "description": "The program that ran Callgrind and wrote this document.",
+              "$ref": "#/$defs/identity"
+            },
+            "raw_sha256": {
+              "description": "The SHA-256 of the Callgrind output file with the counts.",
+              "$ref": "#/$defs/sha256"
+            },
+            "report": {
+              "description": "The conformance report of the same implementation, or null when there is none.",
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "description": "A saved report.",
+                  "type": "object",
+                  "required": [
+                    "schema",
+                    "sha256"
+                  ],
+                  "properties": {
+                    "schema": {
+                      "type": "string",
+                      "pattern": "^urn:opentlv:probe:schema:report:[1-9][0-9]*$"
+                    },
+                    "sha256": {
+                      "$ref": "#/$defs/sha256"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "implementation": {
+          "description": "The implementation, as its adapter handshake identifies it.",
+          "$ref": "#/$defs/identity"
+        },
+        "build": {
+          "description": "The measured build.",
+          "type": "object",
+          "required": [
+            "sha256",
+            "compiler",
+            "options"
+          ],
+          "properties": {
+            "sha256": {
+              "description": "The SHA-256 of the executable or library file with the measured code.",
+              "$ref": "#/$defs/sha256"
+            },
+            "compiler": {
+              "description": "The compiler.",
+              "type": "object",
+              "required": [
+                "name",
+                "version"
+              ],
+              "properties": {
+                "name": {
+                  "$ref": "#/$defs/label"
+                },
+                "version": {
+                  "$ref": "#/$defs/label"
+                }
+              },
+              "additionalProperties": false
+            },
+            "options": {
+              "description": "The options that affect the generated code, in command-line order.",
+              "type": "array",
+              "maxItems": 256,
+              "items": {
+                "$ref": "#/$defs/label"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "platform": {
+          "description": "The platform that the build is for and that Callgrind ran on.",
+          "$ref": "#/$defs/platform"
+        },
+        "valgrind": {
+          "$ref": "#/$defs/valgrind"
+        },
+        "workload": {
+          "description": "The workload of the profile.",
+          "type": "object",
+          "required": [
+            "name",
+            "digest",
+            "definition"
+          ],
+          "properties": {
+            "name": {
+              "$ref": "#/$defs/label"
+            },
+            "digest": {
+              "$ref": "#/$defs/digest"
+            },
+            "definition": {
+              "$ref": "#/$defs/definition"
+            }
+          },
+          "additionalProperties": false
+        },
+        "unit": {
+          "description": "The unit of per_operation.",
+          "const": "events per operation"
+        },
+        "counters": {
+          "description": "Every event.",
+          "type": "object",
+          "required": [
+            "Ir",
+            "Dr",
+            "Dw",
+            "I1mr",
+            "D1mr",
+            "D1mw",
+            "ILmr",
+            "DLmr",
+            "DLmw",
+            "Bc",
+            "Bcm",
+            "Bi",
+            "Bim"
+          ],
+          "properties": {
+            "Ir": {
+              "$ref": "#/$defs/counted"
+            },
+            "Dr": {
+              "$ref": "#/$defs/counter"
+            },
+            "Dw": {
+              "$ref": "#/$defs/counter"
+            },
+            "I1mr": {
+              "$ref": "#/$defs/counter"
+            },
+            "D1mr": {
+              "$ref": "#/$defs/counter"
+            },
+            "D1mw": {
+              "$ref": "#/$defs/counter"
+            },
+            "ILmr": {
+              "$ref": "#/$defs/counter"
+            },
+            "DLmr": {
+              "$ref": "#/$defs/counter"
+            },
+            "DLmw": {
+              "$ref": "#/$defs/counter"
+            },
+            "Bc": {
+              "$ref": "#/$defs/counter"
+            },
+            "Bcm": {
+              "$ref": "#/$defs/counter"
+            },
+            "Bi": {
+              "$ref": "#/$defs/counter"
+            },
+            "Bim": {
+              "$ref": "#/$defs/counter"
+            }
+          },
+          "additionalProperties": false
+        },
+        "estimate": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/estimate"
+            }
+          ]
+        },
+        "reasons": {
+          "description": "Every reason why there is no estimate. The locations are pointers into the profile, or into the calibration for calibration-insufficient.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reason"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "estimate": {
+              "type": "null"
+            },
+            "reasons": {
+              "minItems": 1
+            }
+          }
+        },
+        {
+          "properties": {
+            "estimate": {
+              "type": "object"
+            },
+            "reasons": {
+              "maxItems": 0
+            }
+          }
+        }
+      ]
+    },
+    "counted": {
+      "description": "A counted event, possibly with a count of zero.",
+      "type": "object",
+      "required": [
+        "status",
+        "count",
+        "per_operation"
+      ],
+      "properties": {
+        "status": {
+          "const": "counted"
+        },
+        "count": {
+          "description": "The count of the whole measured region.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "per_operation": {
+          "description": "The count for one operation, rounded.",
+          "$ref": "#/$defs/number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "counter": {
+      "description": "An event with its count, or the reason why there is none, which is never a count of zero.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/counted"
+        },
+        {
+          "description": "The event was not counted.",
+          "type": "object",
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "disabled",
+                "not-recorded"
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "estimate": {
+      "description": "The predicted energy on the target of the calibration.",
+      "type": "object",
+      "required": [
+        "evidence",
+        "per_million",
+        "per_operation",
+        "region",
+        "max_error",
+        "baseline_error"
+      ],
+      "properties": {
+        "evidence": {
+          "description": "synthetic: the calibration has invented values, so the estimate says nothing about a real computer.",
+          "enum": [
+            "native",
+            "synthetic"
+          ]
+        },
+        "per_million": {
+          "$ref": "#/$defs/per_million"
+        },
+        "per_operation": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/energy"
+            },
+            {
+              "properties": {
+                "unit": {
+                  "const": "nJ per operation"
+                }
+              }
+            }
+          ]
+        },
+        "region": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/energy"
+            },
+            {
+              "properties": {
+                "unit": {
+                  "const": "J"
+                }
+              }
+            }
+          ]
+        },
+        "max_error": {
+          "description": "The largest relative error of the model on the holdout readings.",
+          "$ref": "#/$defs/number"
+        },
+        "baseline_error": {
+          "description": "The same for the model with Ir alone.",
+          "$ref": "#/$defs/number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "per_million": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/energy"
+        },
+        {
+          "properties": {
+            "unit": {
+              "const": "J per million operations"
+            }
+          }
+        }
+      ]
+    },
+    "energy": {
+      "description": "A rounded energy with its interval, whose bounds are rounded outward. The interval has no stated probability.",
+      "type": "object",
+      "required": [
+        "value",
+        "low",
+        "high",
+        "unit"
+      ],
+      "properties": {
+        "value": {
+          "$ref": "#/$defs/number"
+        },
+        "low": {
+          "$ref": "#/$defs/number"
+        },
+        "high": {
+          "$ref": "#/$defs/number"
+        },
+        "unit": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "number": {
+      "description": "A decimal number without an exponent or superfluous zeros.",
+      "type": "string",
+      "pattern": "^(0|-?[1-9][0-9]*|-?(0|[1-9][0-9]*)\\.[0-9]*[1-9])$"
+    },
+    "reason": {
+      "description": "Why something is missing or refused.",
+      "type": "object",
+      "required": [
+        "code",
+        "location",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^[a-z]+(-[a-z]+)*$"
+        },
+        "location": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "result": {
+      "description": "The comparison of a run with the reference.",
+      "type": "object",
+      "required": [
+        "run",
+        "reference",
+        "result",
+        "reasons",
+        "difference"
+      ],
+      "properties": {
+        "run": {
+          "description": "The index of the run.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "reference": {
+          "description": "The index of the reference.",
+          "const": 0
+        },
+        "result": {
+          "description": "refused: the work or the conditions differ. counts-only: a run has no estimate. inconclusive: the intervals overlap. lower, higher: the interval of the run is entirely below or above that of the reference.",
+          "enum": [
+            "refused",
+            "counts-only",
+            "inconclusive",
+            "lower",
+            "higher"
+          ]
+        },
+        "reasons": {
+          "description": "Why nothing is compared (refused, with pointers into both profiles), or which run has no estimate (counts-only, with pointers into this document).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reason"
+          }
+        },
+        "difference": {
+          "description": "The energy of the run less that of the reference, or null without a comparison of energies.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/per_million"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "result": {
+              "enum": [
+                "refused",
+                "counts-only"
+              ]
+            },
+            "reasons": {
+              "minItems": 1
+            },
+            "difference": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "properties": {
+            "result": {
+              "enum": [
+                "inconclusive",
+                "lower",
+                "higher"
+              ]
+            },
+            "reasons": {
+              "maxItems": 0
+            },
+            "difference": {
+              "type": "object"
+            }
+          }
+        }
+      ]
+    },
+    "definition": {
+      "description": "The definition, with the number of inputs in place of the inputs, which the digest covers.",
+      "type": "object",
+      "required": [
+        "operation",
+        "outcome",
+        "inputs",
+        "warm_up",
+        "repetitions",
+        "operations",
+        "bytes",
+        "region"
+      ],
+      "properties": {
+        "operation": {
+          "$ref": "#/$defs/operation"
+        },
+        "outcome": {
+          "$ref": "#/$defs/outcome"
+        },
+        "inputs": {
+          "description": "The number of inputs of the mix.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "warm_up": {
+          "description": "How often the whole input mix is processed directly before the measured region.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "repetitions": {
+          "description": "How often the whole input mix is processed in the measured region.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "operations": {
+          "description": "The operations in the measured region: the number of inputs times the repetitions.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "bytes": {
+          "description": "The message bytes in the measured region: the bytes of all inputs times the repetitions.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "region": {
+          "$ref": "#/$defs/region"
+        }
+      },
+      "additionalProperties": false
+    },
+    "region": {
+      "description": "The work that the measured region has in addition to the operations. Process start, builds, adapter transport, validation of results, and rendering are always outside it.",
+      "type": "object",
+      "required": [
+        "loop",
+        "setup",
+        "result_read",
+        "release"
+      ],
+      "properties": {
+        "loop": {
+          "description": "The loop over the input mix and its repetitions.",
+          "type": "boolean"
+        },
+        "setup": {
+          "description": "Creating the reader, writer, or context that an operation uses.",
+          "type": "boolean"
+        },
+        "result_read": {
+          "description": "Reading the result of an operation, when the operation does not already do so.",
+          "type": "boolean"
+        },
+        "release": {
+          "description": "Releasing what an operation or its setup allocated.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "outcome": {
+      "description": "The outcome of every operation. Acceptances and rejections are never mixed in one workload.",
+      "enum": [
+        "accept",
+        "reject"
+      ]
+    },
+    "operation": {
+      "description": "One counted operation: one call of the library operation with one input.",
+      "type": "object",
+      "required": [
+        "standard",
+        "request",
+        "semantics"
+      ],
+      "properties": {
+        "standard": {
+          "description": "normative.standard of the Corpus cases, or null for an operation without a Corpus standard.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/standard"
+            }
+          ]
+        },
+        "request": {
+          "$ref": "#/$defs/request"
+        },
+        "semantics": {
+          "description": "What one operation does and which result it makes available, as one line of text. Any change of the text changes the identity.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "request": {
+      "description": "The request, as in the adapter protocol.",
+      "type": "object",
+      "required": [
+        "operation",
+        "strictness",
+        "view"
+      ],
+      "properties": {
+        "operation": {
+          "$ref": "#/$defs/key"
+        },
+        "strictness": {
+          "$ref": "#/$defs/key"
+        },
+        "view": {
+          "$ref": "#/$defs/key"
+        }
+      },
+      "additionalProperties": false
+    },
+    "key": {
+      "type": "string",
+      "maxLength": 32,
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "standard": {
+      "description": "The standard, as in the adapter protocol.",
+      "type": "object",
+      "required": [
+        "ref",
+        "rules"
+      ],
+      "properties": {
+        "ref": {
+          "type": "string",
+          "pattern": "^urn:opentlv:corpus:standard:[a-z]+$"
+        },
+        "rules": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]{0,15}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "label": {
+      "description": "One line of 1 to 128 characters.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    },
+    "valgrind": {
+      "description": "The version of Valgrind and the settings that affect which events Callgrind counts and how.",
+      "type": "object",
+      "required": [
+        "version",
+        "cache_simulation",
+        "branch_simulation"
+      ],
+      "properties": {
+        "version": {
+          "description": "The version without the prefix, such as 3.22.0.",
+          "type": "string",
+          "pattern": "^[0-9]+(\\.[0-9]+){1,2}([.-][A-Za-z0-9.-]{1,32})?$"
+        },
+        "cache_simulation": {
+          "description": "null without --cache-sim=yes, otherwise the simulated caches.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "description": "The simulated caches.",
+              "type": "object",
+              "required": [
+                "i1",
+                "d1",
+                "ll",
+                "hardware_prefetch"
+              ],
+              "properties": {
+                "i1": {
+                  "$ref": "#/$defs/cache"
+                },
+                "d1": {
+                  "$ref": "#/$defs/cache"
+                },
+                "ll": {
+                  "$ref": "#/$defs/cache"
+                },
+                "hardware_prefetch": {
+                  "description": "Whether --simulate-hwpref=yes was given.",
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "branch_simulation": {
+          "description": "Whether --branch-sim=yes was given.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "cache": {
+      "description": "One simulated cache.",
+      "type": "object",
+      "required": [
+        "size",
+        "associativity",
+        "line_size"
+      ],
+      "properties": {
+        "size": {
+          "description": "The size in bytes.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "associativity": {
+          "description": "The number of ways.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "line_size": {
+          "description": "The line size in bytes.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "additionalProperties": false
+    },
+    "platform": {
+      "description": "A platform.",
+      "type": "object",
+      "required": [
+        "architecture",
+        "system"
+      ],
+      "properties": {
+        "architecture": {
+          "description": "The machine name in lowercase, as uname -m prints it, such as x86_64 or aarch64.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$"
+        },
+        "system": {
+          "description": "The system name in lowercase, as uname -s prints it, such as linux.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "identity": {
+      "description": "A name and version, and a revision when the version alone does not identify it.",
+      "type": "object",
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/label"
+        },
+        "version": {
+          "$ref": "#/$defs/label"
+        },
+        "revision": {
+          "$ref": "#/$defs/label"
+        }
+      },
+      "additionalProperties": false
+    },
+    "decimal": {
+      "description": "An exact number of zero or more in decimal notation, without superfluous zeros.",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,8})(\\.[0-9]{0,11}[1-9])?$"
+    },
+    "positive_decimal": {
+      "$ref": "#/$defs/decimal",
+      "not": {
+        "const": "0"
+      }
+    }
+  }
+}

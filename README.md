@@ -128,6 +128,20 @@ the same policy through `SelectionPolicy.of(requests=...)`. The
 [report contract](docs/report.md) defines the group counts, findings and exit codes.
 For bounded execution and continuation see [adapter isolation](docs/adapter-isolation.md).
 
+### Estimated energy
+
+The optional command `energy` compares the event counts of saved Callgrind
+profiles offline and, with a validated calibration, their estimated energy:
+
+```sh
+opentlv-probe energy first.json second.json --calibration target.json --json energy.json --markdown energy.md
+```
+
+An estimate is a prediction with an uncertainty, not a measurement. No real
+target is supported yet, so real profiles give counts only. The
+[energy guide](docs/energy-guide.md) has an example with synthetic evidence. No
+conformance report, verdict, or CI result depends on this command.
+
 ### Snapshot verification
 
 Probe inspects both collections for incompatible identities and verifies the registry,
@@ -139,16 +153,16 @@ The [upgrade guide](docs/release-scoped-upgrade.md) gives the pin and digest alg
 
 | Path | Contents |
 | --- | --- |
-| `src/opentlv_probe/` | The Probe package: command-line interface, snapshot boundary, loader, digest, lifecycle projection, selection, support decisions, adapter protocol records, bounded adapter execution in one or more sessions, evaluation, known-defect declarations and their matching, the CI policy, reports, the offline report reader with its views, the verification of recorded evidence, the replay of a recorded run, the comparison of saved reports, and the reader of [Callgrind profiles](docs/energy-evidence.md#reading-profiles) with the [estimate of energy](docs/energy-evidence.md#estimating-energy), which no command uses yet |
+| `src/opentlv_probe/` | The Probe package: command-line interface, snapshot boundary, loader, digest, lifecycle projection, selection, support decisions, adapter protocol records, bounded adapter execution in one or more sessions, evaluation, known-defect declarations and their matching, the CI policy, reports, the offline report reader with its views, the verification of recorded evidence, the replay of a recorded run, the comparison of saved reports, and the reader of [Callgrind profiles](docs/energy-evidence.md#reading-profiles) with the [estimate and comparison of energy](docs/energy-evidence.md#comparing-energy) |
 | `src/opentlv_probe/protocol/` | The JSON Schemas and example transcripts of the [adapter protocol] |
 | `src/opentlv_probe/report/` | The JSON Schemas of the [report](docs/report.md) versions |
-| `src/opentlv_probe/comparison/` | The JSON Schema of the [report comparison](docs/report-comparison.md#comparison-artifact) |
+| `src/opentlv_probe/comparison/` | The JSON Schemas of the [report comparison](docs/report-comparison.md#comparison-artifact) and the [energy comparison](docs/energy-evidence.md#energy-comparison-artifact) |
 | `src/opentlv_probe/declarations/` | The JSON Schema and examples of the [known-defect declaration contract] |
 | `src/opentlv_probe/companion/` | The JSON Schemas and examples of the [measured workload](docs/workload.md) and of the [Callgrind profile and energy calibration](docs/energy-evidence.md) |
 | `tests/` | Tests and Probe-owned stub responses for the external Corpus snapshot |
 | `scripts/` | The release asset tool, which builds, verifies, and attaches the release assets; see [releasing](docs/releasing.md) |
 | `pyproject.toml` | Package metadata, the runtime dependency, and the command entry point |
-| `docs/` | The adapter protocol, [adapter isolation, continuation, and resource limits](docs/adapter-isolation.md), report, offline report reader, replay, report comparison, known-defect declaration, [workload](docs/workload.md), and [energy evidence](docs/energy-evidence.md) specifications, the replay and comparison guides, the execution boundary, contributor and release documentation, and the governance record |
+| `docs/` | The adapter protocol, [adapter isolation, continuation, and resource limits](docs/adapter-isolation.md), report, offline report reader, replay, report comparison, known-defect declaration, [workload](docs/workload.md), and [energy evidence](docs/energy-evidence.md) specifications, the replay, comparison, and [energy](docs/energy-guide.md) guides, the execution boundary, contributor and release documentation, and the governance record |
 | `LICENSES/` | License texts referenced by the SPDX metadata |
 | `.github/` | Workflows, including Full CI and the Release workflow, and Dependabot configuration |
 
