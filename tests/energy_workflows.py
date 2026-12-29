@@ -18,6 +18,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -56,12 +57,12 @@ def sha256(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def workload(repetitions: int) -> dict[str, Any]:
+def workload(repetitions: int, cases: Sequence[tuple[str, str, int, str]] = CASES) -> dict[str, Any]:
     """The decode of the mix, in the form that `docs/workload.md` specifies."""
     document = valid("workload", "corpus-accept.json")
     definition = document["definition"]
     inputs = []
-    for serial, octets, width, digest in CASES:
+    for serial, octets, width, digest in cases:
         data, field = bytes.fromhex(octets), {"width": width, "byte_order": "big-endian"}
         inputs.append(
             {

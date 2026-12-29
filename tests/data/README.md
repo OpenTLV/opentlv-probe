@@ -82,6 +82,16 @@ them again with `opentlv-probe energy`, and review the diff.
 Probe. When they change on purpose, write them again from these measurements, and
 review the diff.
 
+`performance/` holds the synthetic evidence of the
+[performance guide](../../docs/performance-guide.md): invented raw output, and a
+measurement for each. The accepted messages have the workload of `energy/`. Do not
+edit the files by hand: `python tests/performance_workflows.py --write` makes them
+again. When changing the pin, update the rejected messages, their digests, and the
+snapshot digest in that script. `performance-readers.json` and
+`performance-readers.md` are the outputs of the main example of the guide, where
+`VERSION` stands for the version of Probe. When they change on purpose, write them
+again with `opentlv-probe performance`, and review the diff.
+
 `reports/` contains saved reports with their expected plain-text and Markdown
 views. Fixtures 1 and 2 cover ordinary and known-defect runs. Fixture 3
 has two formats with different request coverage. Fixture 4 exercises report

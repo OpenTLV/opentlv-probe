@@ -1,0 +1,7 @@
+invented allocation output: gamma-3.2
+sample-1 allocations=500000 allocated_bytes=40000000 peak_live_bytes=80
+sample-2 allocations=500000 allocated_bytes=40000000 peak_live_bytes=80
+sample-3 allocations=500000 allocated_bytes=40000000 peak_live_bytes=80
+sample-4 allocations=500000 allocated_bytes=40000000 peak_live_bytes=80
+sample-5 allocations=500000 allocated_bytes=40000000 peak_live_bytes=80
+sample-6 allocations=500000 allocated_bytes=40000000 peak_live_bytes=-

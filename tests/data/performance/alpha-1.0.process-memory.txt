@@ -1,0 +1,7 @@
+invented process-memory output: alpha-1.0
+sample-1 peak_process_bytes=3145728
+sample-2 peak_process_bytes=3158016
+sample-3 peak_process_bytes=3149824
+sample-4 peak_process_bytes=3145728
+sample-5 peak_process_bytes=3166208
+sample-6 peak_process_bytes=3153920

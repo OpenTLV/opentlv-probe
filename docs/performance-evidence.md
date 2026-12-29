@@ -36,7 +36,9 @@ interpreted as described in [RFC 2119].
 The schema and the examples are published with the package. The module
 `opentlv_probe.performance` [reads measurements](#reading-measurements) ([#111]),
 and the command `opentlv-probe performance`
-[compares them](#comparing-measurements) with a baseline ([#112]).
+[compares them](#comparing-measurements) with a baseline ([#112]). The
+[performance guide](performance-guide.md) shows the whole workflow on synthetic
+evidence and how to collect native measurements ([#113]).
 
 | File | Content |
 | --- | --- |
@@ -462,7 +464,9 @@ its top and for every quantity. All text of the inputs is in code spans, as in a
 | Probe | This contract, the offline reader, and the comparison |
 | [TestLab] | Drivers for each library, the native runs, the tools, the raw output, and the documents |
 
-Probe starts no benchmark and has no code for a library.
+Probe starts no benchmark and has no code for a library. The
+[performance guide](performance-guide.md#collect-measurements-in-testlab) has the
+prerequisites and steps for TestLab.
 
 ## Serialization and versions
 
@@ -499,6 +503,7 @@ the listed `metrics`, where an empty list means that the metric can be compared.
 [#110]: https://github.com/OpenTLV/opentlv-probe/issues/110
 [#111]: https://github.com/OpenTLV/opentlv-probe/issues/111
 [#112]: https://github.com/OpenTLV/opentlv-probe/issues/112
+[#113]: https://github.com/OpenTLV/opentlv-probe/issues/113
 [RFC 2119]: https://www.rfc-editor.org/rfc/rfc2119
 [TestLab]: https://github.com/OpenTLV/opentlv-testlab
 [comparison schema]: ../src/opentlv_probe/comparison/schemas/performance-comparison-1.schema.json
