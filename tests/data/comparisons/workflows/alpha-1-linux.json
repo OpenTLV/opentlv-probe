@@ -1,0 +1,561 @@
+{
+  "schema": "urn:opentlv:probe:schema:report:3",
+  "probe": {
+    "name": "opentlv-probe",
+    "version": "0.1.0"
+  },
+  "reproduction": {
+    "command": [
+      "opentlv-probe",
+      "run",
+      "--corpus",
+      "/data/corpus",
+      "--report",
+      "/data/run/report.json",
+      "--report-version",
+      "3",
+      "--case",
+      "demo.flat.000002",
+      "--case",
+      "demo.flat.000003",
+      "--case",
+      "demo.flat.000004",
+      "--case",
+      "demo.flat.000005",
+      "--case",
+      "demo.flat.000007",
+      "--case",
+      "demo.flat.000009",
+      "--",
+      "python3",
+      "-I",
+      "stub_adapter.py",
+      "scripted",
+      "handshake=/data/run/handshake.json",
+      "responses=/data/run/responses.json",
+      "record=/data/run/stdin.jsonl",
+      "after=0"
+    ],
+    "python": "3.11.9",
+    "platform": "linux",
+    "dependencies": {
+      "jsonschema": "4.26.0"
+    }
+  },
+  "corpus": {
+    "path": "/data/corpus",
+    "root": "/data/corpus",
+    "collection": "conformance",
+    "conformance_evidence": true,
+    "usable": true,
+    "files": [
+      {
+        "path": "registry.json",
+        "sha256": "af26b322a9388e198d5aa6b1860258f67c8691eba04833181416b91cfb7c9982"
+      },
+      {
+        "path": "lifecycle.json",
+        "sha256": "6843e897f40124b40e30ce4f9cffba87e9334bda33a6cb51a4f93af07d6a661f"
+      }
+    ],
+    "defects": []
+  },
+  "selection": {
+    "cases": [
+      "demo.flat.000002",
+      "demo.flat.000003",
+      "demo.flat.000004",
+      "demo.flat.000005",
+      "demo.flat.000007",
+      "demo.flat.000009"
+    ],
+    "include_deprecated": false,
+    "checks": 6,
+    "excluded": []
+  },
+  "known_defects": null,
+  "implementations": [
+    {
+      "adapter": {
+        "name": "stub-adapter",
+        "version": "0"
+      },
+      "implementation": {
+        "name": "Alpha",
+        "version": "1.0"
+      },
+      "command": {
+        "program": "python3",
+        "arguments": [
+          "-I",
+          "stub_adapter.py",
+          "scripted",
+          "handshake=/data/run/handshake.json",
+          "responses=/data/run/responses.json",
+          "record=/data/run/stdin.jsonl",
+          "after=0"
+        ],
+        "environment": "inherited",
+        "working_directory": null
+      },
+      "session": {
+        "status": "completed",
+        "detail": "",
+        "protocol": {
+          "offered": [
+            1
+          ],
+          "selected": 1
+        },
+        "containment": "process-group",
+        "controls": {
+          "handshake_timeout_ms": 30000,
+          "response_timeout_ms": 30000,
+          "exit_timeout_ms": 10000,
+          "record_limit": 4194304,
+          "stderr_limit": 65536
+        },
+        "exit_status": 0,
+        "terminated": false,
+        "stderr": {
+          "text": "",
+          "size": 0,
+          "truncated": false
+        }
+      },
+      "handshake": {
+        "type": "handshake",
+        "version": 1,
+        "adapter": {
+          "name": "stub-adapter",
+          "version": "0"
+        },
+        "implementation": {
+          "name": "Alpha",
+          "version": "1.0"
+        },
+        "standards": [
+          {
+            "ref": "urn:opentlv:corpus:standard:demo:1",
+            "rules": [
+              "flat"
+            ],
+            "requests": [
+              {
+                "operation": "decode",
+                "strictness": "strict",
+                "view": "sequence"
+              },
+              {
+                "operation": "decode",
+                "strictness": "strict",
+                "view": "first"
+              }
+            ],
+            "configurations": {
+              "properties": {
+                "mode": {
+                  "const": "plain"
+                }
+              }
+            },
+            "capabilities": []
+          }
+        ],
+        "limits": {
+          "complete": false,
+          "known": [
+            {
+              "id": "value-length",
+              "description": "Values up to 255 octets"
+            }
+          ]
+        }
+      },
+      "counts": {
+        "selected": 6,
+        "attempted": 5,
+        "judged": 5,
+        "pass": 4,
+        "fail": 1,
+        "unsupported": 1,
+        "not_applicable": 0,
+        "error": 0,
+        "undeclared_limit": 0,
+        "support_conflict": 0,
+        "known": 0,
+        "unresolved": 1
+      },
+      "groups": [
+        {
+          "standard": {
+            "ref": "urn:opentlv:corpus:standard:demo:1",
+            "rules": "flat"
+          },
+          "request": {
+            "operation": "decode",
+            "strictness": "strict",
+            "view": "sequence"
+          },
+          "counts": {
+            "selected": 6,
+            "attempted": 5,
+            "judged": 5,
+            "pass": 4,
+            "fail": 1,
+            "unsupported": 1,
+            "not_applicable": 0,
+            "error": 0,
+            "undeclared_limit": 0,
+            "support_conflict": 0,
+            "known": 0,
+            "unresolved": 1
+          }
+        }
+      ],
+      "not_judged": [],
+      "declarations": [],
+      "checks": [
+        {
+          "check_id": "demo.flat.000002/decode",
+          "case_id": "demo.flat.000002",
+          "key": "decode",
+          "digest": "sha256:b77219a903a830362f51a2ca74e29019cab5a478d96f6b02c6e149dfde92d0e4",
+          "state": "active",
+          "standard": {
+            "ref": "urn:opentlv:corpus:standard:demo:1",
+            "rules": "flat"
+          },
+          "request": {
+            "operation": "decode",
+            "strictness": "strict",
+            "view": "sequence"
+          },
+          "requires": [],
+          "expect": {
+            "result": {
+              "outcome": "accept",
+              "elements": [
+                {
+                  "tag": "01",
+                  "value": "02"
+                }
+              ]
+            }
+          },
+          "support": {
+            "applicability": "applicable",
+            "detail": ""
+          },
+          "request_id": "1",
+          "execution": {
+            "status": "completed",
+            "detail": ""
+          },
+          "response": {
+            "type": "response",
+            "id": "1",
+            "status": "completed",
+            "observation": {
+              "outcome": "accept",
+              "elements": [
+                {
+                  "tag": "01",
+                  "value": "02"
+                }
+              ]
+            }
+          },
+          "undeclared_limit": false,
+          "support_conflict": false,
+          "verdict": "pass",
+          "reason_match": null,
+          "differences": [],
+          "disposition": null,
+          "declaration": null
+        },
+        {
+          "check_id": "demo.flat.000003/decode",
+          "case_id": "demo.flat.000003",
+          "key": "decode",
+          "digest": "sha256:514d4c856bdf6216463b0db4f9474d86cd8fe3552861b03975255d0cf0b1b052",
+          "state": "active",
+          "standard": {
+            "ref": "urn:opentlv:corpus:standard:demo:1",
+            "rules": "flat"
+          },
+          "request": {
+            "operation": "decode",
+            "strictness": "strict",
+            "view": "sequence"
+          },
+          "requires": [],
+          "expect": {
+            "result": {
+              "outcome": "reject",
+              "reason": "truncated.value"
+            }
+          },
+          "support": {
+            "applicability": "applicable",
+            "detail": ""
+          },
+          "request_id": "2",
+          "execution": {
+            "status": "completed",
+            "detail": ""
+          },
+          "response": {
+            "type": "response",
+            "id": "2",
+            "status": "completed",
+            "observation": {
+              "outcome": "accept",
+              "elements": [
+                {
+                  "tag": "01",
+                  "value": "02"
+                }
+              ]
+            }
+          },
+          "undeclared_limit": false,
+          "support_conflict": false,
+          "verdict": "fail",
+          "reason_match": null,
+          "differences": [
+            {
+              "expected": 0,
+              "changes": [
+                {
+                  "pointer": "/elements",
+                  "observed": [
+                    {
+                      "tag": "01",
+                      "value": "02"
+                    }
+                  ]
+                },
+                {
+                  "pointer": "/outcome",
+                  "expected": "reject",
+                  "observed": "accept"
+                },
+                {
+                  "pointer": "/reason",
+                  "expected": "truncated.value"
+                }
+              ],
+              "truncated": false
+            }
+          ],
+          "disposition": "unresolved",
+          "declaration": null
+        },
+        {
+          "check_id": "demo.flat.000004/decode",
+          "case_id": "demo.flat.000004",
+          "key": "decode",
+          "digest": "sha256:72237b6e23981d64654c12fb2fa2508fe228ff84f358ec45c70d5ac99dd7ab87",
+          "state": "active",
+          "standard": {
+            "ref": "urn:opentlv:corpus:standard:demo:1",
+            "rules": "flat"
+          },
+          "request": {
+            "operation": "decode",
+            "strictness": "strict",
+            "view": "sequence"
+          },
+          "requires": [],
+          "expect": {
+            "result": {
+              "outcome": "reject",
+              "reason": "truncated.value"
+            }
+          },
+          "support": {
+            "applicability": "applicable",
+            "detail": ""
+          },
+          "request_id": "3",
+          "execution": {
+            "status": "completed",
+            "detail": ""
+          },
+          "response": {
+            "type": "response",
+            "id": "3",
+            "status": "completed",
+            "observation": {
+              "outcome": "reject",
+              "reason": "truncated.value"
+            }
+          },
+          "undeclared_limit": false,
+          "support_conflict": false,
+          "verdict": "pass",
+          "reason_match": "exact",
+          "differences": [],
+          "disposition": null,
+          "declaration": null
+        },
+        {
+          "check_id": "demo.flat.000005/decode",
+          "case_id": "demo.flat.000005",
+          "key": "decode",
+          "digest": "sha256:8b7c480794b785e7afe310cecb718f57eb654087b855181eafd57fcdf811c033",
+          "state": "active",
+          "standard": {
+            "ref": "urn:opentlv:corpus:standard:demo:1",
+            "rules": "flat"
+          },
+          "request": {
+            "operation": "decode",
+            "strictness": "strict",
+            "view": "sequence"
+          },
+          "requires": [],
+          "expect": {
+            "result": {
+              "outcome": "reject",
+              "reason": "truncated.value"
+            }
+          },
+          "support": {
+            "applicability": "applicable",
+            "detail": ""
+          },
+          "request_id": "4",
+          "execution": {
+            "status": "completed",
+            "detail": ""
+          },
+          "response": {
+            "type": "response",
+            "id": "4",
+            "status": "completed",
+            "observation": {
+              "outcome": "reject",
+              "reason": "truncated.value"
+            }
+          },
+          "undeclared_limit": false,
+          "support_conflict": false,
+          "verdict": "pass",
+          "reason_match": "exact",
+          "differences": [],
+          "disposition": null,
+          "declaration": null
+        },
+        {
+          "check_id": "demo.flat.000007/decode",
+          "case_id": "demo.flat.000007",
+          "key": "decode",
+          "digest": "sha256:ae7d94ed484c134db6357d52ab0d2eb234dbd9f403c8b583f3baa108c32dd557",
+          "state": "active",
+          "standard": {
+            "ref": "urn:opentlv:corpus:standard:demo:1",
+            "rules": "flat"
+          },
+          "request": {
+            "operation": "decode",
+            "strictness": "strict",
+            "view": "sequence"
+          },
+          "requires": [],
+          "expect": {
+            "one_of": [
+              {
+                "outcome": "accept",
+                "elements": [
+                  {
+                    "tag": "01",
+                    "value": "02"
+                  }
+                ]
+              },
+              {
+                "outcome": "reject",
+                "reason": "truncated.value"
+              }
+            ],
+            "basis": "permitted-alternatives"
+          },
+          "support": {
+            "applicability": "applicable",
+            "detail": ""
+          },
+          "request_id": "5",
+          "execution": {
+            "status": "completed",
+            "detail": ""
+          },
+          "response": {
+            "type": "response",
+            "id": "5",
+            "status": "completed",
+            "observation": {
+              "outcome": "reject",
+              "reason": "truncated.value"
+            }
+          },
+          "undeclared_limit": false,
+          "support_conflict": false,
+          "verdict": "pass",
+          "reason_match": "exact",
+          "differences": [],
+          "disposition": null,
+          "declaration": null
+        },
+        {
+          "check_id": "demo.flat.000009/decode",
+          "case_id": "demo.flat.000009",
+          "key": "decode",
+          "digest": "sha256:e5730b1fd4514e9bf63378b5d2019a9374963f36a51867dd39ed4a2d095799a5",
+          "state": "active",
+          "standard": {
+            "ref": "urn:opentlv:corpus:standard:demo:1",
+            "rules": "flat"
+          },
+          "request": {
+            "operation": "decode",
+            "strictness": "strict",
+            "view": "sequence"
+          },
+          "requires": [],
+          "expect": {
+            "result": {
+              "outcome": "accept",
+              "elements": []
+            }
+          },
+          "support": {
+            "applicability": "unsupported",
+            "detail": "the format configuration is not supported"
+          },
+          "request_id": null,
+          "execution": {
+            "status": "unsupported",
+            "detail": "the format configuration is not supported"
+          },
+          "response": null,
+          "undeclared_limit": false,
+          "support_conflict": false,
+          "verdict": "unsupported",
+          "reason_match": null,
+          "differences": [],
+          "disposition": null,
+          "declaration": null
+        }
+      ]
+    }
+  ],
+  "ci": {
+    "result": "mismatch",
+    "exit_code": 3,
+    "reasons": [
+      "unresolved-mismatch"
+    ]
+  }
+}

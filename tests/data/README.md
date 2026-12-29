@@ -58,6 +58,15 @@ When changing the pin, follow the
 reports of versions 1 and 2 as baseline and candidate, and for those of versions
 1 to 3 as peers. `VERSION` stands for the version of the Probe that compares.
 
+`comparisons/workflows/` holds the reports of the
+[comparison guide](../../docs/comparison-guide.md). They are stub runs on the
+synthetic snapshot of the reference runs, with invented implementations,
+platforms, and paths. The three `refused-` files are changed copies that cannot
+be compared. Do not edit them by hand:
+`python tests/comparison_workflows.py --write` makes them again. When a run
+changes on purpose, review the diff, and update the guide and the expected
+findings in `test_comparison_guide.py`.
+
 `reports/` holds one saved report of each version and the output of
 `inspect` for the run and for one check. Versions 1 and 2 are two
 [reference runs](../../docs/execution-boundary.md#reference-runs) with

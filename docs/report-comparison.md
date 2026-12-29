@@ -11,7 +11,8 @@ a difference, and what a comparison must not conclude ([#76], part of [#49]).
 
 The module `opentlv_probe.compare` implements the comparison and its artifact
 ([#77]), and [`opentlv-probe compare`](#command) writes the artifact and its
-Markdown summary ([#78]). [#79] verifies the workflows. The report, the other
+Markdown summary ([#78]). The [comparison guide](comparison-guide.md) shows
+complete workflows and the use in TestLab ([#79]). The report, the other
 commands, and their exit codes do not change.
 
 The key words "must", "must not", "should", and "may" are to be

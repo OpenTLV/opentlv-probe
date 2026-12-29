@@ -282,6 +282,8 @@ code never says what the comparison found: it is 0 when the comparison was
 written, 1 when the reports cannot be compared or an output cannot be written,
 and 2 for command-line misuse. The [report comparison](docs/report-comparison.md#command)
 specification defines the results, the JSON artifact, and the Markdown summary.
+The [comparison guide](docs/comparison-guide.md) has examples for several
+implementations, versions, and platforms, and describes the use in TestLab.
 
 ### Snapshot verification
 
@@ -350,7 +352,7 @@ imports or runs Corpus contributor tools.
 | `tests/` | Tests and Probe-owned stub responses for the external Corpus snapshot |
 | `scripts/` | The release asset tool, which builds, verifies, and attaches the release assets; see [releasing](docs/releasing.md) |
 | `pyproject.toml` | Package metadata, the runtime dependency, and the command entry point |
-| `docs/` | The adapter protocol, report, offline report reader, replay, report comparison, and known-defect declaration specifications, the replay guide, the execution boundary, contributor and release documentation, and the governance record |
+| `docs/` | The adapter protocol, report, offline report reader, replay, report comparison, and known-defect declaration specifications, the replay and comparison guides, the execution boundary, contributor and release documentation, and the governance record |
 | `LICENSES/` | License texts referenced by the SPDX metadata |
 | `.github/` | Workflows, including Full CI and the Release workflow, and Dependabot configuration |
 
