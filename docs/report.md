@@ -5,13 +5,9 @@ SPDX-License-Identifier: MIT
 
 # Report
 
-This document specifies versions 1 to 4 of the JSON report that Probe
-writes for a test execution, how Probe evaluates each check, and how the
-report decides the exit code. Version 2 adds the
-[known-defect declarations](#known-defect-declarations) that a test
-execution applies, version 5 the [results of each format and
-request](#formats-and-requests), and version 6 the [sessions of an
-execution](#sessions-of-an-execution). With this document and the
+Report versions 5 and 6 record the [known-defect declarations](#known-defect-declarations)
+and [request groups](#formats-and-requests) of an execution. Version 6 also records
+the [sessions of an execution](#sessions-of-an-execution). With this document and the
 [report schemas](#published-files), a consumer such as TestLab can validate
 and read a report without reading Probe source code.
 
@@ -112,7 +108,7 @@ another:
 | Execution status | `execution.status` | `completed`, `unsupported`, `not-applicable`, `bad-request`, `protocol-error`, `crashed`, `timeout`, `harness-error`, `not-run`, and in version 6 `resource-limit` | Check |
 | Conformance verdict | `verdict` | `pass`, `fail`, `not-applicable`, `unsupported`, `error` | Check |
 | Reason match | `reason_match` | `exact`, `ancestor`, `mismatch`, `unavailable`, or `null` | Check |
-| Finding disposition | `disposition` | `unresolved`, `known` from version 2, or `null` | Check |
+| Finding disposition | `disposition` | `unresolved`, `known`, or `null` | Check |
 | CI result | `ci.result` | `success`, `failure`, `mismatch` | Report |
 
 The execution statuses are defined by the [adapter protocol] and the
@@ -183,8 +179,7 @@ were left out. A check that does not fail has no differences.
 A failed check is a finding. A check that does not fail has the
 disposition `null`. A finding is `known` when a reviewed declaration
 matches it, as the [known-defect declaration contract] specifies, and
-`unresolved` otherwise. Report version 1 records no declarations, so the
-disposition of every finding in it is `unresolved`. A known finding keeps
+`unresolved` otherwise. A known finding keeps
 its verdict `fail`, its response, its reason match, and its differences.
 
 ### Unsupported checks, limits, and conflicts
@@ -216,8 +211,8 @@ Probe collects every condition that it finds, in this order, in
 | `execution-error` | A check has the verdict `error` |
 | `support-conflict` | A check has a support conflict |
 | `no-judged-checks` | An implementation has no judged check, or no adapter ran; this includes an empty selection and selections that are all unsupported or not applicable |
-| `stale-declaration` | From version 2: a required declaration is `stale` |
-| `missing-evidence` | From version 2: a required declaration has the outcome `missing-evidence` |
+| `stale-declaration` | a required declaration is `stale` |
+| `missing-evidence` | a required declaration has the outcome `missing-evidence` |
 | `unresolved-mismatch` | A check has an unresolved finding |
 
 The CI result follows from the reasons:
@@ -261,7 +256,7 @@ The top-level members of a report:
 | `reproduction` | `command`, the command line that ran Probe, or `null` when the Python API built the report; `python`, the Python version; `platform`, the value of `sys.platform`; and `dependencies`, the versions of the runtime dependencies |
 | `corpus` | The snapshot: `path` as given, the resolved `root`, the `collection`, `conformance_evidence`, `usable`, `files`, and `defects` |
 | `selection` | The named `cases`, `include_deprecated`, the number of selected `checks`, and the `excluded` cases with their reason |
-| `known_defects` | From version 2: the [known-defect document](#document-of-declarations). In version 5, `null` when none was given |
+| `known_defects` | the [known-defect document](#document-of-declarations). In version 5, `null` when none was given |
 | `implementations` | One element for each adapter session, empty when the collection is unusable |
 | `ci` | `result`, `exit_code`, and `reasons` |
 
@@ -283,7 +278,7 @@ Each element of `implementations` records one adapter session:
 | `handshake` | The handshake record as the adapter wrote it, or `null` |
 | `counts` | The counts below |
 | `groups`, `not_judged` | From version 5: the [results of each format and request](#formats-and-requests) |
-| `declarations` | From version 2: the [outcome of each declaration](#outcomes-in-each-session) in this session |
+| `declarations` | the [outcome of each declaration](#outcomes-in-each-session) in this session |
 | `checks` | One element for each selected check, ordered by check ID |
 
 The session statuses are those of the Python API: `completed`,
@@ -304,7 +299,7 @@ Probe counts the checks of each implementation itself:
 | `judged` | With the verdict `pass` or `fail` |
 | `pass`, `fail`, `unsupported`, `not_applicable`, `error` | With that verdict |
 | `undeclared_limit`, `support_conflict` | With that flag |
-| `known`, `unresolved` | From version 2: failed checks with that disposition. Together they equal `fail` |
+| `known`, `unresolved` | failed checks with that disposition. Together they equal `fail` |
 
 Version 5 also has these counts for each
 [format and request](#formats-and-requests). Probe does not group checks
@@ -328,7 +323,7 @@ Each element of `checks` records one check:
 | `response` | The valid response record as the adapter wrote it, with the observation and its diagnostics, or `null` |
 | `undeclared_limit`, `support_conflict` | See [unsupported checks](#unsupported-checks-limits-and-conflicts) |
 | `verdict`, `reason_match`, `differences`, `disposition` | See [evaluation](#evaluation) |
-| `declaration` | From version 2: the index of the declaration in scope for the check, whatever its outcome, or `null` when no declaration is in scope |
+| `declaration` | the index of the declaration in scope for the check, whatever its outcome, or `null` when no declaration is in scope |
 
 The check ID and the definition digest keep each result attributable after
 a revision of the case, as the Corpus requires.
@@ -336,7 +331,7 @@ a revision of the case, as the Corpus requires.
 ## Formats and requests
 
 An implementation can support one format of a standard and not another, or
-only some requests of an format. Report version 5 states the results of
+only some requests of a format. Report version 5 states the results of
 each separately, so that a reader needs no Corpus checkout to tell them
 apart.
 
@@ -378,7 +373,7 @@ view of a second format:
 
 ```text
 summary: 641 selected, 77 attempted, 77 judged, 77 passed, 0 failed, 564 unsupported, 0 not applicable, 0 errors
-not judged: urn:opentlv:corpus:standard:fixed:1 flat decode strict sequence: 410 selected, 410 unsupported
+not judged: urn:opentlv:corpus:standard:fixed flat decode strict sequence: 410 selected, 410 unsupported
 not judged: urn:opentlv:corpus:standard:fixed:2 flat lookup strict any: 77 selected, 77 unsupported
 not judged: urn:opentlv:corpus:standard:fixed:2 flat lookup strict first: 77 selected, 77 unsupported
 result: success (exit code 0); reasons: none
@@ -399,13 +394,13 @@ valid only when these rules hold for each implementation:
 
 ## Known-defect declarations
 
-Report version 2 records the known-defect document of the test execution,
+The report records the known-defect document of the test execution,
 the outcome of each of its declarations in each session, and the
 declaration in scope for each check. The
 [known-defect declaration contract] defines the document, the matching
 rules, and the outcomes. Declarations never change the evidence: every
 member of a check other than `disposition` and `declaration` is the same as
-in the version 1 report of the same sessions.
+in the same run without declarations.
 
 ### Document of declarations
 
@@ -414,15 +409,14 @@ in the version 1 report of the same sessions.
 | Member | Content |
 | --- | --- |
 | `path` | The document file as given on the command line, or `null` when the Python API built the report |
-| `schema` | The schema identity of the document, `urn:opentlv:probe:schema:known-defects:1` |
+| `schema` | The schema identity of the document, `urn:opentlv:probe:schema:known-defects:2` |
 | `sha256` | The SHA-256 of the raw bytes of the document |
-| `declarations` | Every declaration, in document order, with the members of the contract: `finding`, `implementation`, `check_id`, `digest`, `observation`, `review`, and `required` |
+| `declarations` | Every declaration, in document order, with the members of the contract: `finding`, `implementation`, `check_id`, `digest`, `descriptor`, `snapshot_sha256`, `observation`, `review`, and `required` |
 
 A declaration is identified by its index, its position in
 `known_defects.declarations`, counted from 0. Probe copies the finding
 reference unchanged and never resolves it. An empty document is valid:
-the report then has version 2 and no declarations, and its CI result is
-the one that version 1 would record. In version 5, `known_defects` is `null`
+its declaration list is empty. `known_defects` is `null`
 when no document was given, which differs from a document without
 declarations. In both cases, `declarations` of each implementation is empty,
 `declaration` of each check is `null`, and `known` is 0.
@@ -455,7 +449,7 @@ the declaration; the report records both.
 ### Validating declaration references
 
 A schema can check the form of each index, but not what it refers to. A
-version 2 report is valid only when it is valid against its schema and
+report is valid only when it is valid against its schema and
 these references hold for each implementation:
 
 1. `declarations` has one element for each declaration of
@@ -509,7 +503,7 @@ handshake. A check that failed to execute or was not run is no evidence for its
 declaration.
 
 `report_error` checks the schema, the declaration references, and the groups. The
-[offline report reader](report-reader.md#sessions-of-version-4-reportsession) also
+[offline report reader](report-reader.md#sessions-of-version-6-reportsession) also
 compares the sessions with the checks and with each other.
 
 ## Reproducibility
@@ -522,7 +516,7 @@ standard error, and the fields of `reproduction`, `corpus`, and
 `known_defects` that describe the machine, such as paths. To reproduce a
 test execution, use the recorded command line, Probe version, and adapter
 command with a snapshot whose `corpus.files` hashes and check digests are
-the same, and, for version 2, a known-defect document with the same
+the same, and a known-defect document with the same
 `known_defects.sha256`. The recorded commands and paths are data: check
 them before you use them. The [replay](replay.md) specification defines which
 of this evidence can be verified, and what a report does not record. The

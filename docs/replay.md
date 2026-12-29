@@ -6,8 +6,7 @@ SPDX-License-Identifier: MIT
 # Run provenance and replay
 
 This document specifies how Probe verifies the inputs of a recorded run and
-runs its checks again: which evidence a [report](report.md) of version 1, 2,
-or 3 provides, when each part can be verified, how a full or a focused replay
+runs its checks again: which evidence a [report](report.md) of version 5 provides, when each part can be verified, how a full or a focused replay
 runs, and what its result means ([#68], part of [#48]).
 
 Probe implements the commands `preflight` ([#69]) and `replay` with its
@@ -134,15 +133,13 @@ because they can explain a changed observation.
   no registry or no lifecycle log, and otherwise `changed`. Probe loads no
   case of such a collection, so the selection and the check definitions stay
   `unchecked`.
-- **Unrecorded hashes.** The hash of a snapshot file is `unavailable` when the
-  report has `null`, no entry, or contradicting entries for it. Probe reads
-  only its own two paths and never a recorded one.
+- **Manifest.** A usable source report requires unique file paths, readable
+  hashes and a matching content pin. The reader rejects an incomplete manifest.
 - **Missing cases.** A check or case that the snapshot does not contain is
   `missing`. A check whose case the loader refuses as defective or
   unsupported is `changed`.
-- **Known-defect document.** Version 1 has no `known_defects`, because a run
-  with a document never writes version 1. In version 3, `null` states the
-  same. Probe compares the hash before it parses the document. When the
+- **Known-defect document.** A null value records a run without declarations.
+  Probe compares the hash before it parses the document. When the
   source report has a document, the user must supply it, also when no
   declaration concerns the scope. Probe must not rebuild it from the
   recorded declarations.
@@ -391,26 +388,11 @@ machine.
 
 ## Gaps of the report versions
 
-These gaps limit what any replay can verify. This document does not change
-the report contract:
-
-| Gap | Versions | Consequence |
-| --- | --- | --- |
-| The edition and rule set of a check | 1, 2 | Taken from the snapshot, where the digest covers them |
-| Groups and combinations without a judged check | 1, 2 | Not compared. Version 3 derives them from the checks |
-| The known-defect document | 1 | None: version 1 means that no document was applied |
-| Corpus revision, and hashes of the schemas | 1, 2, 3 | A changed schema is not detected when the snapshot still loads |
-| Digests of cases that were not selected | 1, 2, 3 | A change to such a case is not detected. The lifecycle log names the digest of a case only from its first event on |
-| `informative` of a case | 1, 2, 3 | Never affects a check, and is not part of the digest |
-| Hash or build of the adapter and the implementation | 1, 2, 3 | Only the declared identities are compared |
-| Values of environment variables, and Probe's working directory | 1, 2, 3 | A replay uses the current ones. With `environment` `replaced`, the source run used others |
-| Exact build of Probe | 1, 2, 3 | Only the package version is recorded |
-| Selection of single checks, and the origin of a replay | 1, 2, 3 | Recorded in the replay record |
-| Time of the file hashes | 1, 2, 3 | `run` hashes the registry and the log when it builds the report, after the session. A replay hashes them before the run too |
-
-The definition digests of the selected checks are not affected: Probe computes
-them from the documents that it executes. Closing a gap in the report itself
-needs a new [report version](report.md#versioning-and-compatibility).
+Replay verifies the complete input manifest before starting the adapter and
+reads the snapshot again after it exits. The definition digest describes the
+normative content of one case. A change to another case or an informative
+field can preserve this digest while changing the required snapshot pin.
+Adapter binaries, process environment and machine load remain external inputs.
 
 ## Examples
 

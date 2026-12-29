@@ -138,6 +138,8 @@ check:
 | `implementation` | The exact [implementation identity](#implementation-identity): `name`, `version`, and optional `revision` |
 | `check_id` | The check, as the report records it: the case ID and the assertion key |
 | `digest` | The definition digest of the case when the defect was observed, `sha256:` and 64 lowercase hexadecimal digits |
+| `descriptor` | Format URN, rule set, operation, strictness and view, in that order |
+| `snapshot_sha256` | The content pin of the reviewed snapshot |
 | `observation` | The exact [observation](#observation) of the defect |
 | `review` | The [review](#review) of the declaration |
 | `required` | Whether the defect [must be reproduced](#required-declarations) |
@@ -358,10 +360,7 @@ In the order of the reasons, both follow `no-judged-checks` and precede
   declaration document.
 
 The report records the declarations that were read, the outcome of each
-declaration, and the disposition of each finding. Because the objects of
-report version 1 are closed, they are recorded in
-[report version 2][report declarations], which Probe writes whenever a
-document is given, unless version 3 is requested, which records them too.
+declaration, and the disposition of each finding. See [report declarations][] for the recorded evidence.
 
 ## Matching examples
 
@@ -454,7 +453,6 @@ Each invalid example breaks one rule:
 | `wildcard-member.json` | `known-defects.invalid` | No member widens a match |
 
 [#31]: https://github.com/OpenTLV/opentlv-probe/issues/31
-[#32]: https://github.com/OpenTLV/opentlv-probe/issues/32
 [#33]: https://github.com/OpenTLV/opentlv-probe/issues/33
 [RFC 2119]: https://www.rfc-editor.org/rfc/rfc2119
 [adapter protocol]: adapter-protocol.md

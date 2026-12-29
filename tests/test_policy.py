@@ -270,6 +270,17 @@ class MatchingExamplesTest(PolicyTestCase):
         assessment = self.assess(self.session({CASE_1: unsupported}), known_defects=(revised,))
         self.assertEqual(self.outcomes(assessment)[0][2], StaleCause.DIGEST_CHANGED)
 
+    def test_changed_request_or_snapshot_cannot_exempt_a_finding(self) -> None:
+        for declaration in (
+            dataclasses.replace(A, snapshot_sha256="0" * 64),
+            dataclasses.replace(A, descriptor=(*A.descriptor[:4], "last")),
+        ):
+            with self.subTest(declaration=declaration):
+                assessment = self.assess(self.session({CASE_1: DROPPED}), known_defects=(declaration,))
+                self.assertEqual(self.outcomes(assessment)[0][2], StaleCause.BINDING_CHANGED)
+                self.assertResult(assessment, CiResult.FAILURE, CiReason.STALE_DECLARATION,
+                                  CiReason.UNRESOLVED_MISMATCH)
+
     def test_declaration_that_is_not_required_never_fails(self) -> None:
         for observation in (EXPECTED[CASE_3], {"outcome": "reject", "reason": "truncated"}, {"outcome": "reject"}):
             with self.subTest(observation=observation):

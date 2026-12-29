@@ -105,7 +105,7 @@ def report_error(document: JsonValue) -> str | None:
     The `schema` member of the document selects the schema; a document
     whose `schema` is not one of `REPORT_SCHEMAS` is invalid. A report of
     version 2 or later must also keep the references between its declarations,
-    their outcomes, and its checks, and the groups of a report from version 3
+    their outcomes, and its checks, and the groups of a release-scoped report
     must agree with its checks and add up to the counts of the session,
     which a schema cannot express; see `docs/report.md`. No check evaluates
     the evidence again.
@@ -196,7 +196,7 @@ def reference_errors(document: dict[str, Any]) -> Iterator[tuple[tuple[str | int
 def check_counts(checks: Sequence[dict[str, Any]], sessions: bool = False) -> dict[str, int]:
     """Count recorded checks, with every count that a report version has.
 
-    `sessions` adds the count that only version 4 has.
+    `sessions` adds the count that only version 6 has.
     """
     verdicts = [Verdict(check["verdict"]) for check in checks]
     dispositions = [check["disposition"] for check in checks]
@@ -226,7 +226,7 @@ Combination: TypeAlias = tuple[str, str, str, str, str]
 
 
 def combination(item: dict[str, Any]) -> Combination:
-    """Return the combination of a check from report version 3, a group, or an element of `not_judged`."""
+    """Return the combination of a check from report version 5, a group, or an element of `not_judged`."""
     standard, request = item["standard"], item["request"]
     return standard["ref"], standard["rules"], request["operation"], request["strictness"], request["view"]
 
@@ -241,10 +241,10 @@ def _by_combination(
 
 
 def group_errors(document: dict[str, Any]) -> Iterator[tuple[tuple[str | int, ...], str]]:
-    """Yield each contradiction of the groups of a schema-valid report from version 3.
+    """Yield each contradiction of the groups of a schema-valid release-scoped report.
 
     Each item has the path of the record in the document and a message.
-    Earlier versions have no groups. A total is compared only with groups that
+    A total is compared only with groups that
     agree with their checks, so that one wrong group is reported once.
     """
     if document["schema"] not in (GROUPED_REPORT_SCHEMA, SESSIONS_REPORT_SCHEMA):
@@ -361,8 +361,7 @@ def _difference(difference: Difference) -> dict[str, JsonValue]:
 def _check(
     checked: CheckResult,
     snapshot: Snapshot,
-    indexes: dict[tuple[Identity, str], int] | None,
-    grouped: bool,
+    indexes: dict[tuple[Identity, str], int],
     session: dict[str, JsonValue],
 ) -> dict[str, JsonValue]:
     execution, evaluation = checked.execution, checked.evaluation
@@ -375,7 +374,7 @@ def _check(
         "key": check.key,
         "digest": check.digest,
         "state": check.state.value,
-        **({"standard": {"ref": check.standard_ref, "rules": check.rules}} if grouped else {}),
+        "standard": {"ref": check.standard_ref, "rules": check.rules},
         "request": {
             "operation": check.request.operation,
             "strictness": check.request.strictness,
@@ -397,8 +396,7 @@ def _check(
         "differences": [_difference(difference) for difference in evaluation.differences],
         "disposition": None if evaluation.disposition is None else evaluation.disposition.value,
     }
-    if indexes is not None:
-        document["declaration"] = None if checked.declaration is None else indexes[checked.declaration.declaration.key]
+    document["declaration"] = None if checked.declaration is None else indexes[checked.declaration.declaration.key]
     return document
 
 
@@ -507,26 +505,22 @@ def _evidence(session: SessionEvidence) -> dict[str, JsonValue]:
 def _implementation(
     assessed: SessionAssessment,
     snapshot: Snapshot,
-    indexes: dict[tuple[Identity, str], int] | None,
-    grouped: bool,
+    indexes: dict[tuple[Identity, str], int],
 ) -> tuple[dict[str, JsonValue], list[dict[str, Any]]]:
     """Return the record of a session, or of all sessions of a test execution, and its groups."""
     session = assessed.session
-    # Only version 4 has a list of sessions, and records which of them sent each check.
+    # Only version 6 has a list of sessions, and records which of them sent each check.
     members: list[dict[str, JsonValue]] = [{} for _ in assessed.checks]
     sessions: dict[str, JsonValue] = {}
     if isinstance(session, ExecutionResult):
         members = [{"session": index} for index in session.session_indexes]
         sessions["sessions"] = [_evidence(item) for item in session.sessions]
     checks = [
-        _check(item, snapshot, indexes, grouped, member)
+        _check(item, snapshot, indexes, member)
         for item, member in zip(assessed.checks, members, strict=True)
     ]
     counts: dict[str, Any] = check_counts(checks, bool(sessions))
     groups = _groups(assessed, checks)
-    if indexes is None:
-        # Version 1 records no declarations, so it does not count their dispositions.
-        del counts["known"], counts["unresolved"]
     handshake = session.handshake
     command = session.command
     document: dict[str, JsonValue] = {
@@ -543,22 +537,20 @@ def _implementation(
         **sessions,
         "counts": counts,
     }
-    if grouped:
-        document["groups"] = cast(JsonValue, groups)
-        document["not_judged"] = [
-            {"standard": group["standard"], "request": group["request"]}
-            for group in groups
-            if not group["counts"]["judged"]
-        ]
-    if indexes is not None:
-        document["declarations"] = [
-            {
-                "index": indexes[match.declaration.key],
-                "outcome": match.outcome.value,
-                "cause": None if match.cause is None else match.cause.value,
-            }
-            for match in assessed.declarations
-        ]
+    document["groups"] = cast(JsonValue, groups)
+    document["not_judged"] = [
+        {"standard": group["standard"], "request": group["request"]}
+        for group in groups
+        if not group["counts"]["judged"]
+    ]
+    document["declarations"] = [
+        {
+            "index": indexes[match.declaration.key],
+            "outcome": match.outcome.value,
+            "cause": None if match.cause is None else match.cause.value,
+        }
+        for match in assessed.declarations
+    ]
     document["checks"] = cast(JsonValue, checks)
     return document, groups
 
@@ -590,13 +582,12 @@ def build_report(
         raise ValueError(f"report version {report_version} cannot be requested")
     if any(isinstance(session, ExecutionResult) != (report_version == 6) for session in sessions):
         raise ValueError("report version 6 requires execute_sessions; version 5 requires execute")
-    grouped = True
     schema = SESSIONS_REPORT_SCHEMA if report_version == 6 else GROUPED_REPORT_SCHEMA
     declarations = known_defects.declarations if known_defects is not None else ()
     assessment = assess(snapshot, selection, sessions, declarations)
     indexes = {declaration.key: index for index, declaration in enumerate(declarations)}
     selected = len(selection.checks) if selection is not None else 0
-    sessions_ = [_implementation(item, snapshot, indexes, grouped) for item in assessment.sessions]
+    sessions_ = [_implementation(item, snapshot, indexes) for item in assessment.sessions]
     implementations: list[JsonValue] = [record for record, _ in sessions_]
     result, reasons = assessment.result, assessment.reasons
 
@@ -636,7 +627,7 @@ def build_report(
     }
     if known_defects is not None:
         document["known_defects"] = _known_defects(known_defects, known_defects_path)
-    elif grouped:
+    else:
         document["known_defects"] = None
     document |= {
         "implementations": implementations,

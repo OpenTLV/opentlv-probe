@@ -139,7 +139,7 @@ results in the pull request, separately from the CI results.
 
 ## Run the tests
 
-The tests need the [reviewed Corpus checkout](phase-2.md#select-the-corpus-checkout)
+The tests need the [reviewed Corpus checkout](release-scoped-upgrade.md)
 and Probe installed with its runtime dependencies. Install them
 into a second virtual environment, `.venv-test/`, which Git ignores, so that
 they never mix with the contributor tools. With Linux and macOS paths:
@@ -193,7 +193,7 @@ locked `flit-core` of `requirements-test.txt` in the running environment.
 | `test_boundary.py` | The snapshot boundary: symbolic links and Windows junctions to files and directories inside and outside the snapshot, entries that are not regular files, and paths that are not plain |
 | `test_lifecycle.py` | Projection of the example lifecycle log, revision and deprecation digests, tampering, transitions, replacements, and the phase boundary |
 | `test_selection.py` | Default, deprecated, and explicit selection, and the exclusion of invalid, defective, and unsupported cases |
-| `test_support.py` | Unsupported and not applicable decisions from a support declaration, including configuration schemas and the capabilities of each edition |
+| `test_support.py` | Unsupported and not applicable decisions from a support declaration, including configuration schemas and the capabilities of each request |
 | `test_protocol.py` | The installed adapter protocol schemas, every record and the session order of each example transcript, and the request and response forms that the schemas permit and refuse |
 | `test_adapter.py` | Reading adapter records: strict JSON lines, handshake validation and declarations, response correlation and limits, and requests that carry only the subject |
 | `test_session.py` | Generic adapter sessions with the stub adapter and literal subjects, without a snapshot, check, or expectation: generic modules that import no conformance names, request order and contents, failures that keep earlier outcomes, subjects that Probe cannot send, and plans that are empty, reject the handshake, or fail, with the cleanup of descendant processes |
@@ -204,8 +204,9 @@ locked `flit-core` of `requirements-test.txt` in the running environment.
 | `test_evaluation.py` | Structural comparison, permitted alternatives, reason matching, differences, verdicts without an observation, and diagnostics that never affect a result, with injected observations against unchanged expectations |
 | `test_known_defects.py` | The installed known-defect declaration schema, every valid and invalid example, strict reading, the schema identity and hash of a loaded document, exact identities, canonical observations, duplicates and conflicts, and the review and member forms that the schema permits and refuses |
 | `test_policy.py` | Known-defect matching and the CI policy on the Corpus example collection with the published example declarations: each matching example of the contract, exact identities, rejection reasons, diagnostics, unchanged evidence, conflicting declarations, scope, and failure precedence |
-| `test_report.py` | The published report schemas, the report of each session outcome, every condition of the CI result and its precedence, and reports that the schemas refuse; report version 2 with each declaration outcome, compared with version 1 of the same sessions to show unchanged evidence, an empty document that changes only the version, and declaration references that the schema cannot check, such as indexes beyond the declarations and declarations of another check; and every one of these reports as version 3, with the same evidence and result; and report version 4 with the evidence of each session outcome |
-| `test_report_groups.py` | Report version 3 with the stub adapter on a synthetic domain with two editions: one unsupported edition, requests of one edition with different support, known findings, errors, the summary on standard error, unchanged default versions, and saved reports whose groups contradict the checks or the totals |
+| `test_report.py` | Report schemas, execution evidence, declaration outcomes and CI decisions for single-session and isolated runs |
+| `test_report_groups.py` | Group totals, unsupported requests, known findings and execution errors across two synthetic formats |
+| `test_release_contract.py` | Complete Corpus inventory, asymmetric configuration support, explicit layout rejection, replay and comparison |
 | `test_run.py` | The `run` command with the stub adapter: each exit code, reports of success and failure, observations from the published `decode` transcript, injected wrong observations, limits and support conflicts, zero judged checks, and misuse without a report; `--known-defects` with exact reviewed declarations, changed observations, fixed defects, missing evidence, execution errors, declarations outside the selection, and invalid documents refused before the adapter starts |
 | `test_phase1.py` | Installed console script, all 18 default conformance checks, scripted observations, request contents, report schema and reproduction command |
 | `test_known_defect_cli.py` | The known-defect policy through the installed console script on the 18 default conformance checks, with synthetic mismatches and their declarations: exact reviewed and proposed declarations, fixed defects, changed observations, a changed definition digest, missing evidence, `bad-request` responses, crashes, and timeouts, each without and with the declarations, with the same requests and evidence, exit codes and reasons, and reports valid against the installed schemas |

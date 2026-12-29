@@ -6,14 +6,14 @@ SPDX-License-Identifier: MIT
 # Offline report reader
 
 This document specifies how Probe reads a saved [report](report.md) of
-version 1, 2, 3, or 4: when it accepts the report, how it describes an invalid
+version 5 or 6: when it accepts the report, how it describes an invalid
 one, what it shows, and how its commands exit ([#60], part of [#47]).
 
 `opentlv-probe validate` and `opentlv-probe inspect` implement validation
 and inspection as specified here ([#61]), and `inspect --format markdown`
-writes the same views as Markdown ([#62]). Version 3 has rules and views of
-its own for the [results of each edition and request](report.md#editions-and-requests)
-([#63]), and version 4 for the [sessions of an
+writes the same views as Markdown ([#62]). Version 5 has rules and views of
+its own for the [results of each format and request](report.md#formats-and-requests)
+([#63]), and version 6 for the [sessions of an
 execution](report.md#sessions-of-an-execution) ([#87]).
 
 The key words "must", "must not", "should", and "may" are to be
@@ -55,13 +55,13 @@ The reader reuses these checks, which `run` applies too:
 | Strict JSON | `strictjson.parse` | UTF-8 without a byte order mark, unique member names, integers within -(2^53 - 1) through 2^53 - 1, no fraction, exponent, or `-0`, and no lone surrogates |
 | Schema identity and schema | `report_error` | The members, types, and values of the version, the `ci.exit_code` of each `ci.result`, and most combinations of execution status, verdict, reason match, differences, and disposition within one check |
 | Declaration references | `report_error`, from version 2 | The [four reference rules](report.md#validating-declaration-references) |
-| Groups | `report_error`, from version 3 | The [four rules for groups](report.md#validating-groups) |
+| Groups | `report_error`, from version 5 | The [four rules for groups](report.md#validating-groups) |
 | Protocol records | `adapter.parse_handshake`, `adapter.parse_response` | The schema of each record, unique standards and limits, usable configuration schemas, the answered request, and declared limits |
 
 They leave these gaps, which the [consistency rules](#consistency-rules)
 close:
 
-- Before version 3, nothing compares `counts` with the checks, and in no
+- Before version 5, nothing compares `counts` with the checks, and in no
   version `selection.checks`, `ci.reasons`, or
   `ci.result` with the checks.
 - Nothing requires unique or ordered check IDs.
@@ -100,8 +100,8 @@ object members have no effect on validity.
 
 Unless a rule names a version, it applies to all of them, and a rule for
 version 2 or 3 also applies to the later versions. "Session" means one
-element of `implementations`. In version 4, such an element is an execution with
-any number of sessions: the rules for sessions are [separate](#sessions-of-version-4-reportsession),
+element of `implementations`. In version 6, such an element is an execution with
+any number of sessions: the rules for sessions are [separate](#sessions-of-version-6-reportsession),
 and every other rule applies to the execution, unless it says otherwise.
 
 Each rule compares recorded values with each other. It never uses a value
@@ -116,9 +116,9 @@ the reader reports each of them.
 2. The checks of a session are in strictly ascending order of `check_id`,
    compared by code point. Check IDs are therefore unique in a session.
 3. Checks of the same case in a session have the same `digest` and `state`,
-   and, in version 3, the same `standard`.
+   and, in version 5, the same `standard`.
 4. The `request_id` values of a session, other than `null`, are unique. They
-   are otherwise opaque. In version 4, two sessions of an execution can use the
+   are otherwise opaque. In version 6, two sessions of an execution can use the
    same ones.
 
 ### Selection: `report.selection`
@@ -134,11 +134,11 @@ the reader reports each of them.
    `selection.checks` is 0.
 5. Every session has the same checks as the first one: the same check IDs,
    with equal `digest`, `state`, `request`, `requires`, and `expect`, and, in
-   version 3, equal `standard`.
+   version 5, equal `standard`.
 
 ### Sessions: `report.session`
 
-These rules apply to versions 1 to 3:
+These rules apply to version 5:
 
 1. **Handshake.** `handshake`, `adapter`, `implementation`, and
    `session.protocol.selected` are all `null` or all present. When present,
@@ -165,7 +165,7 @@ These rules apply to versions 1 to 3:
 An incomplete session therefore keeps the checks that it judged before it
 failed, and they count as judged.
 
-### Sessions of version 4: `report.session`
+### Sessions of version 6: `report.session`
 
 Rule 1 of the [sessions](#sessions-reportsession) applies to the reference
 handshake and `protocol.selected`, and rules 3 and 4 to each element of
@@ -239,7 +239,7 @@ handshake is missing.
 ### Protocol records: `report.record`
 
 1. `handshake` is a valid handshake record of a version in
-   `session.protocol.offered`, as the [adapter protocol] specifies. In version 4,
+   `session.protocol.offered`, as the [adapter protocol] specifies. In version 6,
    the versions are in `protocol.offered`, and the rule also applies to each
    `changed_handshake`.
 2. `response` is a valid response record of the selected version, and names
@@ -276,15 +276,15 @@ from the verdict and is checked by the schema.
    that flag.
 6. Version 2: `known` and `unresolved` are the numbers of checks with that
    disposition.
-7. Version 3: `groups` has exactly the combinations of the checks, in
+7. Version 5: `groups` has exactly the combinations of the checks, in
    ascending order.
-8. Version 3: the `counts` of each group are those of its checks.
-9. Version 3: the groups add up to the `counts` of the session. The reader
+8. Version 5: the `counts` of each group are those of its checks.
+9. Version 5: the groups add up to the `counts` of the session. The reader
    compares them only when rules 7 and 8 hold, and does not repeat a total
    that rules 1 to 6 report.
-10. Version 3: `not_judged` has exactly the combinations of the groups whose
+10. Version 5: `not_judged` has exactly the combinations of the groups whose
     `judged` is 0, in the same order.
-11. Version 4: `not_run` is the number of checks with the status `not-run`.
+11. Version 6: `not_run` is the number of checks with the status `not-run`.
 
 Zero judged checks are consistent when no check has the verdict `pass` or
 `fail`. The CI rules then require the reason `no-judged-checks`.
@@ -322,7 +322,7 @@ unmodified:
   hashes with a Corpus, nor the declarations with their document or its
   hash.
 - It does not decide again whether the handshake supports a check. The
-  report does not have the configuration of the case, and only version 3 has
+  report does not have the configuration of the case, and only version 5 has
   its standard.
 - It does not compare diagnostics with other records: every `detail`,
   `native_code`, the text of standard error, and the messages of defects.
@@ -340,7 +340,8 @@ Each diagnostic has a code, a message, and, where one exists, a location:
 | --- | --- | --- |
 | `json.encoding`, `json.duplicate-member`, `json.number`, `json.string` | Strict JSON | None. The message names the member or the value where it is known |
 | `json.syntax` | JSON syntax | Line and column, counted from 1, except for a document that is nested too deeply |
-| `report.unsupported` | Unknown report or protocol version | `/schema`, or `session/protocol/selected` of the session. In version 4, `protocol/selected` of the execution or `changed_handshake` of the session |
+| `report.snapshot` | Incomplete manifest or content pin mismatch | `/corpus/snapshot` |
+| `report.unsupported` | Unknown report or protocol version | `/schema`, or `session/protocol/selected` of the session. In version 6, `protocol/selected` of the execution or `changed_handshake` of the session |
 | `report.schema` | The report schema, or no object with a string `schema` | The value that violates it |
 | `report.identity`, `report.selection`, `report.session`, `report.execution`, `report.record`, `report.evaluation`, `report.count`, `report.declaration`, `report.ci` | The [consistency rules](#consistency-rules) of that name | The record that contradicts the others |
 
@@ -453,13 +454,13 @@ In this order:
 4. **Selection.** The named cases, `include_deprecated`, the number of
    checks, and the excluded cases with their reasons.
 5. **Declarations.** Version 2: the document path, schema, and hash, and each
-   declaration by index. In version 3, `null` when no document was given.
+   declaration by index. In version 5, `null` when no document was given.
 6. **Each session**, in report order: the identities, command, protocol,
    controls, status, and exit; every count; the declaration outcomes of
    version 2; the groups and the combinations without a judged check of version
-   3, as tables; and one row for each check with its ID, execution status,
-   verdict, in version 4 the index of its session, reason match, disposition, and,
-   in version 2, declaration index. In version 4, "Execution" with the isolation,
+   5, as tables; and one row for each check with its ID, execution status,
+   verdict, in version 6 the index of its session, reason match, disposition, and,
+   in version 2, declaration index. In version 6, "Execution" with the isolation,
    the stop reason, the limits, and the evidence of each of its sessions takes the
    place of the session.
 7. **Diagnostics.** The session details and the retained standard error,
@@ -468,7 +469,7 @@ In this order:
 ### Check view
 
 For each session, in report order: every member of the check, including
-`standard` in version 3, and, in version 2, the declaration in scope with its outcome. The execution status,
+`standard` in version 5, and, in version 2, the declaration in scope with its outcome. The execution status,
 verdict, reason match, and disposition are separate fields. Native
 diagnostics, `execution.detail`, `support.detail`, and the `detail` and
 `native_code` of the response, come last and are labeled as diagnostics.
@@ -485,13 +486,13 @@ name, because their order carries no meaning.
 
 | In the report | In the view | Example |
 | --- | --- | --- |
-| The version has no such member | `not recorded` | `known` in version 1, `groups` before version 3 |
+| The version has no such member | `not recorded` | `known` in version 1, `groups` before version 5 |
 | An optional member is absent | `not recorded` | `revision`, or the `observed` value of a change |
 | `null` | `null`, with its meaning for that member | `exit_status`: the adapter did not start or was terminated |
 | `0` | `0` | `judged` |
 | An empty string or array | `""`, or an explicit empty list | `selection.cases` |
 
-Members that only version 4 has, such as `not_run`, are not shown for the
+Members that only version 6 has, such as `not_run`, are not shown for the
 versions before it, whose views stay as they are.
 
 The view must not replace one of these with another. In particular, it must
@@ -562,8 +563,7 @@ The names are the [reference runs](execution-boundary.md#reference-runs).
 | Any report converted to UTF-16 | `json.encoding` |
 | `success-v1` with a second `schema` member | `json.duplicate-member` |
 | `success-v1` with the count `0.0` | `json.number` |
-| `success-v1` with the identity `urn:opentlv:probe:schema:report:5` | `report.unsupported` at `/schema` |
-| `mismatch-v1` with the reason `stale-declaration`, which version 1 lacks | `report.schema` at `/ci/reasons/0` |
+| `success-v1` with the identity `urn:opentlv:probe:schema:report:1` | `report.unsupported` at `/schema` |
 | `success-v1` with `judged` 7 | `report.count` at `/implementations/0/counts/judged` |
 | `success-v1` with its first check repeated | `report.identity` at `/implementations/0/checks/1/check_id`, and others, such as the counts |
 | `success-v1` with another `request_id` in its first check | `report.execution` at `/implementations/0/checks/0/response/id` |

@@ -183,20 +183,10 @@ OpenTLV Probe is distributed under the [MIT License](LICENSE). Each file
 carries SPDX copyright and license metadata, as described in
 [licensing metadata](docs/licensing.md).
 
-[#16]: https://github.com/OpenTLV/opentlv-probe/issues/16
-[#18]: https://github.com/OpenTLV/opentlv-probe/issues/18
-[#19]: https://github.com/OpenTLV/opentlv-probe/issues/19
-[#21]: https://github.com/OpenTLV/opentlv-probe/issues/21
-[#22]: https://github.com/OpenTLV/opentlv-probe/issues/22
-[#30]: https://github.com/OpenTLV/opentlv-probe/issues/30
-[#31]: https://github.com/OpenTLV/opentlv-probe/issues/31
-[#32]: https://github.com/OpenTLV/opentlv-probe/issues/32
 [adapter protocol]: docs/adapter-protocol.md
 [known-defect declaration contract]: docs/known-defects.md
 [OpenTLV Corpus]: https://github.com/OpenTLV/opentlv-corpus
 [OpenTLV TestLab]: https://github.com/OpenTLV/opentlv-testlab
-[consumer contract]: https://github.com/OpenTLV/opentlv-corpus/blob/main/docs/architecture.md#consumer-contract
-[universal test case contract]: https://github.com/OpenTLV/opentlv-corpus/blob/main/docs/test-case-contract.md
 [contribution guidelines]: https://github.com/OpenTLV/.github/blob/main/CONTRIBUTING.md
 [code of conduct]: https://github.com/OpenTLV/.github/blob/main/CODE_OF_CONDUCT.md
 [support guide]: https://github.com/OpenTLV/.github/blob/main/SUPPORT.md

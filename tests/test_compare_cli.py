@@ -230,7 +230,6 @@ class MarkdownTest(CommandTestCase):
                 session[member] = session["handshake"][member] = {"name": name, "version": name, "revision": name}
             document["reproduction"]["platform"] = document["probe"]["version"] = text
             document["reproduction"]["dependencies"][text] = text
-            document["corpus"]["files"][0]["path"] = text
 
         changed = self.file(self.changed("mismatch-v1", untrusted))
         document, markdown = self.compared("--peers", self.file("success-v1"), changed)

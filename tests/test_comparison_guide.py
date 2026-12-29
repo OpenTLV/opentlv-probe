@@ -221,7 +221,7 @@ class ComparisonGuideTest(unittest.TestCase):
         platforms = [run["reproduction"]["platform"] for run in self.artifact("platforms")["runs"]]
         self.assertEqual(sorted(platforms), ["linux", "win32"])
         versions = [run["report"]["schema"][-1] for run in self.artifact("implementations")["runs"]]
-        self.assertEqual(versions, ["3", "1"])
+        self.assertEqual(versions, ["5", "5"])
         first, second, *_ = self.artifact("overlap")["entries"]
         verdicts = {run["verdict"] for entry in (first, second) for run in entry["runs"] if run["state"] == "present"}
         self.assertEqual(verdicts, {"pass"})

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:opentlv:probe:schema:report:5",
   "title": "OpenTLV Probe report, version 3",
-  "description": "The report of one test execution of Probe with the results of each normative edition, rule set, and request: the Corpus snapshot and selection, the known-defect declarations, if any, each adapter session, its grouped counts, the evaluation of each check, the outcome of each declaration, and the CI result. It keeps the execution status, the conformance verdict, the reason match, the finding disposition, and the CI result apart. See docs/report.md.",
+  "description": "The report of one test execution of Probe with the results of each format, rule set, and request: the Corpus snapshot and selection, the known-defect declarations, if any, each adapter session, its grouped counts, the evaluation of each check, the outcome of each declaration, and the CI result. It keeps the execution status, the conformance verdict, the reason match, the finding disposition, and the CI result apart. See docs/report.md.",
   "type": "object",
   "required": [
     "schema",

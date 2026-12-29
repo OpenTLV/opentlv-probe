@@ -386,7 +386,7 @@ Each element of `sessions` has:
   equal reports.
 
 A reader of version 6 must check, besides the rules for version 5 (the
-[reader](report-reader.md#sessions-of-version-4-reportsession) lists them in detail):
+[reader](report-reader.md#sessions-of-version-6-reportsession) lists them in detail):
 
 1. Each `session` of a check is an index of `sessions`, and is `null` exactly
    when `request_id` is.

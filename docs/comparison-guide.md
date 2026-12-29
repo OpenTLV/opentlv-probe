@@ -28,7 +28,7 @@ adapter, and no network.
 | `alpha-1-windows.json` | Alpha 1.0 | `win32` | The same evidence on another platform |
 | `alpha-1-known.json` | Alpha 1.0 | `linux` | The same evidence with a declaration for the finding |
 | `alpha-2-linux.json` | Alpha 2.0 | `linux` | A fix, a new finding, a less specific reason, and lost support |
-| `beta-macos.json` | Beta 5 | `darwin` | Another implementation, in a report of version 1 |
+| `beta-macos.json` | Beta 5 | `darwin` | Another implementation, in a report of version 5 |
 | `beta-revised.json` | Beta 5 | `darwin` | 3 cases of a Corpus with a changed definition |
 | `gamma-linux.json` | Gamma 1 | `linux` | Declared support, but no judged check |
 

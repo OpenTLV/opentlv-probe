@@ -15,14 +15,14 @@ Set `OPENTLV_CORPUS` to use another directory. CI checks out the
 | Corpus path | Contents |
 | --- | --- |
 | `registry.json`, `schemas/` | Registry and four schemas |
-| `fixed/cases/`, `lifecycle.json` | 18 active conformance cases and their empty lifecycle log |
-| `examples/cases/`, `examples/lifecycle.json` | Three examples with the published [digest vectors] and the revision and deprecation bindings |
+| `fixed/cases/`, `lifecycle.json` | 1,173 active conformance cases and their lifecycle history |
+| `examples/cases/`, `examples/lifecycle.json` | Examples covering the request vocabulary, published [digest vectors] and lifecycle bindings |
 
 The suite checks the tracked inputs against Git commit
-`07e8541618ca216a83d4c7d995eadf5e58291cbb` and checks those paths for
+`44a0a7e36f51ed8c184e5421658b55aca58b0a82` and checks those paths for
 untracked files. A checkout with only documentation changes can serve the
 same data. If the inputs differ, create a detached worktree at the pin
-as described in the [handoff](../../docs/phase-2.md#select-the-corpus-checkout).
+as described in the [handoff](../../docs/release-scoped-upgrade.md).
 
 When changing the pin, update the CI checkout and the revision in
 `tests/helpers.py` together. Review the [Fixed coverage table], expected
@@ -55,8 +55,7 @@ When changing the pin, follow the
 [update procedure](../../docs/execution-boundary.md#update-the-baseline).
 
 `comparisons/` holds the JSON and Markdown output of `compare` for the saved
-reports of versions 1 and 2 as baseline and candidate, and for those of versions
-1 to 3 as peers. `VERSION` stands for the version of the Probe that compares.
+version 5 reports as baseline and candidate and as peers. `VERSION` stands for the version of the Probe that compares.
 
 `comparisons/workflows/` holds the reports of the
 [comparison guide](../../docs/comparison-guide.md). They are stub runs on the
@@ -67,16 +66,11 @@ be compared. Do not edit them by hand:
 changes on purpose, review the diff, and update the guide and the expected
 findings in `test_comparison_guide.py`.
 
-`reports/` holds one saved report of each version and the output of
-`inspect` for the run and for one check. Versions 1 and 2 are two
-[reference runs](../../docs/execution-boundary.md#reference-runs) with
-invented paths and versions; version 1 also has invented diagnostics that
-imitate a result and contain a control character. Version 3 is a run of the
-stub on the two synthetic editions of `test_report_groups.py`, also with
-invented paths. Version 4 is a run of the stub on Linux with a CPU time limit,
-whose second check crashes the first session and whose third one runs after a
-restart. They need no Corpus checkout.
-`report-special.json` is another run of version 1 without judged checks, with invented text that contains Markdown, HTML, and control
+`reports/` contains saved reports with their expected plain-text and Markdown
+views. Fixtures 1 and 2 cover ordinary and known-defect runs. Fixture 3
+has two formats with different request coverage. Fixture 4 exercises report
+version 6 with CPU time controls, a crashed check and a restarted session.
+`report-special.json` exercises the rendering of Markdown, HTML and control
 characters. The `.run.md` and `.check.md` files are the output with
 `--format markdown`. When a view changes on purpose, write the expected files
 again with `opentlv-probe inspect`, and review the diff.
@@ -87,6 +81,6 @@ registry, lifecycle logs and examples. Synthetic conformance cases are
 added as needed. The expected digests in the digest tests come from the
 published vectors.
 
-[Fixed coverage table]: https://github.com/OpenTLV/opentlv-corpus/blob/07e8541618ca216a83d4c7d995eadf5e58291cbb/docs/fixed-coverage.md#initial-cases
-[digest vectors]: https://github.com/OpenTLV/opentlv-corpus/blob/07e8541618ca216a83d4c7d995eadf5e58291cbb/docs/test-case-contract.md#digest-vectors
-[reviewed commit]: https://github.com/OpenTLV/opentlv-corpus/tree/07e8541618ca216a83d4c7d995eadf5e58291cbb
+[Fixed coverage table]: https://github.com/OpenTLV/opentlv-corpus/blob/44a0a7e36f51ed8c184e5421658b55aca58b0a82/docs/fixed-coverage.md#initial-cases
+[digest vectors]: https://github.com/OpenTLV/opentlv-corpus/blob/44a0a7e36f51ed8c184e5421658b55aca58b0a82/docs/test-case-contract.md#digest-vectors
+[reviewed commit]: https://github.com/OpenTLV/opentlv-corpus/tree/44a0a7e36f51ed8c184e5421658b55aca58b0a82

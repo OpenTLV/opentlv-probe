@@ -327,13 +327,13 @@ def verify_files(source: SavedReport, snapshot: Snapshot) -> tuple[Item, ...]:
     inputs = SnapshotInputs(snapshot.root)
     defects = inspect_layout(inputs)
     recorded = source.document["corpus"]["snapshot"]["sha256"]
-    pin = (
-        Item("snapshot-content", Stage.AFTER_RUN, True, ItemState.MISSING, recorded,
-             detail="a snapshot input is missing")
-        if any(defect.code == "snapshot.missing" for defect in defects)
-        else _compared("snapshot-content", Stage.AFTER_RUN, True, recorded, inputs.content,
-                       "snapshot content differs")
-    )
+    if defects:
+        absent = any(defect.code == "snapshot.missing" for defect in defects)
+        state = ItemState.MISSING if absent else ItemState.CHANGED
+        pin = Item("snapshot-content", Stage.AFTER_RUN, True, state, recorded, detail=_describe(defects))
+    else:
+        pin = _compared("snapshot-content", Stage.AFTER_RUN, True, recorded, inputs.content,
+                        "snapshot content differs")
     files = [file_record(snapshot, path) for path in (REGISTRY_PATH, LOG_PATHS[snapshot.collection])]
     return (pin, *_snapshot_files(Stage.AFTER_RUN, source.document, snapshot.collection, files))
 

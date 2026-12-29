@@ -307,6 +307,20 @@ class GenericDomainTest(unittest.TestCase):
         request = {"operation": "encode", "strictness": "strict", "view": "sequence"}
         self.assert_defect([demo_assertion("encode", request)], "case.request")
 
+    def test_vocabulary_belongs_to_the_individual_request(self) -> None:
+        registry = self.copy.read(REGISTRY)
+        sequence, _ = registry["standards"][-1]["rules"][0]["requests"]
+        sequence.update(clauses=["demo.layout"], capabilities=[], reasons=["truncated"])
+        self.copy.write(REGISTRY, registry)
+        attributes = {"clauses": ["demo.first"], "requires": ["view-first"],
+                      "result": {"outcome": "reject", "reason": "truncated.value"}}
+        case_id = self.copy.write_demo_case(1, [demo_assertion("first", FIRST, **attributes)])
+        self.assertIn(case_id, self.load().cases)
+        self.copy.write_demo_case(1, [demo_assertion("sequence", **attributes)])
+        snapshot = self.load()
+        self.assertNotIn(case_id, snapshot.cases)
+        self.assertEqual(set(codes(snapshot)), {"case.clause", "case.reason", "case.capability"})
+
     def test_unregistered_clause(self) -> None:
         self.assert_defect([demo_assertion("decode", clauses=["element.tag"])], "case.clause")
 

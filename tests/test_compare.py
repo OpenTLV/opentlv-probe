@@ -53,6 +53,7 @@ from opentlv_probe.compare import (
     comparison_text,
 )
 from opentlv_probe.reader import read_report
+from opentlv_probe.reporting import check_counts, combination
 
 VERSION_3 = ("--report-version", "5")
 FIRST, SECOND, THIRD, ALTERNATIVE = check_id(1, "first"), check_id(2), check_id(3), check_id(7)
@@ -122,6 +123,15 @@ class CompareTestCase(unittest.TestCase):
         """Return a changed copy of a report, which must still be valid."""
         document = json.loads(cls.data[name])
         change(document)
+        for session in document["implementations"]:
+            groups = []
+            for key, records in itertools.groupby(sorted(session["checks"], key=combination), combination):
+                group_checks = list(records)
+                groups.append({"standard": group_checks[0]["standard"], "request": group_checks[0]["request"],
+                               "counts": check_counts(group_checks)})
+            session["groups"] = groups
+            session["not_judged"] = [{"standard": group["standard"], "request": group["request"]}
+                                     for group in groups if not group["counts"]["judged"]]
         data = encode(document)
         assert not read_report(data).diagnostics, read_report(data).diagnostics
         return data
@@ -367,14 +377,14 @@ class EvidenceTest(CompareTestCase):
         document = self.peers("success-v1", "cases-1-2", self.changed("success-v1", request))
         self.assertEqual(document["entries"][-1]["matching"], "definition-conflict")
 
-    def test_the_standard_is_compared_only_where_it_is_recorded(self) -> None:
+    def test_conflicting_rule_sets_prevent_agreement(self) -> None:
         def standard(document: dict[str, Any]) -> None:
             (session,) = document["implementations"]
             for item in (*session["checks"], *session["groups"], *session["not_judged"]):
                 item["standard"]["rules"] = "other"
 
         changed = self.changed("success-v3", standard)
-        self.assert_result(self.peers("success-v1", changed), "equal")
+        self.assert_result(self.peers("success-v1", changed), "no-evidence", "no-shared-judged-checks", "definition-conflict")
         document = self.peers("success-v3", changed)
         self.assertEqual({tuple(entry["conflicts"]) for entry in document["entries"]}, {("standard",)})
         self.assert_result(document, "no-evidence", "no-shared-judged-checks", "definition-conflict")
@@ -492,7 +502,7 @@ class DifferenceTest(CompareTestCase):
 
     def test_information_that_a_version_does_not_record(self) -> None:
         runs = self.baseline("success-v1", "success-v2")["runs"]
-        self.assertNotIn("known", runs[0]["counts"])
+        self.assertEqual(runs[0]["counts"]["known"], 0)
         self.assertEqual(runs[1]["counts"]["known"], 0)
         self.assertIsNone(runs[0]["known_defects_sha256"])
         self.assertIsNotNone(runs[1]["known_defects_sha256"])
@@ -587,7 +597,8 @@ class ArtifactTest(CompareTestCase):
         code = OFFLINE.removesuffix("raise SystemExit(main())\n") + (
             "import json\n"
             "from opentlv_probe.compare import ComparisonInput, compare_peers, comparison_text\n"
-            "from opentlv_probe.reader import read_report\n"
+            "from opentlv_probe.reader import read_report
+from opentlv_probe.reporting import check_counts, combination\n"
             "reports = json.loads(sys.stdin.buffer.read())\n"
             "inputs = [ComparisonInput(name, read_report(text.encode('utf-8'))) for name, text in reports]\n"
             "sys.stdout.buffer.write(comparison_text(compare_peers(inputs)).encode('utf-8'))\n"

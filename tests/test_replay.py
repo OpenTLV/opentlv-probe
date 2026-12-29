@@ -228,7 +228,7 @@ class FocusedReplayTest(ReplayTestCase):
         self.assertEqual(record["scope"], {"replay": "focused", "check": {"check_id": FIRST, "digest": digest}})
         self.assertEqual([check["check_id"] for check in record["checks"]], [FIRST])
         report = self.report()
-        selection = {"cases": [case_id(1)], "include_deprecated": False, "checks": 1, "excluded": []}
+        selection = {"cases": [case_id(1)], "include_deprecated": False, "requests": [], "checks": 1, "excluded": []}
         self.assertEqual(report["selection"], selection)
         (implementation,) = report["implementations"]
         # Declarations of other checks are never stale and never miss evidence.
@@ -551,7 +551,7 @@ class SavedReportTest(ReplayTestCase):
         self.assertEqual(record["fresh"] is None, not self.fresh.exists())
         return code, record, err
 
-    def test_reports_of_the_first_release(self) -> None:
+    def test_saved_reference_reports(self) -> None:
         # The baseline of the reference runs has the reports that v0.1.0 wrote, with placeholders for
         # paths and versions. Only the containment must be a value that the report schema permits.
         baseline = load_baseline()["runs"]
@@ -569,7 +569,7 @@ class SavedReportTest(ReplayTestCase):
         root = self.capture.snapshot.root
         snapshot, policy = load_snapshot(root), SelectionPolicy.of()
         selection = select(snapshot, policy)
-        for name, version in (("mismatch-v1", None), ("known-defects-v2", None), ("success-v3", 3), ("known-defects-v3", 3)):
+        for name, version in (("mismatch-v1", None), ("known-defects-v2", None), ("success-v3", 5), ("known-defects-v3", 5)):
             with self.subTest(name):
                 program, *arguments = self.adapter(name)
                 session = execute(AdapterCommand(program, tuple(arguments)), snapshot, selection.checks)
@@ -590,25 +590,22 @@ class SavedReportTest(ReplayTestCase):
                 self.assertFalse(self.input.exists())
 
     def test_evidence_that_the_report_does_not_have(self) -> None:
-        # The replay runs and every check gives the same evidence, but that does not verify the snapshot.
         for name in ("success-v1", "known-defects-v2", "success-v3"):
-            for options in ((), ("--check", SECOND)):
-                with self.subTest(name, options=options):
-                    document = self.document(name)
-                    document["corpus"]["files"][0]["sha256"] = None
-                    code, record, err = self.replay_document(name, document, *options)
-                    self.assertEqual((code, self.outcome(record)), (1, ("unverified", ["evidence-unavailable"])))
-                    self.assertEqual(self.comparisons(record), {})
-                    for stage in ("preflight", "after-run"):
-                        self.assertEqual(self.states(record)[stage, "registry-file"], "unavailable")
-                    self.assertIn("evidence: preflight: registry-file: unavailable", err)
-                    self.assertIsNotNone(record["fresh"])
+            with self.subTest(name):
+                document = self.document(name)
+                document["corpus"]["files"][0]["sha256"] = None
+                source = self.directory / "incomplete.json"
+                source.write_bytes(encode(document))
+                code, err = self.call(*self.arguments(str(source)), "--", *self.adapter(name))
+                self.assertEqual(code, 1)
+                self.assertIn("report.snapshot", err)
+                self.assertFalse(self.input.exists())
 
     def test_a_case_that_the_snapshot_does_not_have(self) -> None:
         corpus = self.corpus()
         corpus.path(CASE_2).unlink()
         for name in ("mismatch-v1", "known-defects-v2", "success-v3"):
-            for options, reasons in (((), ["input-missing", "input-changed"]), (("--check", SECOND), ["input-missing"])):
+            for options, reasons in (((), ["input-missing", "input-changed"]), (("--check", SECOND), ["input-missing", "input-changed"])):
                 with self.subTest(name, options=options):
                     code, record, _ = self.replay_document(name, self.document(name), *options, corpus=corpus.root)
                     self.assertEqual((code, self.outcome(record)), (1, ("unverified", reasons)))
