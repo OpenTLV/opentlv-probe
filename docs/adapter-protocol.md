@@ -145,9 +145,10 @@ them, and an adapter must not depend on them.
   execution configuration, or Probe's environment when the configuration
   gives none, and the working directory of the configuration or Probe's.
 
-Optional sessions for each check, continuation after a failure, and limits of
-CPU time and memory are [specified](adapter-isolation.md), but cannot be requested
-yet.
+On request, Probe runs each check in a session of its own, continues in a new
+session after a failure, or limits the CPU time and memory of each session, as
+[adapter isolation](adapter-isolation.md) specifies. This version of the protocol
+applies to each session, and the adapter does not learn about these settings.
 
 ## Records
 

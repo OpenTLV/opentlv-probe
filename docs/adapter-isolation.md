@@ -9,13 +9,14 @@ This document specifies how Probe can run the checks of one test execution in
 more than one adapter process, continue after a failed process, and limit the
 CPU time and memory of an adapter ([#85], part of [#52]).
 
-The [resource limits](#resource-limits) and the [cleanup](#cleanup) of a session
-([#86]), and the [modes](#modes), the [transitions](#transitions), and the
-[session evidence](#session-evidence) in report version 4 ([#87]) are implemented,
-but only inside of Probe: no option of the command line and no name that
-`opentlv_probe` exports requests them yet, see [implementation](#implementation).
-`validate` and `inspect` read version 4. [#88] adds the options. Without them, Probe
-runs one session as before, and its reports and exit codes do not change.
+The [options](#options) of `run` and the experimental Python API request them
+([#88]), and [usage](#usage) shows how to choose. The [resource
+limits](#resource-limits) and the [cleanup](#cleanup) of a session come from
+[#86], and the [modes](#modes), the [transitions](#transitions), and the [session
+evidence](#session-evidence) in report version 4 from [#87]. `validate` and
+`inspect` read version 4, and [`replay` and `compare`](#replay-and-comparison)
+refuse it. Without these options, Probe runs one session as before, and its
+reports and exit codes do not change.
 
 The key words "must", "must not", "should", and "may" are to be
 interpreted as described in [RFC 2119].
@@ -36,6 +37,7 @@ interpreted as described in [RFC 2119].
 - [Session evidence](#session-evidence)
 - [Replay and comparison](#replay-and-comparison)
 - [Options](#options)
+- [Usage](#usage)
 - [Implementation](#implementation)
 - [Examples](#examples)
 - [Compatibility](#compatibility)
@@ -409,6 +411,10 @@ A reader of version 4 must check, besides the rules for version 3 (the
 the replay record and the comparison artifact record the status of a single
 session, so each needs a new version for reports of version 4.
 
+An execution with any of these [options](#options) therefore has a report that
+Probe can validate and inspect, but not replay or compare. Where a report must be
+replayed or compared, run the checks without these options as well.
+
 **Replay.** The [replay](replay.md) contract applies with these additions:
 
 - A full replay takes the mode and the restart budget from the source report,
@@ -434,7 +440,7 @@ differences.
 
 ## Options
 
-[#88] adds these options to `run`, and the same settings to the Python API:
+`run` has these options, and the Python API has the [same settings](#python-api):
 
 | Option | Default | Effect |
 | --- | --- | --- |
@@ -449,13 +455,111 @@ differences.
   Together with `--report-version 3`, it is command-line misuse.
 - A value out of range, and `--best-effort-limits` without a limit, are misuse,
   with exit code 2 and no report. An unavailable limit is not misuse.
-- `replay` has the three options for limits, but not the first two.
-- The default values of the Python API give the behavior and the report version
-  of today.
+- `replay` has none of these options yet. A limit needs the evidence of version 4,
+  so the three options for limits come with the [replay](#replay-and-comparison)
+  of that version. It will not have the first two.
+
+## Usage
+
+Isolation and continuation answer different questions:
+
+| Aim | Options | Limitation |
+| --- | --- | --- |
+| No check can affect a later one through the state of the process | `--isolation check` | The execution still stops at the first failed session |
+| A crash or a timeout does not prevent the later checks | `--restart-budget N` | Checks before and after a failure run in different processes, and checks between two failures share one |
+| Both | `--isolation check --restart-budget N` | One process for each check, so the start of the adapter is repeated for each |
+
+Both need [independent checks](#eligibility), which Probe cannot verify. Neither
+repeats a failed check, and neither makes a failed execution successful: the exit
+code is 1 as soon as one session failed.
+
+Continue after at most 3 failed sessions:
+
+```sh
+opentlv-probe run --corpus path/to/opentlv-corpus --restart-budget 3 --report report.json -- path/to/adapter
+```
+
+Run each check in its own process, with at most 10 seconds of CPU time and 512 MiB
+of memory for each:
+
+```sh
+opentlv-probe run --corpus path/to/opentlv-corpus --isolation check --restart-budget 3 --cpu-time-limit 10 --memory-limit 512 --report report.json -- path/to/adapter
+```
+
+On [platforms](#platforms) without these limits, such as macOS, the second command
+starts no adapter and exits with 1. With `--best-effort-limits`, it runs there
+without them. The scope also differs: on Windows, a limit applies to the
+whole process tree, and on Linux to each process separately.
+
+### Output
+
+Instead of the one session line of the other versions, standard error shows the
+execution, here for a crash in the second of three checks:
+
+```text
+sessions: 2 sessions, isolation none, 1 of 3 restarts used
+session 0: terminated: request 2 ended in crashed: the adapter closed standard output and exited with status 70
+stop: finished
+summary: 3 selected, 3 attempted, 2 judged, 2 passed, 0 failed, 0 unsupported, 0 not applicable, 1 errors, 0 not run
+result: failure (exit code 1); reasons: session-failed, execution-error
+```
+
+- A line `limit:` for each unavailable limit comes first. It says why, and whether
+  the adapter ran without the limit or did not run.
+- Only sessions that did not complete, reached a limit, or have an unconfirmed
+  cleanup are listed, with their index in `sessions` of the report.
+- The checks that were not run are also counted as errors.
+
+This output is informational. The report has the [evidence](#session-evidence).
+
+### Python API
+
+The experimental Python API has the same settings. `resolve_limits` tells before an
+execution whether the platform enforces the limits. `execute_sessions` decides it
+again and starts no adapter without a required one:
+
+```python
+from opentlv_probe import (
+    AdapterCommand,
+    Isolation,
+    IsolationMode,
+    ResourceLimits,
+    SelectionPolicy,
+    build_report,
+    execute_sessions,
+    load_snapshot,
+    resolve_limits,
+    select,
+)
+
+limits = ResourceLimits(cpu_time=10, memory=512)
+refusal = resolve_limits(limits).refusal
+if refusal:
+    raise SystemExit(refusal)
+
+snapshot = load_snapshot("path/to/opentlv-corpus")
+selection = select(snapshot)
+result = execute_sessions(
+    AdapterCommand("path/to/adapter"),
+    snapshot,
+    selection.checks,
+    isolation=Isolation(IsolationMode.CHECK, restart_budget=3),
+    limits=limits,
+)
+report = build_report(snapshot, SelectionPolicy(), selection, [result], report_version=4)
+```
+
+- `Isolation()` and `ResourceLimits()` are one session without limits, like the
+  defaults of the options.
+- `execute` still runs one session and returns a `SessionResult`, for report
+  versions 1 to 3. `execute_sessions` returns an `ExecutionResult`, only for version
+  4. `build_report` raises `ValueError` for any other combination.
+- Values out of range raise `ValueError`.
 
 ## Implementation
 
-This section describes the current code, which is internal and can change:
+This section describes the current code. Apart from the names that
+[`opentlv_probe` exports](#python-api), it is internal and can change:
 
 - `resources.resolve_limits` decides once, before the first session, which
   requested limits are enforced. Its result, `ResourceControls`, has the evidence
@@ -468,9 +572,9 @@ This section describes the current code, which is internal and can change:
   offline reader applies the same function to the recorded sessions.
 - `build_report` writes the result of `execute_sessions` only as version 4, and the
   result of `execute` only as versions 1 to 3.
-- `execute`, which `run` and `replay` use, still runs one session. It passes no
-  controls and does not report the cleanup, because versions 1 to 3 have no place
-  for this evidence.
+- `run` uses `execute_sessions` for version 4. `execute`, which `replay` and `run`
+  without these options use, still runs one session. It passes no controls and does
+  not report the cleanup, because versions 1 to 3 have no place for this evidence.
 
 On Windows, a thread reads the accounting and the messages of the job object every
 50 ms while the adapter runs. If a reading fails, Probe terminates the job, and

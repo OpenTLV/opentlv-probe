@@ -39,7 +39,8 @@ interpreted as described in [RFC 2119].
 
 `opentlv-probe run` loads one collection of a Corpus snapshot, selects its
 checks, runs them in one session of an adapter, as the
-[adapter protocol] specifies, evaluates every observation, and writes one
+[adapter protocol] specifies, or on request in
+[more than one](#sessions-of-an-execution), evaluates every observation, and writes one
 report. The report records the evidence of every selected check, the
 adapter and implementation identities, the effective execution controls,
 and the CI result, which is also the exit code of the command.
@@ -56,6 +57,7 @@ The report version depends only on the command line:
 | Not given | Not given | 1 | `urn:opentlv:probe:schema:report:1` |
 | Not given | Given, even for a document without declarations | 2 | `urn:opentlv:probe:schema:report:2` |
 | `3` | Given or not | 3 | `urn:opentlv:probe:schema:report:3` |
+| `4`, or not given with an [option for sessions or limits](adapter-isolation.md#options) | Given or not | 4 | `urn:opentlv:probe:schema:report:4` |
 
 Without declarations, a test execution writes exactly the version 1 report
 that it wrote before version 2 existed. Version 2 has every member of
@@ -68,8 +70,8 @@ cases: without a known-defect document, its `known_defects` is `null`.
 Unless a section names a version, it applies to all of them, and what
 applies to version 2 also applies to versions 3 and 4.
 
-No option of `run` writes version 4 yet. It records an execution in several
-adapter sessions, and [adapter isolation](adapter-isolation.md) specifies it.
+Version 4 records an execution in any number of adapter sessions, with its resource
+limits, and [adapter isolation](adapter-isolation.md) specifies it.
 Where this document says "session", version 4 has the whole execution, see
 [sessions of an execution](#sessions-of-an-execution).
 
@@ -108,8 +110,10 @@ opentlv-probe run --corpus path/to/opentlv-corpus --report report.json -- path/t
 | `--collection NAME` | `conformance`, the default, or `example`. Example cases are never conformance evidence |
 | `--case ID` | Consider only the named case. Repeat it to name several. The lifecycle rules still apply |
 | `--include-deprecated` | Also select deprecated cases |
-| `--known-defects FILE` | The [known-defect document][known-defect declaration contract] to apply. The report then has version 2, unless `--report-version 3` is given |
-| `--report-version 3` | Write [version 3](#editions-and-requests), with or without `--known-defects`. No other version can be requested |
+| `--known-defects FILE` | The [known-defect document][known-defect declaration contract] to apply. The report then has version 2, unless another option selects version 3 or 4 |
+| `--report-version N` | Write [version 3](#editions-and-requests) or [version 4](#sessions-of-an-execution), with or without `--known-defects`. No other version can be requested |
+| `--isolation MODE`, `--restart-budget N` | Run the checks in [more than one session](adapter-isolation.md#options). Selects version 4 |
+| `--cpu-time-limit SECONDS`, `--memory-limit MIB`, `--best-effort-limits` | [Limit](adapter-isolation.md#resource-limits) each session. Selects version 4 |
 | `--report FILE` | The file to write the report to, or `-` for standard output. Required. Its directory must exist |
 | `--handshake-timeout SECONDS` | The handshake timeout, 30 by default |
 | `--response-timeout SECONDS` | The timeout for each response, 30 by default |
@@ -118,7 +122,8 @@ opentlv-probe run --corpus path/to/opentlv-corpus --report report.json -- path/t
 Everything after `--` is the adapter command: the program and its
 arguments. Probe starts it directly, without a shell, with Probe's
 environment and working directory. Standard error lists Corpus defects,
-excluded cases, the session status, a summary of the counts, each selected
+excluded cases, the session status, or for version 4 the
+[execution](adapter-isolation.md#output), a summary of the counts, each selected
 [combination without a judged check](#combinations-without-a-judged-check),
 and the CI result. With `--known-defects`, the summary also counts known and
 unresolved findings, followed by one line for each stale declaration and
@@ -584,8 +589,10 @@ different runs are compared.
   because its consumers have to accept only one schema.
 - **Version 4.** Version 4 replaces `session` of each implementation with the
   [sessions of an execution](#sessions-of-an-execution), so a consumer of version
-  3 needs changes to read it. No option writes it yet, `validate` and `inspect`
-  read it, and `preflight`, `replay`, and `compare` refuse it.
+  3 needs changes to read it. Probe writes it only with `--report-version 4`, an
+  [option for sessions or limits](adapter-isolation.md#options), or
+  `report_version=4` of `build_report`. `validate` and `inspect` read it, and
+  `preflight`, `replay`, and `compare` refuse it.
 - **Published schemas.** Probe first shipped report versions 1 and 2 in
   `v0.1.0-rc.1`. A consumer can pin both schemas to that tag.
 
