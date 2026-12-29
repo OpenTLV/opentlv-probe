@@ -122,8 +122,10 @@ applies decides what follows:
   session](#unavailable-limits).
 - A failed setup is not repeated, whatever is left of the budget: nothing was
   sent, so another attempt would be a retry.
-- `finished` says that every applicable check was sent. It does not say that
-  they succeeded: the last session can still have failed.
+- `finished` says only that every applicable check was sent. The last session can
+  still have failed, or its cleanup can be unconfirmed. Both make the
+  [CI result](#results) a failure.
+- `cleanup-failed` says that an unconfirmed cleanup prevented another session.
 - A `bad-request` response is an error of its check, but not of the session. It
   uses no restart.
 - An `exit-failed` session keeps its responses. With isolation, it uses a
@@ -163,9 +165,10 @@ that no process is left:
 | Windows | The job object has no active process |
 | Linux, macOS | The process group has no process, apart from terminated ones that are not reaped yet |
 
-Probe waits at most 5 seconds. Without confirmation, no other session starts.
-When no check is unsent, the missing confirmation is recorded and has no other
-effect.
+Probe waits at most 5 seconds. Without confirmation, no other session starts, and
+the CI result is a failure. This also holds for the last session, when no check is
+unsent: the stop reason is then `finished`, the cleanup is recorded as
+`unconfirmed`, and the results of the checks stand.
 
 On Linux and macOS, a descendant that left the process group is neither killed
 nor detected. It can overlap with the next session.
@@ -219,7 +222,9 @@ limit for the whole test execution.
 - **Accuracy.** A CPU time limit is a safeguard and not a measurement. On
   Windows, the use can exceed it by what the job uses between two readings, so
   Probe must read at least every 100 ms. The time limit of the job object itself
-  is not used: Windows checks it only every few seconds.
+  is not used: Windows checks it only every few seconds. On Linux, the kernel
+  checks the limit periodically, so the signal can come slightly before or after
+  the reported CPU time reaches the limit.
 - **Processes on Linux.** An adapter with descendants can use a multiple of a
   limit. The scope in the evidence says so.
 - **Address space.** Some runtimes and sanitizers reserve far more address space
@@ -259,9 +264,16 @@ A limit event is evidence of the platform that a limit was reached:
 | Limit | Event |
 | --- | --- |
 | CPU time, Windows | Probe read a use at or above the limit and terminated the job |
-| CPU time, Linux | The adapter was ended by `SIGXCPU`, and its CPU time is at or above the limit |
+| CPU time, Linux | The limit is `enforced`, and the adapter was ended by `SIGXCPU`. The CPU time is not compared |
 | Memory, Windows | The job object sent `JOB_OBJECT_MSG_JOB_MEMORY_LIMIT` |
 | Memory, Linux | None: a failed allocation leaves no evidence |
+
+On Linux, the signal alone decides, and Probe must not use a measured CPU time to
+confirm or to refuse the event. The kernel decides about the signal with another
+clock than the one behind the CPU time that it reports for an ended process, so
+that time is often slightly below the limit although the limit ended the process.
+It can also include descendants. The remaining uncertainty is accepted: a
+`SIGXCPU` that the adapter or another process sends gives the same event.
 
 The outstanding check has the status `resource-limit` when its session has an
 event and the adapter ended without an answer: it exited, closed standard
@@ -293,14 +305,14 @@ It is never a rejection, a mismatch, or an unsupported check, and an
 The [CI result](report.md#ci-result-and-exit-code) keeps its reasons and exit
 codes. For these executions:
 
-- `session-failed` applies when any session did not complete, or when the stop
-  reason is not `finished`.
+- `session-failed` applies when any session did not complete, when the stop
+  reason is not `finished`, or when the cleanup of any session is `unconfirmed`.
 - `execution-error` applies when any check has the verdict `error`, including
   `not-run`.
 - `no-judged-checks` is decided over all sessions together.
 
-An execution with a failed session therefore always has the exit code 1, also
-when every later check passes. Mismatches stay visible in the reasons.
+An execution with a failed session or an unconfirmed cleanup therefore always has
+the exit code 1, also when every other check passes. Mismatches stay visible in the reasons.
 
 [Known-defect declarations](known-defects.md) are matched once, over the checks
 of all sessions and the identity of the reference handshake. A declaration of a
@@ -374,7 +386,9 @@ A reader of version 4 must check, besides the rules for version 3:
 5. Only the first session can have the `reference` handshake, and only the last
    one a `changed` handshake, whose record differs from the reference.
 6. A limit event belongs to a limit with the state `enforced`. A required limit
-   that is `unavailable` requires the stop reason `control-unavailable`.
+   that is `unavailable` requires the stop reason `control-unavailable`. With the
+   mechanism `rlimit-cpu`, a session has the event `cpu-time` exactly when its
+   `exit_status` is that of `SIGXCPU`.
 7. The [counts](#accounting-for-checks) agree.
 
 ## Replay and comparison
@@ -394,7 +408,7 @@ session, so each needs a new version for reports of version 4.
   apply.
 - The sessions are compared by the stop reason and the statuses of all sessions
   in order. An execution is complete when it is `finished` and every session is
-  `completed`.
+  `completed` with a `confirmed` cleanup.
 - `resource-limit` is an execution error in the comparison of checks. Repeated,
   it is `failure-repeated` and never `reproduced`.
 - Which session sent each check is an informational item. A difference can
@@ -447,6 +461,7 @@ session sent, and `-` a session without a request:
 | `none`, 1 | b crashes, the restart does not start | ab, - | completed, crashed, not-run | 1 | `restart-failed` | 1 |
 | `none`, 1 | b crashes, the restart has another handshake | ab, - | completed, crashed, not-run | 1 | `handshake-changed` | 1 |
 | `none`, 1 | b crashes, a process survives the cleanup | ab | completed, crashed, not-run | 0 | `cleanup-failed` | 1 |
+| `none`, 1 | A process survives the cleanup of the only session | abc | completed, completed, completed | 0 | `finished` | 1 |
 | `none`, 1 | The first process does not start | - | not-run, not-run, not-run | 0 | `setup-failed` | 1 |
 | `none`, 1 | A required limit is unavailable | None | not-run, not-run, not-run | 0 | `control-unavailable` | 1 |
 | `check`, 0 | None | a, b, c | completed, completed, completed | 0 | `finished` | 0 |
