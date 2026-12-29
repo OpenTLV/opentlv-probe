@@ -25,6 +25,7 @@ interpreted as described in [RFC 2119].
 - [Valid measurements](#valid-measurements)
 - [Reading measurements](#reading-measurements)
 - [Compatibility](#compatibility)
+- [Comparing measurements](#comparing-measurements)
 - [Limits of the evidence](#limits-of-the-evidence)
 - [Responsibilities](#responsibilities)
 - [Serialization and versions](#serialization-and-versions)
@@ -33,12 +34,14 @@ interpreted as described in [RFC 2119].
 ## Status
 
 The schema and the examples are published with the package. The module
-`opentlv_probe.performance` [reads measurements](#reading-measurements) ([#111]).
-No command does so yet. [#112] is to add the comparison.
+`opentlv_probe.performance` [reads measurements](#reading-measurements) ([#111]),
+and the command `opentlv-probe performance`
+[compares them](#comparing-measurements) with a baseline ([#112]).
 
 | File | Content |
 | --- | --- |
 | [`performance-measurement-1.schema.json`][schema] | `urn:opentlv:probe:schema:performance-measurement:1` |
+| [`performance-comparison-1.schema.json`][comparison schema] | `urn:opentlv:probe:schema:performance-comparison:1` |
 | [`examples/performance-measurement-1/`][examples] | [Examples](#examples) of valid and refused measurements, and of their compatibility |
 
 ## Principles
@@ -307,9 +310,129 @@ when none of these reasons applies. All that apply are reported, in this order:
   None replaces another that is missing.
 
 The absence of a reason means that values may be compared, not that a difference
-is significant. The number of samples and their spread are for the comparison of
-[#112] to judge. The threshold of 100 is a choice of version 1, not a result of
+is more than noise. The [policy for noise](#noise) judges the number of samples
+and their spread. The threshold of 100 is a choice of version 1, not a result of
 measurements.
+
+The function `incompatibilities` of `opentlv_probe.performance` returns these
+reasons for a metric, with one entry for each member that differs.
+
+## Comparing measurements
+
+```text
+opentlv-probe performance --baseline MEASUREMENT [...] --candidate MEASUREMENT [...] [--json FILE] [--markdown FILE]
+```
+
+The command compares the measurements of a candidate with those of a baseline
+offline. The user always names both. Each side has at most one measurement of
+each kind, all of one implementation and one workload, so that a change of time
+can be read next to a change of memory. At least one output is needed, and `-` is
+standard output. A summary goes to standard error.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | The outputs were written, whatever the results, also for a regression |
+| 1 | A measurement is invalid or unsupported, the measurements of a side do not belong together, or an output cannot be written |
+| 2 | Misuse, such as a missing side, no output, a file that cannot be read, or an output that is an input |
+
+The exit code is thus not a gate, and no conformance report, verdict, or CI result
+depends on it.
+
+### Summary of samples
+
+Each [quantity](#units-and-derived-values) of each side has the number of its
+samples, how many have a value, and why the others have none. Of the values it
+has the median, the smallest, the largest, and the central range. The median of an
+even number of values is the mean of the middle two.
+
+The **central range** goes from the value with rank *k* to the one with the same
+rank from the other end, where *n* is the number of values and
+*k* = min(⌊*n*/3⌋ − 1, ⌈*n*/4⌉):
+
+| Values | 1 to 5 | 6 to 8 | 9 to 11 | 12 to 14 | 20 | 100 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Rank *k* | No range | 1 | 2 | 3 | 5 | 25 |
+
+With few samples it is the range of all of them. With many it is about the middle
+half, so a single outlier does not decide the result.
+
+### Noise
+
+Two sides differ only when their central ranges have no common value. Ranges that
+share only a bound overlap.
+
+- Both sides need at least 6 samples. Fewer never give a winner, however far
+  apart they are.
+- The rank is such that the central range has the median of the measured process
+  with a probability of at least 95%, **if** the samples are independent and come
+  from the same distribution. Below 6 samples, not even the range of all samples
+  does so. This is the reason for the minimum.
+- Probe cannot check that condition, and samples of a shared process or of a
+  computer that becomes warmer do not meet it. A result is therefore a statement
+  about these samples. It is **not a claim of statistical significance**, and no
+  probability is given for it.
+- The decision uses only the order of the exact values. Time and throughput
+  follow from the same samples, so they always have the same result.
+- A clear difference can still have another cause than the implementation, such as
+  the layout of the code or the state of the computer. Alternate the runs of both
+  sides, and repeat a comparison before relying on it.
+
+### Results of a quantity
+
+The first row that applies gives the result:
+
+| `result` | Applies when | `reasons` |
+| --- | --- | --- |
+| `unavailable` | A side has no measurement of the kind | `no-measurement` for each such side |
+| `incompatible` | The metric [cannot be compared](#compatibility) for another reason than `counter-unavailable` | Every reason, with pointers into both measurements |
+| `unavailable` | A sample of either side has no value | `counter-unavailable` or `no-bytes` |
+| `inconclusive` | A side has fewer than 6 samples | `too-few-samples` for each such side |
+| `equal` | Every sample of both sides has the same value | None |
+| `inconclusive` | The central ranges overlap | `overlap` |
+| `improvement`, `regression` | The candidate is on the better or the worse side of the baseline | None |
+
+More is better for the throughput, and less for every other quantity. A result
+belongs to one quantity. There is no total, score, or order of implementations,
+and a workload with another mix is never rescaled.
+
+The last four results have a `difference`, the candidate less the baseline:
+
+| Member | Content |
+| --- | --- |
+| `absolute` | The difference of the medians in the unit of the quantity |
+| `low`, `high` | The smallest and largest difference between the central ranges, or `null` when a side has none |
+| `relative_percent` | `absolute` in percent of the median of the baseline, or `null` when that median is 0 |
+
+A baseline of 0 is a value, so its difference and result are given, but a share of
+it does not exist.
+
+### Performance comparison artifact
+
+| Member | Content |
+| --- | --- |
+| `schema` | `urn:opentlv:probe:schema:performance-comparison:1` |
+| `probe` | The `version` of Probe |
+| `baseline`, `candidate` | The implementation, the workload with the number of inputs in place of the inputs, and the `measurements`: for each its path, its SHA-256, the number of samples, and every other member |
+| `metrics` | All six quantities in the order of `UNITS`, also without values |
+
+An entry of `metrics` has the `quantity`, its `unit`, the member of a sample that is
+its `source`, which direction is `better`, a summary of each side or `null` without
+a measurement, the `result`, the `reasons`, and the `difference` or `null`. A
+summary names its measurement by its index in the side. The raw samples stay in
+that file, which its SHA-256 identifies.
+
+- Decisions use exact numbers. The text of a number is rounded as in the
+  [energy comparison](energy-evidence.md#energy-comparison-artifact), with the
+  smallest value and the low bounds rounded down, and the largest value and the
+  high bounds up.
+- A missing value is `null` and never 0.
+- The same inputs, paths, and version of Probe give the same bytes. There is no
+  time stamp.
+
+The Markdown summary is made from the artifact alone. It shows the results and
+their reasons before the samples and the sources, and states synthetic evidence at
+its top and for every quantity. All text of the inputs is in code spans, as in a
+[report summary](report-reader.md#markdown). Programs must read the artifact.
 
 ## Limits of the evidence
 
@@ -336,7 +459,7 @@ measurements.
 
 | Who | What |
 | --- | --- |
-| Probe | This contract, the offline reader, and later the comparison |
+| Probe | This contract, the offline reader, and the comparison |
 | [TestLab] | Drivers for each library, the native runs, the tools, the raw output, and the documents |
 
 Probe starts no benchmark and has no code for a library.
@@ -378,5 +501,6 @@ the listed `metrics`, where an empty list means that the metric can be compared.
 [#112]: https://github.com/OpenTLV/opentlv-probe/issues/112
 [RFC 2119]: https://www.rfc-editor.org/rfc/rfc2119
 [TestLab]: https://github.com/OpenTLV/opentlv-testlab
+[comparison schema]: ../src/opentlv_probe/comparison/schemas/performance-comparison-1.schema.json
 [schema]: ../src/opentlv_probe/companion/schemas/performance-measurement-1.schema.json
 [examples]: ../src/opentlv_probe/companion/examples/performance-measurement-1/

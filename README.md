@@ -142,6 +142,21 @@ target is supported yet, so real profiles give counts only. The
 [energy guide](docs/energy-guide.md) has an example with synthetic evidence. No
 conformance report, verdict, or CI result depends on this command.
 
+### Time and memory
+
+The optional command `performance` compares saved time and memory measurements of
+a candidate with a baseline offline:
+
+```sh
+opentlv-probe performance --baseline old-time.json old-heap.json --candidate new-time.json new-heap.json --markdown performance.md
+```
+
+Each quantity has its own result, and too few or overlapping samples are
+`inconclusive`. Probe measures nothing itself. The
+[performance evidence](docs/performance-evidence.md#comparing-measurements)
+specifies the results. No conformance report, verdict, or CI result depends on
+this command.
+
 ### Snapshot verification
 
 Probe inspects both collections for incompatible identities and verifies the registry,
@@ -153,10 +168,10 @@ The [upgrade guide](docs/release-scoped-upgrade.md) gives the pin and digest alg
 
 | Path | Contents |
 | --- | --- |
-| `src/opentlv_probe/` | The Probe package: command-line interface, snapshot boundary, loader, digest, lifecycle projection, selection, support decisions, adapter protocol records, bounded adapter execution in one or more sessions, evaluation, known-defect declarations and their matching, the CI policy, reports, the offline report reader with its views, the verification of recorded evidence, the replay of a recorded run, the comparison of saved reports, the reader of [Callgrind profiles](docs/energy-evidence.md#reading-profiles) with the [estimate and comparison of energy](docs/energy-evidence.md#comparing-energy), and the reader of [time and memory measurements](docs/performance-evidence.md#reading-measurements) |
+| `src/opentlv_probe/` | The Probe package: command-line interface, snapshot boundary, loader, digest, lifecycle projection, selection, support decisions, adapter protocol records, bounded adapter execution in one or more sessions, evaluation, known-defect declarations and their matching, the CI policy, reports, the offline report reader with its views, the verification of recorded evidence, the replay of a recorded run, the comparison of saved reports, the reader of [Callgrind profiles](docs/energy-evidence.md#reading-profiles) with the [estimate and comparison of energy](docs/energy-evidence.md#comparing-energy), and the reader of [time and memory measurements](docs/performance-evidence.md#reading-measurements) with their [comparison](docs/performance-evidence.md#comparing-measurements) |
 | `src/opentlv_probe/protocol/` | The JSON Schemas and example transcripts of the [adapter protocol] |
 | `src/opentlv_probe/report/` | The JSON Schemas of the [report](docs/report.md) versions |
-| `src/opentlv_probe/comparison/` | The JSON Schemas of the [report comparison](docs/report-comparison.md#comparison-artifact) and the [energy comparison](docs/energy-evidence.md#energy-comparison-artifact) |
+| `src/opentlv_probe/comparison/` | The JSON Schemas of the [report comparison](docs/report-comparison.md#comparison-artifact), the [energy comparison](docs/energy-evidence.md#energy-comparison-artifact), and the [performance comparison](docs/performance-evidence.md#performance-comparison-artifact) |
 | `src/opentlv_probe/declarations/` | The JSON Schema and examples of the [known-defect declaration contract] |
 | `src/opentlv_probe/companion/` | The JSON Schemas and examples of the [measured workload](docs/workload.md), of the [Callgrind profile and energy calibration](docs/energy-evidence.md), and of the [performance measurement](docs/performance-evidence.md) |
 | `tests/` | Tests and Probe-owned stub responses for the external Corpus snapshot |

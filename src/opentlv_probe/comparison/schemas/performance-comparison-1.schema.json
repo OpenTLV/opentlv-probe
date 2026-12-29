@@ -1,0 +1,1346 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:opentlv:probe:schema:performance-comparison:1",
+  "title": "OpenTLV Probe performance comparison, version 1",
+  "description": "The output of opentlv-probe performance. docs/performance-evidence.md specifies it.",
+  "$ref": "#/$defs/comparison",
+  "$defs": {
+    "comparison": {
+      "description": "The summaries of the measurements of a candidate and a baseline, with a result for each quantity. It is no conformance report and no ranking.",
+      "type": "object",
+      "required": [
+        "schema",
+        "probe",
+        "baseline",
+        "candidate",
+        "metrics"
+      ],
+      "properties": {
+        "schema": {
+          "const": "urn:opentlv:probe:schema:performance-comparison:1"
+        },
+        "probe": {
+          "description": "The Probe that made the comparison.",
+          "type": "object",
+          "required": [
+            "version"
+          ],
+          "properties": {
+            "version": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        "baseline": {
+          "description": "The side that the candidate is compared with.",
+          "$ref": "#/$defs/side"
+        },
+        "candidate": {
+          "description": "The side whose changes from the baseline are shown.",
+          "$ref": "#/$defs/side"
+        },
+        "metrics": {
+          "description": "Every quantity in a fixed order, also without values.",
+          "type": "array",
+          "minItems": 6,
+          "maxItems": 6,
+          "prefixItems": [
+            {
+              "properties": {
+                "quantity": {
+                  "const": "time-per-operation"
+                },
+                "unit": {
+                  "const": "ns/op"
+                },
+                "source": {
+                  "const": "elapsed_ns"
+                },
+                "better": {
+                  "const": "lower"
+                }
+              },
+              "$ref": "#/$defs/metric"
+            },
+            {
+              "properties": {
+                "quantity": {
+                  "const": "throughput"
+                },
+                "unit": {
+                  "const": "MB/s"
+                },
+                "source": {
+                  "const": "elapsed_ns"
+                },
+                "better": {
+                  "const": "higher"
+                }
+              },
+              "$ref": "#/$defs/metric"
+            },
+            {
+              "properties": {
+                "quantity": {
+                  "const": "allocations-per-operation"
+                },
+                "unit": {
+                  "const": "allocations/op"
+                },
+                "source": {
+                  "const": "allocations"
+                },
+                "better": {
+                  "const": "lower"
+                }
+              },
+              "$ref": "#/$defs/metric"
+            },
+            {
+              "properties": {
+                "quantity": {
+                  "const": "allocated-bytes-per-operation"
+                },
+                "unit": {
+                  "const": "bytes/op"
+                },
+                "source": {
+                  "const": "allocated_bytes"
+                },
+                "better": {
+                  "const": "lower"
+                }
+              },
+              "$ref": "#/$defs/metric"
+            },
+            {
+              "properties": {
+                "quantity": {
+                  "const": "peak-live-bytes"
+                },
+                "unit": {
+                  "const": "bytes"
+                },
+                "source": {
+                  "const": "peak_live_bytes"
+                },
+                "better": {
+                  "const": "lower"
+                }
+              },
+              "$ref": "#/$defs/metric"
+            },
+            {
+              "properties": {
+                "quantity": {
+                  "const": "peak-process-bytes"
+                },
+                "unit": {
+                  "const": "bytes"
+                },
+                "source": {
+                  "const": "peak_process_bytes"
+                },
+                "better": {
+                  "const": "lower"
+                }
+              },
+              "$ref": "#/$defs/metric"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "side": {
+      "description": "The measurements of one implementation for one workload, at most one of each kind.",
+      "type": "object",
+      "required": [
+        "implementation",
+        "workload",
+        "measurements"
+      ],
+      "properties": {
+        "implementation": {
+          "description": "The implementation, as its adapter handshake identifies it.",
+          "$ref": "#/$defs/identity"
+        },
+        "workload": {
+          "description": "The workload of every measurement of the side.",
+          "type": "object",
+          "required": [
+            "name",
+            "digest",
+            "definition"
+          ],
+          "properties": {
+            "name": {
+              "$ref": "#/$defs/label"
+            },
+            "digest": {
+              "$ref": "#/$defs/digest"
+            },
+            "definition": {
+              "$ref": "#/$defs/definition"
+            }
+          },
+          "additionalProperties": false
+        },
+        "measurements": {
+          "description": "The measurements in the given order.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/measurement"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "measurement": {
+      "description": "One saved measurement without its samples, which remain in the file.",
+      "type": "object",
+      "required": [
+        "path",
+        "sha256",
+        "evidence",
+        "kind",
+        "source",
+        "build",
+        "platform",
+        "environment",
+        "method",
+        "samples"
+      ],
+      "properties": {
+        "path": {
+          "description": "The path as given.",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "The SHA-256 of the measurement.",
+          "$ref": "#/$defs/sha256"
+        },
+        "evidence": {
+          "description": "native for measured values, or synthetic for invented values in tests and examples.",
+          "enum": [
+            "native",
+            "synthetic"
+          ]
+        },
+        "kind": {
+          "description": "What the samples measure. Each kind has its own method and samples.",
+          "enum": [
+            "timing",
+            "allocation",
+            "process-memory"
+          ]
+        },
+        "source": {
+          "description": "Where the samples come from.",
+          "type": "object",
+          "required": [
+            "run",
+            "collector",
+            "raw_sha256",
+            "report",
+            "selection"
+          ],
+          "properties": {
+            "run": {
+              "description": "The run of the collector, as an opaque reference.",
+              "$ref": "#/$defs/label"
+            },
+            "collector": {
+              "description": "The program that wrote this document.",
+              "$ref": "#/$defs/identity"
+            },
+            "raw_sha256": {
+              "description": "The SHA-256 of the raw output with the samples.",
+              "$ref": "#/$defs/sha256"
+            },
+            "report": {
+              "description": "The conformance report of the same implementation, or null when there is none.",
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "description": "A saved report.",
+                  "type": "object",
+                  "required": [
+                    "schema",
+                    "sha256"
+                  ],
+                  "properties": {
+                    "schema": {
+                      "type": "string",
+                      "pattern": "^urn:opentlv:probe:schema:report:[1-9][0-9]*$"
+                    },
+                    "sha256": {
+                      "$ref": "#/$defs/sha256"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "selection": {
+              "description": "The Corpus selection that the inputs come from, or null when no input is from the Corpus.",
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/selection"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "build": {
+          "description": "The measured build.",
+          "type": "object",
+          "required": [
+            "sha256",
+            "compiler",
+            "options"
+          ],
+          "properties": {
+            "sha256": {
+              "description": "The SHA-256 of the executable or library file with the measured code.",
+              "$ref": "#/$defs/sha256"
+            },
+            "compiler": {
+              "description": "The compiler.",
+              "type": "object",
+              "required": [
+                "name",
+                "version"
+              ],
+              "properties": {
+                "name": {
+                  "$ref": "#/$defs/label"
+                },
+                "version": {
+                  "$ref": "#/$defs/label"
+                }
+              },
+              "additionalProperties": false
+            },
+            "options": {
+              "description": "The options that affect the generated code, in command-line order.",
+              "type": "array",
+              "maxItems": 256,
+              "items": {
+                "$ref": "#/$defs/label"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "platform": {
+          "description": "The platform that the build is for and that the samples were taken on.",
+          "$ref": "#/$defs/platform"
+        },
+        "environment": {
+          "$ref": "#/$defs/environment"
+        },
+        "method": {
+          "description": "The method of the kind."
+        },
+        "samples": {
+          "description": "The number of samples.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "timing"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "method": {
+                "$ref": "#/$defs/timing_method"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "allocation"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "method": {
+                "$ref": "#/$defs/allocation_method"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "process-memory"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "method": {
+                "$ref": "#/$defs/process_memory_method"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "metric": {
+      "description": "One quantity of both sides and what their comparison found.",
+      "type": "object",
+      "required": [
+        "quantity",
+        "unit",
+        "source",
+        "better",
+        "baseline",
+        "candidate",
+        "result",
+        "reasons",
+        "difference"
+      ],
+      "properties": {
+        "quantity": {
+          "description": "What the values state.",
+          "enum": [
+            "time-per-operation",
+            "throughput",
+            "allocations-per-operation",
+            "allocated-bytes-per-operation",
+            "peak-live-bytes",
+            "peak-process-bytes"
+          ]
+        },
+        "unit": {
+          "description": "The unit of every value. 1 MB is 1,000,000 bytes.",
+          "enum": [
+            "ns/op",
+            "MB/s",
+            "allocations/op",
+            "bytes/op",
+            "bytes"
+          ]
+        },
+        "source": {
+          "description": "The member of each sample that the values come from.",
+          "enum": [
+            "elapsed_ns",
+            "allocations",
+            "allocated_bytes",
+            "peak_live_bytes",
+            "peak_process_bytes"
+          ]
+        },
+        "better": {
+          "description": "The direction of an improvement.",
+          "enum": [
+            "lower",
+            "higher"
+          ]
+        },
+        "baseline": {
+          "description": "The samples of the baseline, or null without a measurement of this kind.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/summary"
+            }
+          ]
+        },
+        "candidate": {
+          "description": "The samples of the candidate, or null without a measurement of this kind.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/summary"
+            }
+          ]
+        },
+        "result": {
+          "description": "unavailable: a side has no complete values. incompatible: the work, the conditions, or the methods differ. inconclusive: there are too few samples, or the central ranges overlap. equal: every sample of both sides has the same value. improvement, regression: the central ranges are separate.",
+          "enum": [
+            "unavailable",
+            "incompatible",
+            "inconclusive",
+            "equal",
+            "improvement",
+            "regression"
+          ]
+        },
+        "reasons": {
+          "description": "Why nothing is compared or concluded. The locations are pointers into the measurements, or into this document for no-measurement and too-few-samples.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reason"
+          }
+        },
+        "difference": {
+          "description": "The candidate less the baseline, or null when nothing is compared.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/difference"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "result": {
+              "enum": [
+                "unavailable",
+                "incompatible"
+              ]
+            },
+            "reasons": {
+              "minItems": 1
+            },
+            "difference": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "properties": {
+            "result": {
+              "const": "inconclusive"
+            },
+            "reasons": {
+              "minItems": 1
+            },
+            "baseline": {
+              "$ref": "#/$defs/complete"
+            },
+            "candidate": {
+              "$ref": "#/$defs/complete"
+            },
+            "difference": {
+              "type": "object"
+            }
+          }
+        },
+        {
+          "properties": {
+            "result": {
+              "enum": [
+                "equal",
+                "improvement",
+                "regression"
+              ]
+            },
+            "reasons": {
+              "maxItems": 0
+            },
+            "baseline": {
+              "$ref": "#/$defs/conclusive"
+            },
+            "candidate": {
+              "$ref": "#/$defs/conclusive"
+            },
+            "difference": {
+              "type": "object",
+              "properties": {
+                "low": {
+                  "type": "string"
+                },
+                "high": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "summary": {
+      "description": "The samples of one quantity in one measurement. A sample without a value is counted and never read as zero.",
+      "type": "object",
+      "required": [
+        "measurement",
+        "samples",
+        "available",
+        "missing",
+        "median",
+        "minimum",
+        "maximum",
+        "central_range"
+      ],
+      "properties": {
+        "measurement": {
+          "description": "The index of the measurement in its side.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "samples": {
+          "description": "The number of samples.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "available": {
+          "description": "The number of samples with a value, which the other members describe.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "missing": {
+          "description": "The number of samples without a value for each reason that occurs.",
+          "type": "object",
+          "properties": {
+            "unsupported": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            },
+            "not-recorded": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            },
+            "no-bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            }
+          },
+          "additionalProperties": false
+        },
+        "median": {
+          "description": "The median, or null without a value. Of an even number of values, it is the mean of the middle two.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/number"
+            }
+          ]
+        },
+        "minimum": {
+          "description": "The smallest value, rounded down.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/number"
+            }
+          ]
+        },
+        "maximum": {
+          "description": "The largest value, rounded up.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/number"
+            }
+          ]
+        },
+        "central_range": {
+          "description": "The range that decides the result, or null with fewer than 6 values.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "description": "The values from the rank to the same rank from the other end, both counted from 1 in ascending order.",
+              "type": "object",
+              "required": [
+                "rank",
+                "low",
+                "high"
+              ],
+              "properties": {
+                "rank": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2500
+                },
+                "low": {
+                  "description": "Rounded down.",
+                  "$ref": "#/$defs/number"
+                },
+                "high": {
+                  "description": "Rounded up.",
+                  "$ref": "#/$defs/number"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "available": {
+              "const": 0
+            },
+            "missing": {
+              "minProperties": 1
+            },
+            "median": {
+              "type": "null"
+            },
+            "minimum": {
+              "type": "null"
+            },
+            "maximum": {
+              "type": "null"
+            },
+            "central_range": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "properties": {
+            "available": {
+              "minimum": 1,
+              "maximum": 5
+            },
+            "median": {
+              "type": "string"
+            },
+            "minimum": {
+              "type": "string"
+            },
+            "maximum": {
+              "type": "string"
+            },
+            "central_range": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "properties": {
+            "available": {
+              "minimum": 6
+            },
+            "median": {
+              "type": "string"
+            },
+            "minimum": {
+              "type": "string"
+            },
+            "maximum": {
+              "type": "string"
+            },
+            "central_range": {
+              "type": "object"
+            }
+          }
+        }
+      ]
+    },
+    "complete": {
+      "description": "A summary in which every sample has a value.",
+      "type": "object",
+      "properties": {
+        "available": {
+          "minimum": 1
+        },
+        "missing": {
+          "maxProperties": 0
+        }
+      }
+    },
+    "conclusive": {
+      "description": "A complete summary with enough samples for a conclusion.",
+      "type": "object",
+      "properties": {
+        "available": {
+          "minimum": 6
+        },
+        "missing": {
+          "maxProperties": 0
+        }
+      }
+    },
+    "difference": {
+      "description": "The candidate less the baseline in the unit of the quantity.",
+      "type": "object",
+      "required": [
+        "absolute",
+        "low",
+        "high",
+        "relative_percent"
+      ],
+      "properties": {
+        "absolute": {
+          "description": "The difference of the medians.",
+          "$ref": "#/$defs/number"
+        },
+        "low": {
+          "description": "The low of the central range of the candidate less the high of the baseline, rounded down, or null when a side has no central range.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/number"
+            }
+          ]
+        },
+        "high": {
+          "description": "The high of the central range of the candidate less the low of the baseline, rounded up, or null when a side has no central range.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/number"
+            }
+          ]
+        },
+        "relative_percent": {
+          "description": "The difference of the medians in percent of the median of the baseline, or null when that median is 0.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/number"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "number": {
+      "description": "A decimal number without an exponent or superfluous zeros.",
+      "type": "string",
+      "pattern": "^(0|-?[1-9][0-9]*|-?(0|[1-9][0-9]*)\\.[0-9]*[1-9])$"
+    },
+    "reason": {
+      "description": "Why something is missing or refused.",
+      "type": "object",
+      "required": [
+        "code",
+        "location",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^[a-z]+(-[a-z]+)*$"
+        },
+        "location": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "definition": {
+      "description": "The definition, with the number of inputs in place of the inputs, which the digest covers.",
+      "type": "object",
+      "required": [
+        "operation",
+        "outcome",
+        "inputs",
+        "warm_up",
+        "repetitions",
+        "operations",
+        "bytes",
+        "region"
+      ],
+      "properties": {
+        "operation": {
+          "$ref": "#/$defs/operation"
+        },
+        "outcome": {
+          "$ref": "#/$defs/outcome"
+        },
+        "inputs": {
+          "description": "The number of inputs of the mix.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "warm_up": {
+          "description": "How often the whole input mix is processed directly before the measured region.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "repetitions": {
+          "description": "How often the whole input mix is processed in the measured region.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "operations": {
+          "description": "The operations in the measured region: the number of inputs times the repetitions.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "bytes": {
+          "description": "The message bytes in the measured region: the bytes of all inputs times the repetitions.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "region": {
+          "$ref": "#/$defs/region"
+        }
+      },
+      "additionalProperties": false
+    },
+    "selection": {
+      "description": "The Corpus snapshot and the selected checks that are not in the input mix.",
+      "type": "object",
+      "required": [
+        "snapshot_sha256",
+        "excluded"
+      ],
+      "properties": {
+        "snapshot_sha256": {
+          "description": "The hash of the Corpus snapshot, as corpus.snapshot.sha256 of a report.",
+          "$ref": "#/$defs/sha256"
+        },
+        "excluded": {
+          "description": "Every selected check that was left out of the mix.",
+          "type": "array",
+          "maxItems": 10000,
+          "items": {
+            "description": "A check that was left out.",
+            "type": "object",
+            "required": [
+              "check",
+              "reason"
+            ],
+            "properties": {
+              "check": {
+                "$ref": "#/$defs/check"
+              },
+              "reason": {
+                "description": "Why it was left out, as one line for people.",
+                "$ref": "#/$defs/label"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "environment": {
+      "description": "The computer and the software that the measured code ran on.",
+      "type": "object",
+      "required": [
+        "cpu",
+        "system_version",
+        "configuration",
+        "runtime"
+      ],
+      "properties": {
+        "cpu": {
+          "description": "The exact processor model.",
+          "$ref": "#/$defs/label"
+        },
+        "system_version": {
+          "description": "The version of the operating system or its kernel.",
+          "$ref": "#/$defs/label"
+        },
+        "configuration": {
+          "description": "The settings that affect the samples, such as the frequency policy, turbo, and the cores in use.",
+          "$ref": "#/$defs/label"
+        },
+        "runtime": {
+          "description": "What the measured code uses at run time and the build does not have, such as the language runtime, the C library, and the allocator.",
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "$ref": "#/$defs/identity"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "timing_method": {
+      "description": "How the elapsed time was measured.",
+      "type": "object",
+      "required": [
+        "tool",
+        "clock",
+        "process"
+      ],
+      "properties": {
+        "tool": {
+          "description": "The tool that took the samples.",
+          "$ref": "#/$defs/identity"
+        },
+        "clock": {
+          "description": "The monotonic clock.",
+          "type": "object",
+          "required": [
+            "name",
+            "resolution_ns"
+          ],
+          "properties": {
+            "name": {
+              "description": "The clock of the operating system, such as CLOCK_MONOTONIC.",
+              "$ref": "#/$defs/label"
+            },
+            "resolution_ns": {
+              "description": "The smallest difference that the clock shows, in ns, rounded up.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "additionalProperties": false
+        },
+        "process": {
+          "$ref": "#/$defs/sample_process"
+        }
+      },
+      "additionalProperties": false
+    },
+    "allocation_method": {
+      "description": "How heap allocations were counted.",
+      "type": "object",
+      "required": [
+        "tool",
+        "technique",
+        "threads",
+        "byte_basis",
+        "process"
+      ],
+      "properties": {
+        "tool": {
+          "description": "The tool that took the samples.",
+          "$ref": "#/$defs/identity"
+        },
+        "technique": {
+          "description": "interposition: replaced allocation functions. runtime-counter: counters of the language runtime. emulation: a tool that runs the program on a simulated processor.",
+          "enum": [
+            "interposition",
+            "runtime-counter",
+            "emulation"
+          ]
+        },
+        "threads": {
+          "description": "measuring: only the thread that executes the measured region. all: every thread of the process.",
+          "enum": [
+            "measuring",
+            "all"
+          ]
+        },
+        "byte_basis": {
+          "description": "requested: the sizes that the code asked for. reserved: the sizes that the allocator set aside.",
+          "enum": [
+            "requested",
+            "reserved"
+          ]
+        },
+        "process": {
+          "$ref": "#/$defs/sample_process"
+        }
+      },
+      "additionalProperties": false
+    },
+    "process_memory_method": {
+      "description": "How the peak memory of the process was read.",
+      "type": "object",
+      "required": [
+        "tool",
+        "quantity",
+        "interface",
+        "processes",
+        "window",
+        "process"
+      ],
+      "properties": {
+        "tool": {
+          "description": "The tool that took the samples.",
+          "$ref": "#/$defs/identity"
+        },
+        "quantity": {
+          "description": "What the operating system counts.",
+          "enum": [
+            "peak-resident-set",
+            "peak-working-set",
+            "peak-cgroup-memory"
+          ]
+        },
+        "interface": {
+          "description": "Where the value was read, such as getrusage ru_maxrss.",
+          "$ref": "#/$defs/label"
+        },
+        "processes": {
+          "description": "single: the process with the measured region. tree: also its descendants.",
+          "enum": [
+            "single",
+            "tree"
+          ]
+        },
+        "window": {
+          "description": "process-lifetime: from the start of the process. measured-region: from a reset directly before the measured region.",
+          "enum": [
+            "process-lifetime",
+            "measured-region"
+          ]
+        },
+        "process": {
+          "$ref": "#/$defs/sample_process"
+        }
+      },
+      "additionalProperties": false
+    },
+    "platform": {
+      "description": "A platform.",
+      "type": "object",
+      "required": [
+        "architecture",
+        "system"
+      ],
+      "properties": {
+        "architecture": {
+          "description": "The machine name in lowercase, as uname -m prints it, such as x86_64 or aarch64.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$"
+        },
+        "system": {
+          "description": "The system name in lowercase, as uname -s prints it, such as linux.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "operation": {
+      "description": "One counted operation: one call of the library operation with one input.",
+      "type": "object",
+      "required": [
+        "standard",
+        "request",
+        "semantics"
+      ],
+      "properties": {
+        "standard": {
+          "description": "normative.standard of the Corpus cases, or null for an operation without a Corpus standard.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/standard"
+            }
+          ]
+        },
+        "request": {
+          "$ref": "#/$defs/request"
+        },
+        "semantics": {
+          "description": "What one operation does and which result it makes available, as one line of text. Any change of the text changes the identity.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "outcome": {
+      "description": "The outcome of every operation. Acceptances and rejections are never mixed in one workload.",
+      "enum": [
+        "accept",
+        "reject"
+      ]
+    },
+    "region": {
+      "description": "The work that the measured region has in addition to the operations. Process start, builds, adapter transport, validation of results, and rendering are always outside it.",
+      "type": "object",
+      "required": [
+        "loop",
+        "setup",
+        "result_read",
+        "release"
+      ],
+      "properties": {
+        "loop": {
+          "description": "The loop over the input mix and its repetitions.",
+          "type": "boolean"
+        },
+        "setup": {
+          "description": "Creating the reader, writer, or context that an operation uses.",
+          "type": "boolean"
+        },
+        "result_read": {
+          "description": "Reading the result of an operation, when the operation does not already do so.",
+          "type": "boolean"
+        },
+        "release": {
+          "description": "Releasing what an operation or its setup allocated.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "label": {
+      "description": "One line of 1 to 128 characters.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "identity": {
+      "description": "A name and version, and a revision when the version alone does not identify it.",
+      "type": "object",
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/label"
+        },
+        "version": {
+          "$ref": "#/$defs/label"
+        },
+        "revision": {
+          "$ref": "#/$defs/label"
+        }
+      },
+      "additionalProperties": false
+    },
+    "sample_process": {
+      "description": "fresh: each sample has a process of its own. shared: samples share a process.",
+      "enum": [
+        "fresh",
+        "shared"
+      ]
+    },
+    "standard": {
+      "description": "The standard, as in the adapter protocol.",
+      "type": "object",
+      "required": [
+        "ref",
+        "rules"
+      ],
+      "properties": {
+        "ref": {
+          "type": "string",
+          "pattern": "^urn:opentlv:corpus:standard:[a-z]+$"
+        },
+        "rules": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]{0,15}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "request": {
+      "description": "The request, as in the adapter protocol.",
+      "type": "object",
+      "required": [
+        "operation",
+        "strictness",
+        "view"
+      ],
+      "properties": {
+        "operation": {
+          "$ref": "#/$defs/key"
+        },
+        "strictness": {
+          "$ref": "#/$defs/key"
+        },
+        "view": {
+          "$ref": "#/$defs/key"
+        }
+      },
+      "additionalProperties": false
+    },
+    "check": {
+      "description": "A check ID and the definition digest of its case.",
+      "type": "object",
+      "required": [
+        "check_id",
+        "digest"
+      ],
+      "properties": {
+        "check_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]{0,15}\\.[a-z][a-z0-9]{0,15}\\.[0-9]{6}/[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+          "not": {
+            "pattern": "/[^/]{33}"
+          }
+        },
+        "digest": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "additionalProperties": false
+    },
+    "key": {
+      "type": "string",
+      "maxLength": 32,
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    }
+  }
+}

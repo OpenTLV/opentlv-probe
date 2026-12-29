@@ -1,0 +1,652 @@
+{
+  "schema": "urn:opentlv:probe:schema:performance-comparison:1",
+  "probe": {
+    "version": "VERSION"
+  },
+  "baseline": {
+    "implementation": {
+      "name": "example-library",
+      "version": "1.0.0"
+    },
+    "workload": {
+      "name": "synthetic messages mix",
+      "digest": "sha256:4320b44ac5cb8458755664badb6bcbb4f232f325fa8506eb729e26db1fa1b746",
+      "definition": {
+        "operation": {
+          "standard": null,
+          "request": {
+            "operation": "decode",
+            "strictness": "strict",
+            "view": "sequence"
+          },
+          "semantics": "Decode one message and visit every element in order. The tag and the value of each element are read and not copied."
+        },
+        "outcome": "accept",
+        "inputs": 2,
+        "warm_up": 1,
+        "repetitions": 250000,
+        "operations": 500000,
+        "bytes": 1536000000,
+        "region": {
+          "loop": true,
+          "setup": true,
+          "result_read": false,
+          "release": true
+        }
+      }
+    },
+    "measurements": [
+      {
+        "path": "baseline-timing.json",
+        "sha256": "669adf5ea9f4462535032be1c8fcda7a273d12f880faae63647a5dce0c59ad81",
+        "evidence": "synthetic",
+        "kind": "timing",
+        "source": {
+          "run": "example-timing-1",
+          "collector": {
+            "name": "example-collector",
+            "version": "1.0.0"
+          },
+          "raw_sha256": "0b4e70dd0762d6c4765b3f767e46d6a5d5781e828b3b2008958d9f06be5e9029",
+          "report": null,
+          "selection": null
+        },
+        "build": {
+          "sha256": "ea01aafb1ecbca4e275bfffbad3820b331c9a84c0b169e6e0bb5451071408645",
+          "compiler": {
+            "name": "gcc",
+            "version": "13.3.0"
+          },
+          "options": [
+            "-O2"
+          ]
+        },
+        "platform": {
+          "architecture": "x86_64",
+          "system": "linux"
+        },
+        "environment": {
+          "cpu": "Example CPU 1000",
+          "system_version": "6.8.0",
+          "configuration": "fixed frequency, turbo off, one core in use",
+          "runtime": [
+            {
+              "name": "glibc",
+              "version": "2.39"
+            }
+          ]
+        },
+        "method": {
+          "tool": {
+            "name": "example-timer",
+            "version": "1.0.0"
+          },
+          "clock": {
+            "name": "CLOCK_MONOTONIC",
+            "resolution_ns": 1
+          },
+          "process": "fresh"
+        },
+        "samples": 6
+      },
+      {
+        "path": "baseline-allocation.json",
+        "sha256": "440801d46d21d0d5aab946bb25ee116da7829a52b66da9d5c380db9f5a68fde8",
+        "evidence": "synthetic",
+        "kind": "allocation",
+        "source": {
+          "run": "example-allocation-1",
+          "collector": {
+            "name": "example-collector",
+            "version": "1.0.0"
+          },
+          "raw_sha256": "5c5ce4077e890cfc0a8761f7e0628b8c60cc02b07c7e54c5e7739519a2711136",
+          "report": null,
+          "selection": null
+        },
+        "build": {
+          "sha256": "a8182d0d8e7c9684df23c7bd5c613e86914e376fcabcfa3b41215a08a4e0c7e7",
+          "compiler": {
+            "name": "gcc",
+            "version": "13.3.0"
+          },
+          "options": [
+            "-O2"
+          ]
+        },
+        "platform": {
+          "architecture": "x86_64",
+          "system": "linux"
+        },
+        "environment": {
+          "cpu": "Example CPU 1000",
+          "system_version": "6.8.0",
+          "configuration": "fixed frequency, turbo off, one core in use",
+          "runtime": [
+            {
+              "name": "glibc",
+              "version": "2.39"
+            }
+          ]
+        },
+        "method": {
+          "tool": {
+            "name": "example-heap-counter",
+            "version": "1.0.0"
+          },
+          "technique": "interposition",
+          "threads": "measuring",
+          "byte_basis": "requested",
+          "process": "fresh"
+        },
+        "samples": 6
+      },
+      {
+        "path": "baseline-process-memory.json",
+        "sha256": "07d969440110a6f5d19e152afc735afb7a5d2b3fe30e0ee705ea8e40fbe566ad",
+        "evidence": "synthetic",
+        "kind": "process-memory",
+        "source": {
+          "run": "example-memory-1",
+          "collector": {
+            "name": "example-collector",
+            "version": "1.0.0"
+          },
+          "raw_sha256": "2cebc1559ee5cde427918843bd4e8da91f51bca606cc8e17d2a22f83846d2605",
+          "report": null,
+          "selection": null
+        },
+        "build": {
+          "sha256": "ea01aafb1ecbca4e275bfffbad3820b331c9a84c0b169e6e0bb5451071408645",
+          "compiler": {
+            "name": "gcc",
+            "version": "13.3.0"
+          },
+          "options": [
+            "-O2"
+          ]
+        },
+        "platform": {
+          "architecture": "x86_64",
+          "system": "linux"
+        },
+        "environment": {
+          "cpu": "Example CPU 1000",
+          "system_version": "6.8.0",
+          "configuration": "fixed frequency, turbo off, one core in use",
+          "runtime": [
+            {
+              "name": "glibc",
+              "version": "2.39"
+            }
+          ]
+        },
+        "method": {
+          "tool": {
+            "name": "example-launcher",
+            "version": "1.0.0"
+          },
+          "quantity": "peak-resident-set",
+          "interface": "getrusage ru_maxrss",
+          "processes": "single",
+          "window": "process-lifetime",
+          "process": "fresh"
+        },
+        "samples": 6
+      }
+    ]
+  },
+  "candidate": {
+    "implementation": {
+      "name": "example-library",
+      "version": "2.0.0"
+    },
+    "workload": {
+      "name": "synthetic messages mix",
+      "digest": "sha256:4320b44ac5cb8458755664badb6bcbb4f232f325fa8506eb729e26db1fa1b746",
+      "definition": {
+        "operation": {
+          "standard": null,
+          "request": {
+            "operation": "decode",
+            "strictness": "strict",
+            "view": "sequence"
+          },
+          "semantics": "Decode one message and visit every element in order. The tag and the value of each element are read and not copied."
+        },
+        "outcome": "accept",
+        "inputs": 2,
+        "warm_up": 1,
+        "repetitions": 250000,
+        "operations": 500000,
+        "bytes": 1536000000,
+        "region": {
+          "loop": true,
+          "setup": true,
+          "result_read": false,
+          "release": true
+        }
+      }
+    },
+    "measurements": [
+      {
+        "path": "candidate-timing.json",
+        "sha256": "a80efced6965a62b0c81fa250cfdaea035b15b4442323b220fd681f9905920f9",
+        "evidence": "synthetic",
+        "kind": "timing",
+        "source": {
+          "run": "example-timing-1",
+          "collector": {
+            "name": "example-collector",
+            "version": "1.0.0"
+          },
+          "raw_sha256": "0b4e70dd0762d6c4765b3f767e46d6a5d5781e828b3b2008958d9f06be5e9029",
+          "report": null,
+          "selection": null
+        },
+        "build": {
+          "sha256": "ea01aafb1ecbca4e275bfffbad3820b331c9a84c0b169e6e0bb5451071408645",
+          "compiler": {
+            "name": "gcc",
+            "version": "13.3.0"
+          },
+          "options": [
+            "-O2"
+          ]
+        },
+        "platform": {
+          "architecture": "x86_64",
+          "system": "linux"
+        },
+        "environment": {
+          "cpu": "Example CPU 1000",
+          "system_version": "6.8.0",
+          "configuration": "fixed frequency, turbo off, one core in use",
+          "runtime": [
+            {
+              "name": "glibc",
+              "version": "2.39"
+            }
+          ]
+        },
+        "method": {
+          "tool": {
+            "name": "example-timer",
+            "version": "1.0.0"
+          },
+          "clock": {
+            "name": "CLOCK_MONOTONIC",
+            "resolution_ns": 1
+          },
+          "process": "fresh"
+        },
+        "samples": 6
+      },
+      {
+        "path": "candidate-allocation.json",
+        "sha256": "6d2799e36f5e0c5c42c72f90fc55add7a98afc2f331915642873480a47e96fbc",
+        "evidence": "synthetic",
+        "kind": "allocation",
+        "source": {
+          "run": "example-allocation-1",
+          "collector": {
+            "name": "example-collector",
+            "version": "1.0.0"
+          },
+          "raw_sha256": "5c5ce4077e890cfc0a8761f7e0628b8c60cc02b07c7e54c5e7739519a2711136",
+          "report": null,
+          "selection": null
+        },
+        "build": {
+          "sha256": "a8182d0d8e7c9684df23c7bd5c613e86914e376fcabcfa3b41215a08a4e0c7e7",
+          "compiler": {
+            "name": "gcc",
+            "version": "13.3.0"
+          },
+          "options": [
+            "-O2"
+          ]
+        },
+        "platform": {
+          "architecture": "x86_64",
+          "system": "linux"
+        },
+        "environment": {
+          "cpu": "Example CPU 1000",
+          "system_version": "6.8.0",
+          "configuration": "fixed frequency, turbo off, one core in use",
+          "runtime": [
+            {
+              "name": "glibc",
+              "version": "2.39"
+            }
+          ]
+        },
+        "method": {
+          "tool": {
+            "name": "example-heap-counter",
+            "version": "1.0.0"
+          },
+          "technique": "interposition",
+          "threads": "measuring",
+          "byte_basis": "requested",
+          "process": "fresh"
+        },
+        "samples": 6
+      },
+      {
+        "path": "candidate-process-memory.json",
+        "sha256": "9c6540a5f390a81f7f4d98d08b09ef7a2342148164ff127d83c6871a633c9bf8",
+        "evidence": "synthetic",
+        "kind": "process-memory",
+        "source": {
+          "run": "example-memory-1",
+          "collector": {
+            "name": "example-collector",
+            "version": "1.0.0"
+          },
+          "raw_sha256": "2cebc1559ee5cde427918843bd4e8da91f51bca606cc8e17d2a22f83846d2605",
+          "report": null,
+          "selection": null
+        },
+        "build": {
+          "sha256": "ea01aafb1ecbca4e275bfffbad3820b331c9a84c0b169e6e0bb5451071408645",
+          "compiler": {
+            "name": "gcc",
+            "version": "13.3.0"
+          },
+          "options": [
+            "-O2"
+          ]
+        },
+        "platform": {
+          "architecture": "x86_64",
+          "system": "linux"
+        },
+        "environment": {
+          "cpu": "Example CPU 1000",
+          "system_version": "6.8.0",
+          "configuration": "fixed frequency, turbo off, one core in use",
+          "runtime": [
+            {
+              "name": "glibc",
+              "version": "2.39"
+            }
+          ]
+        },
+        "method": {
+          "tool": {
+            "name": "example-launcher",
+            "version": "1.0.0"
+          },
+          "quantity": "peak-resident-set",
+          "interface": "getrusage ru_maxrss",
+          "processes": "single",
+          "window": "measured-region",
+          "process": "fresh"
+        },
+        "samples": 6
+      }
+    ]
+  },
+  "metrics": [
+    {
+      "quantity": "time-per-operation",
+      "unit": "ns/op",
+      "source": "elapsed_ns",
+      "better": "lower",
+      "baseline": {
+        "measurement": 0,
+        "samples": 6,
+        "available": 6,
+        "missing": {},
+        "median": "2004",
+        "minimum": "1996",
+        "maximum": "2020",
+        "central_range": {
+          "rank": 1,
+          "low": "1996",
+          "high": "2020"
+        }
+      },
+      "candidate": {
+        "measurement": 0,
+        "samples": 6,
+        "available": 6,
+        "missing": {},
+        "median": "1603.2",
+        "minimum": "1596.8",
+        "maximum": "1616",
+        "central_range": {
+          "rank": 1,
+          "low": "1596.8",
+          "high": "1616"
+        }
+      },
+      "result": "improvement",
+      "reasons": [],
+      "difference": {
+        "absolute": "-400.8",
+        "low": "-423.2",
+        "high": "-380",
+        "relative_percent": "-20"
+      }
+    },
+    {
+      "quantity": "throughput",
+      "unit": "MB/s",
+      "source": "elapsed_ns",
+      "better": "higher",
+      "baseline": {
+        "measurement": 0,
+        "samples": 6,
+        "available": 6,
+        "missing": {},
+        "median": "1532.94",
+        "minimum": "1520.79",
+        "maximum": "1539.08",
+        "central_range": {
+          "rank": 1,
+          "low": "1520.79",
+          "high": "1539.08"
+        }
+      },
+      "candidate": {
+        "measurement": 0,
+        "samples": 6,
+        "available": 6,
+        "missing": {},
+        "median": "1916.17",
+        "minimum": "1900.99",
+        "maximum": "1923.85",
+        "central_range": {
+          "rank": 1,
+          "low": "1900.99",
+          "high": "1923.85"
+        }
+      },
+      "result": "improvement",
+      "reasons": [],
+      "difference": {
+        "absolute": "383.234",
+        "low": "361.911",
+        "high": "403.056",
+        "relative_percent": "25"
+      }
+    },
+    {
+      "quantity": "allocations-per-operation",
+      "unit": "allocations/op",
+      "source": "allocations",
+      "better": "lower",
+      "baseline": {
+        "measurement": 1,
+        "samples": 6,
+        "available": 6,
+        "missing": {},
+        "median": "2",
+        "minimum": "2",
+        "maximum": "2",
+        "central_range": {
+          "rank": 1,
+          "low": "2",
+          "high": "2"
+        }
+      },
+      "candidate": {
+        "measurement": 1,
+        "samples": 6,
+        "available": 6,
+        "missing": {},
+        "median": "3",
+        "minimum": "3",
+        "maximum": "3",
+        "central_range": {
+          "rank": 1,
+          "low": "3",
+          "high": "3"
+        }
+      },
+      "result": "regression",
+      "reasons": [],
+      "difference": {
+        "absolute": "1",
+        "low": "1",
+        "high": "1",
+        "relative_percent": "50"
+      }
+    },
+    {
+      "quantity": "allocated-bytes-per-operation",
+      "unit": "bytes/op",
+      "source": "allocated_bytes",
+      "better": "lower",
+      "baseline": {
+        "measurement": 1,
+        "samples": 6,
+        "available": 6,
+        "missing": {},
+        "median": "131",
+        "minimum": "128",
+        "maximum": "137",
+        "central_range": {
+          "rank": 1,
+          "low": "128",
+          "high": "137"
+        }
+      },
+      "candidate": {
+        "measurement": 1,
+        "samples": 6,
+        "available": 6,
+        "missing": {},
+        "median": "134.5",
+        "minimum": "131",
+        "maximum": "140",
+        "central_range": {
+          "rank": 1,
+          "low": "131",
+          "high": "140"
+        }
+      },
+      "result": "inconclusive",
+      "reasons": [
+        {
+          "code": "overlap",
+          "location": null,
+          "message": "the central ranges overlap"
+        }
+      ],
+      "difference": {
+        "absolute": "3.5",
+        "low": "-6",
+        "high": "12",
+        "relative_percent": "2.67176"
+      }
+    },
+    {
+      "quantity": "peak-live-bytes",
+      "unit": "bytes",
+      "source": "peak_live_bytes",
+      "better": "lower",
+      "baseline": {
+        "measurement": 1,
+        "samples": 6,
+        "available": 6,
+        "missing": {},
+        "median": "192",
+        "minimum": "192",
+        "maximum": "192",
+        "central_range": {
+          "rank": 1,
+          "low": "192",
+          "high": "192"
+        }
+      },
+      "candidate": {
+        "measurement": 1,
+        "samples": 6,
+        "available": 0,
+        "missing": {
+          "unsupported": 6
+        },
+        "median": null,
+        "minimum": null,
+        "maximum": null,
+        "central_range": null
+      },
+      "result": "unavailable",
+      "reasons": [
+        {
+          "code": "counter-unavailable",
+          "location": "/samples/0/peak_live_bytes",
+          "message": "6 of the 6 samples of the candidate have no value"
+        }
+      ],
+      "difference": null
+    },
+    {
+      "quantity": "peak-process-bytes",
+      "unit": "bytes",
+      "source": "peak_process_bytes",
+      "better": "lower",
+      "baseline": {
+        "measurement": 2,
+        "samples": 6,
+        "available": 6,
+        "missing": {},
+        "median": "3145728",
+        "minimum": "3145728",
+        "maximum": "3145728",
+        "central_range": {
+          "rank": 1,
+          "low": "3145728",
+          "high": "3145728"
+        }
+      },
+      "candidate": {
+        "measurement": 2,
+        "samples": 6,
+        "available": 6,
+        "missing": {},
+        "median": "3000000",
+        "minimum": "3000000",
+        "maximum": "3000000",
+        "central_range": {
+          "rank": 1,
+          "low": "3000000",
+          "high": "3000000"
+        }
+      },
+      "result": "incompatible",
+      "reasons": [
+        {
+          "code": "method",
+          "location": "/method/window",
+          "message": "the baseline has \"process-lifetime\", and the candidate has \"measured-region\""
+        }
+      ],
+      "difference": null
+    }
+  ]
+}

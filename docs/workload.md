@@ -33,7 +33,8 @@ The schema and the examples are published with the package. The function
 [rules](#valid-workloads) ([#94]). The command `opentlv-probe energy` reads the
 workload in each [profile](energy-evidence.md#comparing-energy), and the module
 `opentlv_probe.performance` the one in each
-[measurement](performance-evidence.md#reading-measurements). No conformance
+[measurement](performance-evidence.md#reading-measurements), as does the command
+`opentlv-probe performance`. No conformance
 report depends on it.
 
 | File | Content |

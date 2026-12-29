@@ -114,6 +114,20 @@ comparison found:
   cannot be written.
 - 2: command-line misuse, including no output, a file that cannot be read,
   and an output that is an input or the other output. Nothing is written.
+
+`opentlv-probe performance` compares saved time and memory measurements of
+a candidate with those of a baseline. Each side has at most one measurement
+of each kind, of one implementation and one workload. The command is
+optional, measures nothing, and has no part in a conformance report or its
+CI result. It writes the performance comparison as JSON, its Markdown view,
+or both, and a summary to standard error. Its exit code describes the
+command and never what the comparison found:
+
+- 0: the performance comparison was written, also for a regression.
+- 1: a measurement is invalid or unsupported, the measurements of a side do
+  not belong together, or an output cannot be written.
+- 2: command-line misuse, as for `energy`, including a missing baseline or
+  candidate. Nothing is written.
 """
 
 from __future__ import annotations
@@ -137,6 +151,13 @@ from .execution import SessionResult, execute
 from .isolation import ExecutionResult, Isolation, IsolationMode, StopReason, execute_sessions
 from .known_defects import InvalidKnownDefects, KnownDefects, load_known_defects
 from .model import Collection
+from .performance import read_measurement
+from .performance_compare import (
+    ContradictorySide,
+    PerformanceInput,
+    compare_performance,
+    performance_comparison_text,
+)
 from .provenance import REPLAYABLE_SCHEMAS, ItemState, preflight
 from .reader import SavedReport, json_text, read_report
 from .replay import Comparison, Replay, record, record_error, replay
@@ -145,7 +166,7 @@ from .resources import LimitState, ResourceLimits
 from .selection import Selection, SelectionPolicy, select
 from .session import AdapterCommand, Cleanup, ExecutionControls, SessionStatus
 from .snapshot import Snapshot, SnapshotNotFound, is_case_id, load_snapshot
-from .views import check_view, comparison_view, energy_view, has_check, preflight_view, run_view
+from .views import check_view, comparison_view, energy_view, has_check, performance_view, preflight_view, run_view
 from .workload import SavedDocument
 
 EXIT_SUCCESS = 0
@@ -472,6 +493,30 @@ def _parser() -> argparse.ArgumentParser:
         "--json", metavar="FILE", help="file to write the energy comparison artifact to; - for standard output"
     )
     energy_parser.add_argument(
+        "--markdown", metavar="FILE", help="file to write the Markdown summary to; - for standard output"
+    )
+
+    performance_parser = commands.add_parser(
+        "performance",
+        help="compare saved time and memory measurements of a candidate with a baseline",
+        description=(
+            "Read saved time and memory measurements offline, summarize their samples, and compare a candidate with "
+            "a baseline. Overlapping or too few samples are inconclusive. The exit code never says what the "
+            "comparison found: 0 it was written, 1 invalid input or output that cannot be written, 2 misuse."
+        ),
+    )
+    performance_parser.add_argument(
+        "--baseline", nargs="+", action="extend", metavar="MEASUREMENT",
+        help="the measurements to compare the candidate with, at most one of each kind",
+    )
+    performance_parser.add_argument(
+        "--candidate", nargs="+", action="extend", metavar="MEASUREMENT",
+        help="the measurements whose changes from the baseline are shown, at most one of each kind",
+    )
+    performance_parser.add_argument(
+        "--json", metavar="FILE", help="file to write the performance comparison artifact to; - for standard output"
+    )
+    performance_parser.add_argument(
         "--markdown", metavar="FILE", help="file to write the Markdown summary to; - for standard output"
     )
     return parser
@@ -1089,8 +1134,8 @@ def _compare(arguments: argparse.Namespace, out: TextIO | None, err: TextIO) -> 
 
 def _read_companion(
     name: str, kind: str, read: Callable[[bytes], SavedDocument], err: TextIO
-) -> tuple[int, EnergyInput | None]:
-    """Read and validate a profile or calibration. Return an exit code, and the document if it is valid."""
+) -> tuple[int, SavedDocument | None]:
+    """Read and validate a companion artifact. Return an exit code, and the document if it is valid."""
     try:
         saved = read(Path(name).read_bytes())
     except OSError as error:
@@ -1099,7 +1144,7 @@ def _read_companion(
     if saved.diagnostic is not None:
         print(f"{name}: {saved.diagnostic}", file=err)
         return EXIT_FAILURE, None
-    return EXIT_SUCCESS, EnergyInput(name, saved)
+    return EXIT_SUCCESS, saved
 
 
 def _energy(arguments: argparse.Namespace, out: TextIO | None, err: TextIO) -> int:
@@ -1123,10 +1168,12 @@ def _energy(arguments: argparse.Namespace, out: TextIO | None, err: TextIO) -> i
         read, profile = _read_companion(name, "profile", read_profile, err)
         code = max(code, read)
         if profile is not None:
-            profiles.append(profile)
+            profiles.append(EnergyInput(name, profile))
     if arguments.calibration is not None:
-        read, calibration = _read_companion(arguments.calibration, "calibration", read_calibration, err)
+        read, model = _read_companion(arguments.calibration, "calibration", read_calibration, err)
         code = max(code, read)
+        if model is not None:
+            calibration = EnergyInput(arguments.calibration, model)
     if code != EXIT_SUCCESS:
         return code
 
@@ -1156,6 +1203,59 @@ def _energy(arguments: argparse.Namespace, out: TextIO | None, err: TextIO) -> i
     for item in document["comparisons"]:
         reasons = ", ".join(dict.fromkeys(reason["code"] for reason in item["reasons"]))
         print(f"run {item['run']} compared with run 0: {item['result']}{reasons and f': {reasons}'}", file=err)
+    return EXIT_SUCCESS
+
+
+def _performance(arguments: argparse.Namespace, out: TextIO | None, err: TextIO) -> int:
+    outputs = [
+        (path, name)
+        for path, name in ((arguments.json, "JSON output"), (arguments.markdown, "Markdown output"))
+        if path is not None
+    ]
+    try:
+        if arguments.baseline is None or arguments.candidate is None:
+            raise ValueError("performance needs both --baseline and --candidate")
+        if not outputs:
+            raise ValueError("performance needs --json, --markdown, or both")
+        names = [*arguments.baseline, *arguments.candidate]
+        paths = _output_paths(outputs, [(name, "measurement to compare") for name in names])
+    except ValueError as error:
+        print(f"{PROGRAM}: error: {error}", file=err)
+        return EXIT_USAGE
+
+    # Every document is read, so that each problem is shown. Misuse takes precedence.
+    code, inputs = EXIT_SUCCESS, []
+    for name in names:
+        read, saved = _read_companion(name, "measurement", read_measurement, err)
+        code = max(code, read)
+        if saved is not None:
+            inputs.append(PerformanceInput(name, saved))
+    if code != EXIT_SUCCESS:
+        return code
+
+    split = len(arguments.baseline)
+    try:
+        text = performance_comparison_text(compare_performance(inputs[:split], inputs[split:]))
+        document = json.loads(text)
+        # The view shows the artifact as written, so that both outputs agree.
+        texts = {"JSON output": text, "Markdown output": performance_view(document)}
+    except ContradictorySide as error:
+        print(f"{PROGRAM}: error: cannot compare the measurements: {error}", file=err)
+        return EXIT_FAILURE
+    except ValueError as error:
+        print(f"{PROGRAM}: error: the performance comparison cannot be written: {error}", file=err)
+        return EXIT_FAILURE
+    for path, (_, output) in zip(paths, outputs, strict=True):
+        if not _write_output(texts[output], path, output, out, err):
+            return EXIT_FAILURE
+
+    if any(
+        item["evidence"] == "synthetic" for side in ("baseline", "candidate") for item in document[side]["measurements"]
+    ):
+        print("note: synthetic evidence has invented values", file=err)
+    for item in document["metrics"]:
+        reasons = ", ".join(dict.fromkeys(reason["code"] for reason in item["reasons"]))
+        print(f"{item['quantity']}: {item['result']}{reasons and f': {reasons}'}", file=err)
     return EXIT_SUCCESS
 
 
@@ -1192,6 +1292,8 @@ def main(argv: Sequence[str] | None = None, out: TextIO | None = None, err: Text
         return _compare(arguments, out, err)
     if arguments.command == "energy":
         return _energy(arguments, out, err)
+    if arguments.command == "performance":
+        return _performance(arguments, out, err)
     return _select(arguments, out, err)
 
 
