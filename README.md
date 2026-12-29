@@ -352,7 +352,7 @@ imports or runs Corpus contributor tools.
 | `tests/` | Tests and Probe-owned stub responses for the external Corpus snapshot |
 | `scripts/` | The release asset tool, which builds, verifies, and attaches the release assets; see [releasing](docs/releasing.md) |
 | `pyproject.toml` | Package metadata, the runtime dependency, and the command entry point |
-| `docs/` | The adapter protocol, report, offline report reader, replay, report comparison, and known-defect declaration specifications, the replay and comparison guides, the execution boundary, contributor and release documentation, and the governance record |
+| `docs/` | The adapter protocol, [adapter isolation and resource limits](docs/adapter-isolation.md) (not implemented yet), report, offline report reader, replay, report comparison, and known-defect declaration specifications, the replay and comparison guides, the execution boundary, contributor and release documentation, and the governance record |
 | `LICENSES/` | License texts referenced by the SPDX metadata |
 | `.github/` | Workflows, including Full CI and the Release workflow, and Dependabot configuration |
 

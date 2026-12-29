@@ -145,6 +145,10 @@ them, and an adapter must not depend on them.
   execution configuration, or Probe's environment when the configuration
   gives none, and the working directory of the configuration or Probe's.
 
+Optional sessions for each check, continuation after a failure, and limits of
+CPU time and memory are [specified](adapter-isolation.md), but not implemented
+yet.
+
 ## Records
 
 A record is one JSON object on one line:
