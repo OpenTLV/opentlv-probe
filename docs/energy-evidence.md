@@ -21,6 +21,7 @@ interpreted as described in [RFC 2119].
 - [Status](#status)
 - [Principles](#principles)
 - [Callgrind profile](#callgrind-profile)
+- [Reading profiles](#reading-profiles)
 - [Energy calibration](#energy-calibration)
 - [Minimum standard](#minimum-standard)
 - [Compatibility](#compatibility)
@@ -31,9 +32,11 @@ interpreted as described in [RFC 2119].
 
 ## Status
 
-The schemas and examples are published with the package. No command uses them
-yet: [#94] implements the reader, [#95] the estimate, and [#96] the comparison.
-No calibration of a real target exists. The published ones are synthetic.
+The schemas and examples are published with the package. The module
+`opentlv_probe.callgrind` [reads profiles](#reading-profiles) ([#94]). No command
+uses it yet, and nothing reads a calibration: [#95] implements the estimate, and
+[#96] the views of a comparison. No calibration of a real target exists. The
+published ones are synthetic.
 
 | File | Content |
 | --- | --- |
@@ -135,6 +138,78 @@ A reader checks these rules in this order, with
 | `workload.count`, `workload.digest` | The workload is valid |
 | `profile.event` | An event is `disabled` exactly when the settings do not count it |
 | `profile.count` | No count of misses exceeds its accesses: `I1mr` ≤ `Ir`, `D1mr` ≤ `Dr`, `D1mw` ≤ `Dw`, `Bcm` ≤ `Bc`, `Bim` ≤ `Bi`, and each last-level count ≤ its first-level count |
+
+## Reading profiles
+
+The module `opentlv_probe.callgrind` works offline on saved files. It needs no
+Valgrind, adapter, or sensor. It is not part of the exported Python API and may
+change in any release.
+
+<!-- example -->
+
+```python
+from pathlib import Path
+
+from opentlv_probe.callgrind import check_output, compare_counts, read_profile
+
+first = read_profile(Path("first.json").read_bytes())
+second = read_profile(Path("second.json").read_bytes())
+for profile in (first, second):
+    if profile.diagnostic is not None:
+        raise SystemExit(str(profile.diagnostic))
+
+with open("first.out", "rb") as output:
+    print("output:", check_output(first, output) or "agrees")
+
+comparison = compare_counts(first, [second])
+for item in (comparison.reference, *comparison.comparable):
+    for event, counter in item.counters.items():
+        print(item.profile.sha256[:8], event, counter.status, counter.per_operation, item.unit)
+for excluded in comparison.excluded:
+    for reason in excluded.reasons:
+        print(excluded.normalized.profile.sha256[:8], "excluded:", reason)
+```
+
+`read_profile` checks the [rules](#valid-profiles) and never repairs a document.
+The first broken rule gives the diagnostic, in which `(document)` stands for the
+pointer to the whole document. Of several values that the schema refuses, the
+deepest is named, and then the first by its path.
+
+Probe reads at most 16 MiB and refuses a larger document with `profile.size`.
+This is a limit of the reader, not of the contract.
+
+### Checking the output
+
+A profile alone cannot show that its counts are those of the Callgrind output.
+`check_output` compares it with the file that `source.raw_sha256` names, in this
+order:
+
+| Code | Rule |
+| --- | --- |
+| `output.sha256` | The file has the recorded SHA-256 |
+| `output.format` | It is output of Callgrind in format version 1 with one part, one `events:` line without repeated names, and one `totals:` line with no more counts than names. No line is longer than 1 MiB |
+| `output.version` | `creator:` has the Valgrind version |
+| `output.settings` | The `desc:` lines describe the recorded caches, or none without cache simulation |
+| `output.event` | A profile can have every event of the `events:` line |
+| `output.count` | An event is `counted` with the same number exactly when the output has it |
+
+The location is a line of the output or a pointer into the profile. The output
+does not state everything: `hardware_prefetch`, the workload, the measured
+region, the build, and the platform remain claims of the collector. The cost
+lines are not added up, and Probe does not look for the conformance report that
+`source` names.
+
+### Counts per operation
+
+`normalize` returns every event with its status, the recorded count, and the
+exact fraction for one operation, together with the unchanged profile and the
+SHA-256 of its bytes. An event that was not counted has neither number.
+
+`compare_counts` divides profiles by the reasons for a [comparison of
+counts](#comparison-of-counts), without a calibration. Every profile that cannot
+be compared with the reference is returned with all its reasons. An event that
+only one of two comparable profiles has is no reason. Its status shows the gap.
+Nothing is ranked.
 
 ## Energy calibration
 
