@@ -1,0 +1,142 @@
+{
+  "schema": "urn:opentlv:probe:schema:performance-measurement:1",
+  "evidence": "synthetic",
+  "workload": {
+    "schema": "urn:opentlv:probe:schema:workload:1",
+    "name": "synthetic messages mix",
+    "digest": "sha256:4320b44ac5cb8458755664badb6bcbb4f232f325fa8506eb729e26db1fa1b746",
+    "definition": {
+      "operation": {
+        "standard": null,
+        "request": {
+          "operation": "decode",
+          "strictness": "strict",
+          "view": "sequence"
+        },
+        "semantics": "Decode one message and visit every element in order. The tag and the value of each element are read and not copied."
+      },
+      "outcome": "accept",
+      "inputs": [
+        {
+          "sha256": "6d49aa954e32f5ae364d1d2771432c288ae6dd1561970d25aa4791895200ec5e",
+          "bytes": 4096,
+          "configuration": null,
+          "check": null
+        },
+        {
+          "sha256": "8666ac31abc89e381348d00d0d0ebdaab4779736c16cc7614cb516011416ca19",
+          "bytes": 2048,
+          "configuration": null,
+          "check": null
+        }
+      ],
+      "warm_up": 1,
+      "repetitions": 250000,
+      "operations": 500000,
+      "bytes": 1536000000,
+      "region": {
+        "loop": true,
+        "setup": true,
+        "result_read": false,
+        "release": true
+      }
+    }
+  },
+  "source": {
+    "run": "example-allocation-2",
+    "collector": {
+      "name": "example-collector",
+      "version": "1.0.0"
+    },
+    "raw_sha256": "bab46090fba96fe4daefeacc4342dc0a5ef10f04a2ae3fd6c5b442c27d664cb4",
+    "report": null,
+    "selection": null
+  },
+  "implementation": {
+    "name": "example-library",
+    "version": "1.1.0"
+  },
+  "build": {
+    "sha256": "62fa1c9952dccb2ea27ad18e3f84a5ac7ddd3bdb4bb536f7a3c5880de55327d9",
+    "compiler": {
+      "name": "gcc",
+      "version": "13.3.0"
+    },
+    "options": [
+      "-O2"
+    ]
+  },
+  "platform": {
+    "architecture": "x86_64",
+    "system": "linux"
+  },
+  "environment": {
+    "cpu": "Example CPU 1000",
+    "system_version": "6.8.0",
+    "configuration": "fixed frequency, turbo off, one core in use",
+    "runtime": [
+      {
+        "name": "glibc",
+        "version": "2.39"
+      }
+    ]
+  },
+  "kind": "allocation",
+  "method": {
+    "tool": {
+      "name": "example-heap-counter",
+      "version": "1.0.0"
+    },
+    "technique": "interposition",
+    "threads": "measuring",
+    "byte_basis": "requested",
+    "process": "fresh"
+  },
+  "samples": [
+    {
+      "id": "sample-1",
+      "allocations": {
+        "status": "counted",
+        "value": 0
+      },
+      "allocated_bytes": {
+        "status": "counted",
+        "value": 0
+      },
+      "peak_live_bytes": {
+        "status": "counted",
+        "value": 0
+      }
+    },
+    {
+      "id": "sample-2",
+      "allocations": {
+        "status": "counted",
+        "value": 0
+      },
+      "allocated_bytes": {
+        "status": "counted",
+        "value": 0
+      },
+      "peak_live_bytes": {
+        "status": "counted",
+        "value": 0
+      }
+    },
+    {
+      "id": "sample-3",
+      "allocations": {
+        "status": "counted",
+        "value": 0
+      },
+      "allocated_bytes": {
+        "status": "counted",
+        "value": 0
+      },
+      "peak_live_bytes": {
+        "status": "counted",
+        "value": 0
+      }
+    }
+  ]
+}

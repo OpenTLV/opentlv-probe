@@ -1,0 +1,446 @@
+[
+  {
+    "name": "unsupported-version",
+    "rule": "Version 2 is not read",
+    "base": "timing.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/schema",
+        "value": "urn:opentlv:probe:schema:performance-measurement:2"
+      }
+    ],
+    "code": "measurement.unsupported",
+    "pointer": "/schema"
+  },
+  {
+    "name": "missing-environment",
+    "rule": "The environment is always stated",
+    "base": "timing.json",
+    "patch": [
+      {
+        "op": "remove",
+        "path": "/environment"
+      }
+    ],
+    "code": "measurement.invalid",
+    "pointer": ""
+  },
+  {
+    "name": "missing-clock-resolution",
+    "rule": "The resolution of the clock is always stated",
+    "base": "timing.json",
+    "patch": [
+      {
+        "op": "remove",
+        "path": "/method/clock/resolution_ns"
+      }
+    ],
+    "code": "measurement.invalid",
+    "pointer": "/method/clock"
+  },
+  {
+    "name": "unknown-kind",
+    "rule": "Version 1 has a closed list of kinds",
+    "base": "timing.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/kind",
+        "value": "cpu-time"
+      }
+    ],
+    "code": "measurement.invalid",
+    "pointer": "/kind"
+  },
+  {
+    "name": "no-samples",
+    "rule": "A measurement has at least one sample",
+    "base": "timing.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/samples",
+        "value": []
+      }
+    ],
+    "code": "measurement.invalid",
+    "pointer": "/samples"
+  },
+  {
+    "name": "zero-time",
+    "rule": "A time of zero is no measurement",
+    "base": "timing.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/samples/0/elapsed_ns",
+        "value": 0
+      }
+    ],
+    "code": "measurement.invalid",
+    "pointer": "/samples/0/elapsed_ns"
+  },
+  {
+    "name": "time-as-text",
+    "rule": "The elapsed time is an integer in ns",
+    "base": "timing.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/samples/0/elapsed_ns",
+        "value": "1.5"
+      }
+    ],
+    "code": "measurement.invalid",
+    "pointer": "/samples/0/elapsed_ns"
+  },
+  {
+    "name": "time-with-allocations",
+    "rule": "Timing samples have no allocation counters",
+    "base": "timing.json",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/samples/0/allocations",
+        "value": {
+          "status": "counted",
+          "value": 0
+        }
+      }
+    ],
+    "code": "measurement.invalid",
+    "pointer": "/samples/0"
+  },
+  {
+    "name": "allocation-with-time",
+    "rule": "Samples of an instrumented run have no time",
+    "base": "allocation.json",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/samples/0/elapsed_ns",
+        "value": 1000
+      }
+    ],
+    "code": "measurement.invalid",
+    "pointer": "/samples/0"
+  },
+  {
+    "name": "allocation-with-process-memory",
+    "rule": "Process memory is no allocation metric",
+    "base": "allocation.json",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/samples/0/peak_process_bytes",
+        "value": {
+          "status": "counted",
+          "value": 3145728
+        }
+      }
+    ],
+    "code": "measurement.invalid",
+    "pointer": "/samples/0"
+  },
+  {
+    "name": "other-method",
+    "rule": "The method belongs to the kind",
+    "base": "allocation.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/method",
+        "value": {
+          "tool": {
+            "name": "example-timer",
+            "version": "1.0.0"
+          },
+          "clock": {
+            "name": "CLOCK_MONOTONIC",
+            "resolution_ns": 1
+          },
+          "process": "fresh"
+        }
+      }
+    ],
+    "code": "measurement.invalid",
+    "pointer": "/method"
+  },
+  {
+    "name": "missing-counter",
+    "rule": "A counter is never left out",
+    "base": "allocation.json",
+    "patch": [
+      {
+        "op": "remove",
+        "path": "/samples/0/peak_live_bytes"
+      }
+    ],
+    "code": "measurement.invalid",
+    "pointer": "/samples/0"
+  },
+  {
+    "name": "null-counter",
+    "rule": "A missing value has a reason",
+    "base": "allocation.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/samples/0/allocations",
+        "value": null
+      }
+    ],
+    "code": "measurement.invalid",
+    "pointer": "/samples/0/allocations"
+  },
+  {
+    "name": "unavailable-with-value",
+    "rule": "A counter without a value has no number, not even zero",
+    "base": "allocation.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/samples/0/allocations",
+        "value": {
+          "status": "unsupported",
+          "value": 0
+        }
+      }
+    ],
+    "code": "measurement.invalid",
+    "pointer": "/samples/0/allocations"
+  },
+  {
+    "name": "negative-counter",
+    "rule": "A value is never negative",
+    "base": "allocation.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/samples/0/allocations",
+        "value": {
+          "status": "counted",
+          "value": -1
+        }
+      }
+    ],
+    "code": "measurement.invalid",
+    "pointer": "/samples/0/allocations"
+  },
+  {
+    "name": "zero-process-memory",
+    "rule": "A process always has memory",
+    "base": "process-memory.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/samples/0/peak_process_bytes",
+        "value": {
+          "status": "counted",
+          "value": 0
+        }
+      }
+    ],
+    "code": "measurement.invalid",
+    "pointer": "/samples/0/peak_process_bytes"
+  },
+  {
+    "name": "workload-count",
+    "rule": "The workload of a measurement is valid",
+    "base": "timing.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/workload/definition/operations",
+        "value": 1
+      }
+    ],
+    "code": "workload.count",
+    "pointer": "/workload/definition/operations"
+  },
+  {
+    "name": "workload-digest",
+    "rule": "The digest covers the definition",
+    "base": "timing.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/workload/definition/warm_up",
+        "value": 2
+      }
+    ],
+    "code": "workload.digest",
+    "pointer": "/workload/digest"
+  },
+  {
+    "name": "missing-selection",
+    "rule": "Corpus inputs name their selection",
+    "base": "timing-reject.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/source/selection",
+        "value": null
+      }
+    ],
+    "code": "measurement.selection",
+    "pointer": "/source/selection"
+  },
+  {
+    "name": "selection-without-checks",
+    "rule": "A selection has inputs from the Corpus",
+    "base": "timing.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/source/selection",
+        "value": {
+          "snapshot_sha256": "cb13b89842b4b5e5502f69d9eeb95f73de260168fd2ab6fb6c449bd162f9a25a",
+          "excluded": []
+        }
+      }
+    ],
+    "code": "measurement.selection",
+    "pointer": "/source/selection"
+  },
+  {
+    "name": "excluded-input",
+    "rule": "An excluded check is not in the mix",
+    "base": "timing-reject.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/source/selection/excluded/0/check",
+        "value": {
+          "check_id": "example.case.000003/decode",
+          "digest": "sha256:38156e78f38fbfdc541acca650ca680ad3e242878f2de1977cccce5e9c5921d1"
+        }
+      }
+    ],
+    "code": "measurement.selection",
+    "pointer": "/source/selection/excluded/0"
+  },
+  {
+    "name": "excluded-twice",
+    "rule": "A check is excluded once",
+    "base": "timing-reject.json",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/source/selection/excluded/-",
+        "value": {
+          "check": {
+            "check_id": "example.case.000004/decode",
+            "digest": "sha256:2fd27968f81efc383261875481ffba24430f22a4699a297aa720b5a628e5c6f7"
+          },
+          "reason": "the library does not support the length width"
+        }
+      }
+    ],
+    "code": "measurement.selection",
+    "pointer": "/source/selection/excluded/1"
+  },
+  {
+    "name": "shared-lifetime",
+    "rule": "The peak of a process lifetime belongs to one sample",
+    "base": "process-memory.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/method/process",
+        "value": "shared"
+      }
+    ],
+    "code": "measurement.method",
+    "pointer": "/method/process"
+  },
+  {
+    "name": "repeated-sample",
+    "rule": "The ID of a sample is unique",
+    "base": "timing.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/samples/1/id",
+        "value": "sample-1"
+      }
+    ],
+    "code": "measurement.sample",
+    "pointer": "/samples/1/id"
+  },
+  {
+    "name": "sometimes-unsupported",
+    "rule": "A method supports a metric for all samples or none",
+    "base": "allocation.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/samples/1/allocations",
+        "value": {
+          "status": "unsupported"
+        }
+      }
+    ],
+    "code": "measurement.counter",
+    "pointer": "/samples/1/allocations"
+  },
+  {
+    "name": "bytes-without-allocation",
+    "rule": "Without allocations there are no bytes",
+    "base": "allocation-zero.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/samples/0/allocated_bytes",
+        "value": {
+          "status": "counted",
+          "value": 8
+        }
+      }
+    ],
+    "code": "measurement.count",
+    "pointer": "/samples/0/allocated_bytes"
+  },
+  {
+    "name": "peak-without-allocation",
+    "rule": "Without allocations there is no peak",
+    "base": "allocation-zero.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/samples/0/allocated_bytes",
+        "value": {
+          "status": "not-recorded"
+        }
+      },
+      {
+        "op": "replace",
+        "path": "/samples/0/peak_live_bytes",
+        "value": {
+          "status": "counted",
+          "value": 8
+        }
+      }
+    ],
+    "code": "measurement.count",
+    "pointer": "/samples/0/peak_live_bytes"
+  },
+  {
+    "name": "peak-above-cumulative",
+    "rule": "The peak never exceeds the cumulative bytes",
+    "base": "allocation.json",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/samples/0/peak_live_bytes",
+        "value": {
+          "status": "counted",
+          "value": 64000001
+        }
+      }
+    ],
+    "code": "measurement.count",
+    "pointer": "/samples/0/peak_live_bytes"
+  }
+]
