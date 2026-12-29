@@ -23,6 +23,7 @@ interpreted as described in [RFC 2119].
 - [Counters](#counters)
 - [Units and derived values](#units-and-derived-values)
 - [Valid measurements](#valid-measurements)
+- [Reading measurements](#reading-measurements)
 - [Compatibility](#compatibility)
 - [Limits of the evidence](#limits-of-the-evidence)
 - [Responsibilities](#responsibilities)
@@ -31,8 +32,9 @@ interpreted as described in [RFC 2119].
 
 ## Status
 
-The schema and the examples are published with the package. No command or module
-reads a measurement yet. [#111] is to add the reader and [#112] the comparison.
+The schema and the examples are published with the package. The module
+`opentlv_probe.performance` [reads measurements](#reading-measurements) ([#111]).
+No command does so yet. [#112] is to add the comparison.
 
 | File | Content |
 | --- | --- |
@@ -226,6 +228,51 @@ A reader checks these rules in this order, with
 A valid document can lack evidence for a metric. That is no error, and the other
 metrics remain usable.
 
+## Reading measurements
+
+The module `opentlv_probe.performance` works offline on saved files. It needs no
+adapter or measuring tool. It is not part of the exported Python API and may
+change in any release.
+
+<!-- example -->
+
+```python
+from pathlib import Path
+
+from opentlv_probe.performance import UNITS, normalize, read_measurement
+
+measurement = read_measurement(Path("measurement.json").read_bytes())
+if measurement.diagnostic is not None:
+    raise SystemExit(str(measurement.diagnostic))
+
+for sample in normalize(measurement).samples:
+    for quantity, item in sample.values.items():
+        text = item.missing or f"{item.value} {UNITS[quantity]}"
+        print(measurement.sha256[:8], sample.id, quantity, text)
+```
+
+`read_measurement` checks the [rules](#valid-measurements) and never repairs a
+document. The first broken rule gives the diagnostic, in which `(document)`
+stands for the pointer to the whole document. Of several values that the schema
+refuses, the deepest is named, and then the first by its path.
+
+Probe reads at most 16 MiB and refuses a larger document with
+`measurement.size`. This is a limit of the reader, not of the contract.
+
+`normalize` returns every sample in its order with the
+[derived values](#units-and-derived-values) of its kind as exact fractions. Each
+value has the recorded number and the pointer to it, and the result has the
+unchanged document with the SHA-256 of its bytes. The scope of a peak is in
+`method`. A value that is not available has a reason in its place:
+
+| Reason | Meaning |
+| --- | --- |
+| `unsupported`, `not-recorded` | The status of the [counter](#counters) |
+| `no-bytes` | The workload has 0 bytes, so there is no throughput |
+
+Nothing is averaged or compared. Probe does not look for the raw output or the
+conformance report that `source` names.
+
 ## Compatibility
 
 Compatibility is decided for each metric: `elapsed_ns` with the throughput that
@@ -289,7 +336,7 @@ measurements.
 
 | Who | What |
 | --- | --- |
-| Probe | This contract, and later the offline reader and comparison |
+| Probe | This contract, the offline reader, and later the comparison |
 | [TestLab] | Drivers for each library, the native runs, the tools, the raw output, and the documents |
 
 Probe starts no benchmark and has no code for a library.
