@@ -306,7 +306,7 @@ def _parser() -> argparse.ArgumentParser:
         metavar="FILE",
         help=(
             "known-defect declarations to apply; an invalid document is misuse. "
-            "The report then has at least version 2 and records each declaration and its outcome"
+            "The report records each declaration and its outcome"
         ),
     )
     run_parser.add_argument(
@@ -455,7 +455,7 @@ def _load(arguments: argparse.Namespace, err: TextIO) -> tuple[int, Snapshot | N
         )
         return EXIT_SUCCESS, snapshot, None
 
-    selection = select(snapshot, SelectionPolicy.of(arguments.cases, arguments.include_deprecated, arguments.requests))
+    selection = select(snapshot, arguments.policy)
     if selection.unknown:
         names = ", ".join(selection.unknown)
         print(f"{PROGRAM}: error: the {snapshot.collection} collection has no case {names}", file=err)
@@ -687,7 +687,7 @@ def _run(arguments: argparse.Namespace, argv: Sequence[str], out: TextIO, err: T
     if code != EXIT_SUCCESS or snapshot is None:
         return code
 
-    policy = SelectionPolicy.of(arguments.cases, arguments.include_deprecated, arguments.requests)
+    policy = arguments.policy
     sessions: list[SessionResult | ExecutionResult] = []
     if selection is not None:
         command, controls = _adapter(arguments)
@@ -1061,6 +1061,12 @@ def main(argv: Sequence[str] | None = None, out: TextIO | None = None, err: Text
         arguments = parser.parse_args(own)
     except SystemExit as exit_:
         return exit_.code if isinstance(exit_.code, int) else EXIT_USAGE
+    if arguments.command in ("select", "run"):
+        try:
+            arguments.policy = SelectionPolicy.of(arguments.cases, arguments.include_deprecated, arguments.requests)
+        except ValueError as error:
+            print(f"{PROGRAM}: error: {error}", file=err)
+            return EXIT_USAGE
     if arguments.command == "run":
         return _run(arguments, arguments_list, out, err)
     if arguments.command in ("validate", "check", "inspect"):

@@ -19,6 +19,7 @@ Usage, with Probe installed in the running environment:
 from __future__ import annotations
 
 import copy
+import hashlib
 import sys
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -147,13 +148,27 @@ class WorkflowCapture(Capture):
         return document
 
 
+def example_collection(document: dict[str, Any]) -> None:
+    """Construct an example-collection fixture with matching manifest paths."""
+    from opentlv_probe import canonicalize
+
+    corpus = document["corpus"]
+    corpus.update(collection="example", conformance_evidence=False)
+    for entry in corpus["files"]:
+        if entry["path"].startswith("demo/cases/"):
+            entry["path"] = entry["path"].replace("demo/cases/", "examples/cases/", 1)
+    manifest = {entry["path"]: entry["sha256"] for entry in corpus["files"]}
+    corpus["snapshot"].update(sha256=hashlib.sha256(canonicalize(manifest).encode()).hexdigest(),
+                              commit=None, release=None)
+
+
 def refused(valid: dict[str, Any]) -> dict[str, dict[str, Any]]:
     """Return changed copies of a valid report, none of which can be compared with the others."""
     duplicate, sessions, example = (copy.deepcopy(valid) for _ in range(3))
     checks = duplicate["implementations"][0]["checks"]
     checks.insert(1, copy.deepcopy(checks[0]))
     sessions["implementations"].append(copy.deepcopy(sessions["implementations"][0]))
-    example["corpus"] |= {"collection": "example", "conformance_evidence": False}
+    example_collection(example)
     return {"refused-duplicate": duplicate, "refused-sessions": sessions, "refused-example": example}
 
 

@@ -17,10 +17,12 @@ namespace, the serial, or any domain-specific member:
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 
+from .layout import FORMAT
 from .model import Check, State
 from .snapshot import Snapshot
 
@@ -44,13 +46,27 @@ class SelectionPolicy:
 
     case_ids: frozenset[str] = frozenset()
     include_deprecated: bool = False
-
     requests: frozenset[tuple[str, str, str, str, str]] = frozenset()
 
+    def __post_init__(self) -> None:
+        for descriptor in self.requests:
+            if (
+                len(descriptor) != 5
+                or not all(isinstance(part, str) for part in descriptor)
+                or not FORMAT.fullmatch(descriptor[0])
+                or not re.fullmatch(r"[a-z][a-z0-9]{0,15}", descriptor[1])
+                or not all(re.fullmatch(r"[a-z][a-z0-9]*(-[a-z0-9]+)*", part) for part in descriptor[2:])
+            ):
+                raise ValueError(f"invalid release-scoped request descriptor: {descriptor!r}")
+
     @classmethod
-    def of(cls, case_ids: Iterable[str] = (), include_deprecated: bool = False,
-           requests: Iterable[tuple[str, str, str, str, str]] = ()) -> SelectionPolicy:
-        """Build a policy from any iterable of case IDs."""
+    def of(
+        cls,
+        case_ids: Iterable[str] = (),
+        include_deprecated: bool = False,
+        requests: Iterable[tuple[str, str, str, str, str]] = (),
+    ) -> SelectionPolicy:
+        """Select cases and exact request descriptors from the supplied iterables."""
         return cls(frozenset(case_ids), include_deprecated, frozenset(tuple(key) for key in requests))
 
 

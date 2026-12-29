@@ -122,7 +122,7 @@ def report_error(document: JsonValue) -> str | None:
         return problem
     for path, message in chain(reference_errors(checked), group_errors(checked)):
         return "".join(f"/{part}" for part in path) + f": {message}"
-    return None
+    return selected_files_error(checked)
 
 
 def snapshot_error(corpus: dict[str, Any]) -> str | None:
@@ -137,6 +137,20 @@ def snapshot_error(corpus: dict[str, Any]) -> str | None:
         return "snapshot content digest differs from its manifest"
     if pin["release"] and not pin["commit"]:
         return "a release pin requires its commit"
+    return None
+
+
+def selected_files_error(document: dict[str, Any]) -> str | None:
+    """Every selected check needs a case file and its payload schema in the manifest."""
+    corpus = document["corpus"]
+    files = {item["path"] for item in corpus["files"]}
+    for session in document["implementations"]:
+        for check in session["checks"]:
+            domain = check["standard"]["ref"].rsplit(":", 1)[-1]
+            parent = "examples" if corpus["collection"] == "example" else domain
+            for path in (f"schemas/{domain}.schema.json", f"{parent}/cases/{check['case_id']}.json"):
+                if path not in files:
+                    return f"snapshot manifest lacks {path} for {check['check_id']}"
     return None
 
 

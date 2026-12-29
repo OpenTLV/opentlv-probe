@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import io
 import json
 import sys
@@ -17,7 +18,7 @@ from pathlib import Path
 
 from helpers import PINNED, SnapshotCopy
 
-from opentlv_probe import Collection, ProtocolViolation, load_snapshot, select
+from opentlv_probe import Collection, ProtocolViolation, SelectionPolicy, canonicalize, load_snapshot, select
 from opentlv_probe.adapter import parse_handshake
 from opentlv_probe.cli import main
 from opentlv_probe.reader import ReadStatus, read_report
@@ -55,6 +56,12 @@ class ReleaseContractTest(unittest.TestCase):
         self.assertEqual(snapshot.cases["fixed.flat.000001"].digest,
                          "sha256:0b06fa00c1f212d6ec2820c1effae827732470f43ad7f6130cc76fec75153e2b")
 
+    def test_selection_rejects_numbered_format(self) -> None:
+        descriptor = (FIXED + ":1", "flat", "decode", "strict", "sequence")
+        with self.assertRaisesRegex(ValueError, "invalid release-scoped request descriptor"):
+            SelectionPolicy.of(requests=[descriptor])
+        self.command("select", "--corpus", str(PINNED), "--request", *descriptor, expected=2)
+
     def test_all_requests_run_check_replay_and_compare(self) -> None:
         # Scripted observations exercise the harness and make no claim about a TLV implementation.
         snapshot = load_snapshot(PINNED, Collection.EXAMPLE)
@@ -91,8 +98,13 @@ class ReleaseContractTest(unittest.TestCase):
                          "--report", replayed, "--", *adapter)
             self.command("compare", "--baseline", report, "--candidate", replayed, "--json", str(root / "comparison"))
             self.assertEqual(json.loads((root / "comparison").read_bytes())["result"]["result"], "equal")
-            doc["corpus"]["files"].pop()
+            corpus = doc["corpus"]
+            case_id = doc["implementations"][0]["checks"][0]["case_id"]
+            corpus["files"] = [entry for entry in corpus["files"] if entry["path"] != f"examples/cases/{case_id}.json"]
             self.assertEqual(read_report(json.dumps(doc).encode()).status, ReadStatus.INVALID)
+            manifest = {entry["path"]: entry["sha256"] for entry in corpus["files"]}
+            corpus["snapshot"]["sha256"] = hashlib.sha256(canonicalize(manifest).encode()).hexdigest()
+            self.assertEqual(read_report(json.dumps(doc).encode()).diagnostics[0].code, "report.snapshot")
 
     def test_request_specific_widths_on_the_wire(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -139,3 +151,14 @@ class ReleaseContractTest(unittest.TestCase):
             defect = load_snapshot(snapshot.root).defects[0]
             self.assertEqual(defect.path, path)
             self.assertIn(document[key], defect.message)
+
+    def test_unregistered_case_directory_rejects_the_snapshot(self) -> None:
+        snapshot = SnapshotCopy(self)
+        path = "retired/cases/example.case.000001.json"
+        case = snapshot.read("examples/cases/example.case.000001.json")
+        case["schema"] += ":1"
+        snapshot.write(path, case)
+        loaded = load_snapshot(snapshot.root, Collection.EXAMPLE)
+        self.assertFalse(loaded.usable)
+        self.assertIn(("retired/cases", "snapshot.unregistered-format"),
+                      [(defect.path, defect.code) for defect in loaded.defects])

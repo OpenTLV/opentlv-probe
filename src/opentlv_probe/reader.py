@@ -39,6 +39,7 @@ from .reporting import (
     GROUPED_REPORT_SCHEMA,
     REPORT_SCHEMAS,
     snapshot_error,
+    selected_files_error,
     SESSIONS_REPORT_SCHEMA,
     group_errors,
     recorded_declarations,
@@ -215,6 +216,8 @@ def _read(data: bytes) -> tuple[ReadStatus, dict[str, Any] | None, list[Diagnost
     diagnostics = _Rules(document).run()
     if diagnostics:
         return ReadStatus.INVALID, None, diagnostics
+    if problem := selected_files_error(document):
+        return ReadStatus.INVALID, None, [Diagnostic("report.snapshot", problem, "/corpus/files")]
     return ReadStatus.VALID, document, []
 
 

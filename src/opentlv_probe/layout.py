@@ -142,7 +142,26 @@ def inspect_layout(inputs: SnapshotInputs) -> list[Defect]:
         identity(path, document(path).get("$id"), schemas[name])
     for path in ("lifecycle.json", "examples/lifecycle.json"):
         identity(path, document(path).get("schema"), SCHEMA + "lifecycle")
-    for directory in sorted({"examples/cases"} | {f"{name}/cases" for name in formats}):
+    # A removed format may still have a case directory in a mixed checkout.
+    directories = {"examples/cases"} | {f"{name}/cases" for name in formats}
+    try:
+        children = sorted(inputs.root.iterdir())
+    except OSError as error:
+        finding(".", "snapshot.unreadable", str(error))
+        return defects
+    for child in children:
+        directory = f"{child.name}/cases"
+        if directory in directories or not child.name.isalpha():
+            continue
+        try:
+            snapshot_path(inputs.root, directory, directory=True)
+        except (FileNotFoundError, OutsideSnapshot):
+            continue
+        except OSError as error:
+            finding(directory, "snapshot.unreadable", str(error))
+            continue
+        finding(directory, "snapshot.unregistered-format", f"no registry entry for {child.name!r}")
+    for directory in sorted(directories):
         for name in entries(directory, optional=True):
             path = f"{directory}/{name}"
             if not name.endswith(".json"):

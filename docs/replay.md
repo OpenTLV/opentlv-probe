@@ -113,10 +113,11 @@ because they can explain a changed observation.
 | --- | --- | --- | --- |
 | Source session | `implementations` | 1 | There is exactly one session, with at least one check. Otherwise the replay is refused |
 | Collection | `corpus.collection`, `corpus.usable` | 2 | The snapshot has a usable collection of that name |
-| Snapshot files | `corpus.files` | 2, 4 | The SHA-256 of the raw bytes of the registry and of the lifecycle log are equal, before the run and in the fresh report |
+| Snapshot content | `corpus.snapshot.sha256` | 2, 4 | The complete snapshot has the recorded content hash |
+| Snapshot files | `corpus.files` | 2, 4 | The SHA-256 of the raw bytes of the registry and of the lifecycle log are equal, before and after the run |
 | Selection | `selection` | 2 | Full replay only: the recorded policy selects exactly the recorded checks, and excludes the same cases for the same reasons |
 | Corpus defects | `corpus.defects` | 2 | Full replay only: the same defects, compared by `path`, `code`, and `case_id` |
-| Check definition | `digest`, `state`, `request`, `requires`, and `expect` of each check, and `standard` in version 3 | 2 | The case of the snapshot has the same verified digest and state, and its assertion has the same members |
+| Check definition | `digest`, `state`, `request`, `requires`, and `expect` of each check, and `standard` | 2 | The case of the snapshot has the same verified digest and state, and its assertion has the same members |
 | Check result | `execution.status` of each check | 2 | The status is not `not-run`. Otherwise the item is `unavailable`: there is no result to reproduce |
 | Known-defect document | `known_defects` | 2 | The SHA-256 of the raw bytes and the declarations are equal, or neither run has a document |
 | Adapter identity | `adapter` | 3 | `name`, `version`, and `revision` are equal |
@@ -415,7 +416,7 @@ With other inputs:
 | --- | --- |
 | `mismatch-v1`, and the handshake declares another implementation version | `unverified`, 1, `identity-changed` |
 | `mismatch-v1`, and an observation differs | `changed`, 3, `check-changed` |
-| `mismatch-v1`, and the input of a selected case differs | Refused, 1, `input-changed` for the digest, although the hashes of `corpus.files` are equal |
+| `mismatch-v1`, and the input of a selected case differs | Refused, 1, `input-changed` for the case digest and snapshot manifest |
 | `mismatch-v1`, and a selected case was invalidated since | Refused, 1, `input-changed` and `check-ineligible` |
 | `known-defects-v2` without `--known-defects` | Refused, 1, `input-missing` |
 | `empty-selection` or `unusable-collection` | Refused, 1, `source-not-replayable` |
@@ -430,10 +431,10 @@ With other inputs:
   report with several sessions, which `run` never writes, is refused.
 - **New report versions.** Until this document specifies a version, its
   reports cannot be replayed, even when the reader accepts them. This applies to
-  version 4, which `run` writes with an option for
+  version 6, which `run` writes with an option for
   [sessions or limits](adapter-isolation.md#options): `preflight` and `replay` exit
   with 1 and start no adapter. `replay` has none of these options. The
-  [additions for version 4](adapter-isolation.md#replay-and-comparison) need a new
+  [additions for version 6](adapter-isolation.md#replay-and-comparison) need a new
   version of the replay record.
 - **Replay record.** Any change to its members or values needs a new version of
   its schema identity.

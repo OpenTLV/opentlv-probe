@@ -25,7 +25,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .layout import SnapshotInputs, inspect_layout
+from .layout import FORMAT, SnapshotInputs, inspect_layout
 from .canonical import DEFINITION_MEMBERS, definition_digest
 from .lifecycle import LogDefect, LogProjection, project
 from .model import Case, Collection, Defect, Request, Unusable, UnusableCase
@@ -47,7 +47,6 @@ LOG_PATHS = {Collection.CONFORMANCE: "lifecycle.json", Collection.EXAMPLE: "exam
 EXAMPLE_CASES = "examples/cases"
 
 _CASE_ID = re.compile(r"[a-z][a-z0-9]{0,15}\.[a-z][a-z0-9]{0,15}\.[0-9]{6}", re.ASCII)
-_STANDARD_REF = re.compile(r"urn:opentlv:corpus:standard:([a-z]+)", re.ASCII)
 
 
 class SnapshotNotFound(Exception):
@@ -272,7 +271,7 @@ class _Loader:
         registered_capabilities: set[str],
     ) -> _Format | None:
         ref = str(standard["ref"])
-        match = _STANDARD_REF.fullmatch(ref)
+        match = FORMAT.fullmatch(ref)
         if match is None:
             self.defect(REGISTRY_PATH, "registry.standard", f"standard {ref} is not a standard reference")
             return None

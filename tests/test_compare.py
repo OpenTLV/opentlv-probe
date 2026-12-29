@@ -24,6 +24,7 @@ from importlib.resources import files
 from typing import Any
 
 from jsonschema import Draft202012Validator
+from comparison_workflows import example_collection
 from reference_runs import (
     DEPRECATED,
     ELEMENT,
@@ -532,17 +533,14 @@ class InputTest(CompareTestCase):
         def sessions(document: dict[str, Any]) -> None:
             document["implementations"] *= 2
 
-        def example(document: dict[str, Any]) -> None:
-            document["corpus"] |= {"collection": "example", "conformance_evidence": False}
-
         self.refused(Refusal.INVALID, 0, b"{}", "success-v1")
         self.refused(Refusal.INVALID, 1, "success-v1", self.document(duplicate))
         self.refused(Refusal.UNSUPPORTED, 1, "success-v1", self.document(version))
         self.assertEqual(read_report(self.document(sessions)).diagnostics, ())
         self.refused(Refusal.SESSIONS, 2, "success-v1", "success-v3", self.document(sessions))
-        self.assertEqual(read_report(self.document(example)).diagnostics, ())
-        self.refused(Refusal.COLLECTIONS, 1, "success-v1", self.document(example))
-        self.assert_result(self.peers(self.document(example), self.document(example)), "equal")
+        self.assertEqual(read_report(self.document(example_collection)).diagnostics, ())
+        self.refused(Refusal.COLLECTIONS, 1, "success-v1", self.document(example_collection))
+        self.assert_result(self.peers(self.document(example_collection), self.document(example_collection)), "equal")
 
     def test_one_report_is_no_comparison(self) -> None:
         with self.assertRaises(ValueError):
@@ -597,8 +595,7 @@ class ArtifactTest(CompareTestCase):
         code = OFFLINE.removesuffix("raise SystemExit(main())\n") + (
             "import json\n"
             "from opentlv_probe.compare import ComparisonInput, compare_peers, comparison_text\n"
-            "from opentlv_probe.reader import read_report
-from opentlv_probe.reporting import check_counts, combination\n"
+            "from opentlv_probe.reader import read_report\n"
             "reports = json.loads(sys.stdin.buffer.read())\n"
             "inputs = [ComparisonInput(name, read_report(text.encode('utf-8'))) for name, text in reports]\n"
             "sys.stdout.buffer.write(comparison_text(compare_peers(inputs)).encode('utf-8'))\n"

@@ -21,6 +21,7 @@ import unittest.mock
 from pathlib import Path
 from typing import Any
 
+from comparison_workflows import example_collection
 from reference_runs import DEPRECATED, check_id
 from test_compare import CompareTestCase, checks, encode
 from test_inspect import CODE, OFFLINE, SAVED, STRUCTURE, run
@@ -263,16 +264,13 @@ class ExitCodeTest(CommandTestCase):
         )
 
     def test_reports_that_cannot_be_compared(self) -> None:
-        def example(document: dict[str, Any]) -> None:
-            document["corpus"].update(collection="example", conformance_evidence=False)
-
         good = self.file("success-v1")
         invalid, unsupported = self.file(b"{}", "invalid"), self.file(
             encode({"schema": "urn:opentlv:probe:schema:report:1"}), "unsupported"
         )
         # The reader accepts version 4, but its comparison is not specified yet.
         later = str(SAVED / "report-4.json")
-        other = self.file(self.changed("success-v1", example), "example")
+        other = self.file(self.changed("success-v1", example_collection), "example")
         target = self.directory / "comparison.out"
         for second, messages in (
             (invalid, [f"{invalid}: report.schema: "]),

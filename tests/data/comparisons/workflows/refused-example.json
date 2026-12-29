@@ -37,53 +37,53 @@
     "conformance_evidence": false,
     "usable": true,
     "snapshot": {
-      "sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+      "sha256": "d9dc5c8176ff81e6bfd6719b08a65b5756cb828e448a0388cb70f6f013069b48",
       "commit": null,
       "release": null
     },
     "files": [
       {
-        "path": "demo/cases/demo.flat.000001.json",
+        "path": "examples/cases/demo.flat.000001.json",
         "sha256": "eedf4ae977a5c6bbd7e876f6f8da178532723504c0715d1f3071145babe2c537"
       },
       {
-        "path": "demo/cases/demo.flat.000002.json",
+        "path": "examples/cases/demo.flat.000002.json",
         "sha256": "2c37f5f7b9f9cf17fe26c5617e1c759349ff233bd2bd47a25f478e3794d3fca1"
       },
       {
-        "path": "demo/cases/demo.flat.000003.json",
+        "path": "examples/cases/demo.flat.000003.json",
         "sha256": "0c47d50cbe1013b0b296103351b1522903e619dd0c9091e2c9cca0d77af96171"
       },
       {
-        "path": "demo/cases/demo.flat.000004.json",
+        "path": "examples/cases/demo.flat.000004.json",
         "sha256": "e45520603a2dd0f098e455fb43ab387f890c512008f1bbc56f8907b09fdd6fbf"
       },
       {
-        "path": "demo/cases/demo.flat.000005.json",
+        "path": "examples/cases/demo.flat.000005.json",
         "sha256": "67a85f533e5e6699c20732902cff8ef6ff25aff504d575275c7e2d1caf3b95df"
       },
       {
-        "path": "demo/cases/demo.flat.000006.json",
+        "path": "examples/cases/demo.flat.000006.json",
         "sha256": "ebb560efdb404a3bc11e4436bf4f45621293360363ed6c707e1d0591272bd67a"
       },
       {
-        "path": "demo/cases/demo.flat.000007.json",
+        "path": "examples/cases/demo.flat.000007.json",
         "sha256": "6a3e128acbb1bdae4fb1721fba09f382d7724615a86e3ed702ebbf58ef6acbf7"
       },
       {
-        "path": "demo/cases/demo.flat.000008.json",
+        "path": "examples/cases/demo.flat.000008.json",
         "sha256": "5ae7a287c92bdaf7c60b2825a250d5f4eeac094420748feffaa1f2fcaab2f188"
       },
       {
-        "path": "demo/cases/demo.flat.000009.json",
+        "path": "examples/cases/demo.flat.000009.json",
         "sha256": "fa9252f9ecccc0e6bf88e813c7aa0e056d0a8e6b826143f6020e1886e28efde2"
       },
       {
-        "path": "demo/cases/demo.flat.000010.json",
+        "path": "examples/cases/demo.flat.000010.json",
         "sha256": "f502e5c82590855e07ff3314c8e4b2311b145095718296b98d1ba9e29a4cf871"
       },
       {
-        "path": "demo/cases/demo.flat.000011.json",
+        "path": "examples/cases/demo.flat.000011.json",
         "sha256": "65bd0f75f355730b82f959c3d8c5d99de3885893c476ce098f922159fdf76668"
       },
       {
