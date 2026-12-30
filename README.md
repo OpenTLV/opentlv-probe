@@ -5,88 +5,152 @@ SPDX-License-Identifier: MIT
 
 # OpenTLV Probe
 
-OpenTLV Probe is the generic test runner for the [OpenTLV Corpus]. It runs
-reviewed Corpus test cases against TLV implementations through adapters,
-compares each observation with the Corpus expectation, and writes a
-reproducible JSON report. One runner serves every Corpus domain. Probe
-contains no format-specific logic and no adapter for a concrete library.
+**Test a type-length-value (TLV) implementation against documented conformance
+cases, and get a JSON report that explains every result.**
 
-## Status
+[Checks](docs/ci.md)
+· [Releases](https://github.com/OpenTLV/opentlv-probe/releases)
+· [Documentation](#documentation)
 
-Probe runs against a pinned release-scoped Corpus snapshot. Protocol 2 adapters
-declare each request and its configuration schema independently. Single-session
-reports use version 5. Runs with isolation or resource controls use version 6.
-The [upgrade guide](docs/release-scoped-upgrade.md) describes the tested inputs,
-adapter changes, selection, declarations, replay and comparison.
+[![Quality checks on main](https://github.com/OpenTLV/opentlv-probe/actions/workflows/quality.yml/badge.svg?branch=main)](https://github.com/OpenTLV/opentlv-probe/actions/workflows/quality.yml?query=branch%3Amain)
 
-## Responsibilities
+Probe is a command-line tool. A run has three parts:
 
-| Component | Owns | Does not own |
-| --- | --- | --- |
-| Probe | Offline loading and validation of a pinned Corpus snapshot; lifecycle selection; support and applicability checks; independent digest verification; the versioned adapter protocol; bounded adapter execution; generic evaluation; the versioned report schema; the versioned known-defect declaration contract | Case data, expectations, lifecycle state, domain-specific logic, concrete library adapters |
-| [OpenTLV Corpus] | Reviewed test cases, normative domain contracts, the case contract and schemas, identities, lifecycle, and the definition digest | Execution, protocols, comparison code, reports, adapters |
-| [OpenTLV TestLab] | Concrete library adapters, dependency pins, test execution configurations, hosted integration, evidence, and reviewed known-defect declarations | Expectations, the case contract, Probe's generic logic |
+- The [OpenTLV Corpus] supplies the cases: an input, a request such as "decode
+  this", and the expected result.
+- An **adapter** is a small program that you write, in any language. It passes each
+  input to your implementation and returns what the implementation observed.
+- **Probe** sends the inputs to the adapter, compares each observation with the
+  expected result, and writes the report. The adapter never sees the expectation.
 
-## Design
+You always name one exact Corpus revision, so that a run can be repeated.
+[OpenTLV TestLab] has adapters for concrete libraries.
 
-### Runtime and interfaces
+## Usage
 
-- **Python 3.11 or later.** Probe is a Python package defined in
-  `pyproject.toml`, with typed interfaces and `jsonschema` as a regular
-  runtime dependency.
-- **Command-line interface.** The CLI is the supported way to run Probe. A
-  standard test execution needs no user-written Python.
-- **Python API.** The Python API, the names that the `opentlv_probe`
-  package exports, is experimental and unstable. Its interfaces may change
-  in any release. The CLI and the API share one generic engine. API
-  stability will be reconsidered after the first real extension.
+Start with a selection, which needs no adapter. Then run one check with the test
+adapter of this repository, and read its report.
 
-### Test execution
+### Install
 
-1. **Load.** Validate the registry, the lifecycle log, each case envelope,
-   the payload schema that the registry selects, and the collection
-   constraints, offline, from one pinned Corpus snapshot. Reject invalid
-   data from execution and report it as a Corpus defect.
-2. **Select.** Select active conformance cases by default. Include
-   deprecated cases only on explicit request. Never evaluate invalidated
-   cases normatively, even when selected by ID. Examples and schema fixtures
-   are not conformance evidence.
-3. **Verify digests.** Verify each case against its definition digest with
-   an independent implementation. Probe does not import or run Corpus
-   contributor scripts.
-4. **Execute.** Run each adapter as a separate process that speaks a
-   versioned JSON Lines protocol. The adapter declares its identity,
-   versions, supported configurations and requests, capabilities, and known
-   implementation limits in a handshake. It receives only the subject and
-   the request, never the expectation or the check ID. Probe uses no shell,
-   enforces timeouts, bounds the captured output, and cleans up the process
-   tree. Running the adapter is separate from judging conformance; the
-   [execution boundary](docs/execution-boundary.md) defines which side owns
-   each check, decision, and failure.
-5. **Evaluate and report.** Compare observations with expectations
-   generically, by structural equality and permitted alternatives, and
-   report rejection reason matching separately. Write a JSON report that
-   validates against a published, versioned schema and records check IDs,
-   definition digests, observations, differences, versions, reproduction
-   information, and the selected, attempted, and judged counts of each
-   implementation. The [report](docs/report.md) specification defines it.
-   The [offline report reader](docs/report-reader.md) validates and shows
-   a saved report. `preflight` verifies the inputs for a
-   [replay](docs/replay.md) of a recorded run, and `replay` runs it again
-   and compares the results. `compare` [compares](docs/report-comparison.md) several
-   saved reports.
+You need Git and Python 3.11 or later. Clone Probe, and next to it the Corpus
+revision that Probe is tested with:
 
-The [adapter protocol] specification, its JSON Schemas, and example
-transcripts are published together, so that an adapter can be written in
-any language without reading Probe source code. TestLab will provide the
-adapter for the OpenTLV library.
+```sh
+git clone https://github.com/OpenTLV/opentlv-probe.git
+git clone https://github.com/OpenTLV/opentlv-corpus.git
+git -C opentlv-corpus checkout --detach 44a0a7e36f51ed8c184e5421658b55aca58b0a82
+cd opentlv-probe
+python -m venv .venv
+```
+
+Activate the environment with `. .venv/bin/activate` on Linux and macOS, or
+`.venv\Scripts\Activate.ps1` in PowerShell. Then install Probe:
+
+```sh
+python -m pip install .
+```
+
+Run all further commands in this directory. Only the installation needs a network
+connection.
+
+### Select checks
+
+`select` verifies the Corpus files and lists the checks that a run would use:
+
+```sh
+opentlv-probe select --corpus ../opentlv-corpus --case fixed.flat.000003
+```
+
+Exit code 0. The output has the check ID, the digest of its definition, and its state:
+
+```text
+fixed.flat.000003/decode  sha256:620ddbb1b649797d923e85e4693e1bc79ffb61940e18aef845ad5641a6b56604  active
+summary: selected 1 check of 1 case from the conformance collection, excluded 0 cases, found 0 Corpus defects
+```
+
+Without `--case`, the command lists all 1,596 checks. To select by format and
+operation, use [`--request`](docs/release-scoped-upgrade.md#choose-a-toolchain).
+
+### Run a check
+
+The [case](https://github.com/OpenTLV/opentlv-corpus/blob/44a0a7e36f51ed8c184e5421658b55aca58b0a82/fixed/cases/fixed.flat.000003.json)
+has three elements in its input. Everything after `--` is the command that starts the
+adapter. This one is a [stub](tests/stub_adapter.py) with scripted answers and no TLV
+library. Its answer for this case is wrong on purpose:
+
+```sh
+opentlv-probe run --corpus ../opentlv-corpus --case fixed.flat.000003 --report run.json -- python -I tests/stub_adapter.py scripted responses=tests/data/known-defect-responses.json
+```
+
+Exit code 3, because the observation differs from the expected result:
+
+```text
+session: completed
+summary: 1 selected, 1 attempted, 1 judged, 0 passed, 1 failed, 0 unsupported, 0 not applicable, 0 errors
+result: mismatch (exit code 3); reasons: unresolved-mismatch
+```
+
+### Read the report
+
+`validate` checks that the saved report is valid and consistent. It does not repeat
+the result of the run:
+
+```sh
+opentlv-probe validate run.json
+```
+
+Exit code 0:
+
+```text
+valid: report version 5, recorded CI result mismatch (exit code 3)
+```
+
+`inspect` shows the report, or one of its checks:
+
+```sh
+opentlv-probe inspect run.json --check fixed.flat.000003/decode
+```
+
+Exit code 0. This is an extract:
+
+```text
+  execution status: completed
+  verdict: fail
+  differences:
+    expected result 0:
+      changes:
+        pointer: "/elements/2"
+          expected: {"tag": "0506", "value": "ddeeff"}
+          observed: not recorded
+  disposition: unresolved
+```
+
+The adapter answered (`completed`), but its answer has no third element
+(`/elements/2`, counted from zero). The verdict is therefore `fail`, and no
+[known-defect declaration](docs/known-defects.md) covers it (`unresolved`). For a report
+to share, add `--format markdown`.
+
+### Mismatch or failed execution
+
+A mismatch is a result about the implementation. A crash is not: Probe got no
+observation to judge. Here the stub crashes on the same check:
+
+```sh
+opentlv-probe run --corpus ../opentlv-corpus --case fixed.flat.000003 --report crash.json -- python -I tests/stub_adapter.py crash
+```
+
+Exit code 1. The last lines of the output are:
+
+```text
+summary: 1 selected, 1 attempted, 0 judged, 0 passed, 0 failed, 0 unsupported, 0 not applicable, 1 errors
+not judged: urn:opentlv:corpus:standard:fixed flat decode strict sequence: 1 selected, 1 errors
+result: failure (exit code 1); reasons: session-failed, execution-error, no-judged-checks
+```
 
 ### Results and exit codes
 
-Reports keep execution status, conformance verdict, reason match, finding
-disposition, and CI result separate. A crash or timeout is an execution
-error, never a rejection or proof of a library defect. The exit code
-expresses the CI result:
+`run` returns one of these exit codes:
 
 | Exit code | Meaning |
 | --- | --- |
@@ -95,101 +159,85 @@ expresses the CI result:
 | 2 | Command-line misuse |
 | 3 | Unresolved conformance mismatch |
 
-An execution failure takes precedence over a mismatch. Without
-known-defect declarations, every conformance mismatch is unresolved. The
-[known-defect declaration contract] specifies how a reviewed declaration of
-one exact implementation, check, definition digest, and observation
-tolerates a known finding in the CI result without changing its verdict.
-A stale required declaration, or a required declaration without evidence,
-is a failure, exit code 1.
+If a run has both a failure and a mismatch, the exit code is 1. Exit code 0 does not
+mean that every selected check was judged: read the counts of unsupported checks too.
+The [report specification](docs/report.md#ci-result-and-exit-code) lists every reason.
+`validate`, `inspect`, `replay`, and `compare` have
+[exit codes of their own](#read-and-compare-reports).
 
-### Not planned for the first runner
+### Test your implementation
 
-Phase 2 excludes concrete adapters, additional transports, domain-specific
-evaluators, triage of known defects, isolated crash reproduction, advanced
-resource limits, richer reporting, replay, parallelism, plug-ins,
-benchmarking, fuzzing, and releases.
+- **With an existing adapter:** follow TestLab's
+  [build](https://github.com/OpenTLV/opentlv-testlab/blob/main/docs/dependencies.md#build-from-a-clean-checkout)
+  and [Fixed TLV run](https://github.com/OpenTLV/opentlv-testlab/blob/main/docs/fixed-execution.md)
+  for the OpenTLV library. TestLab pins its own Probe and Corpus revisions, so use those
+  for that run.
+- **With your own adapter:** start with the
+  [adapter checklist](docs/adapter-protocol.md#adapter-checklist) and the
+  [example session](docs/adapter-protocol.md#example-transcripts). Then put the command
+  of your adapter after `--`.
 
-## Usage
+## Status
 
-```sh
-opentlv-probe select --corpus corpus --request urn:opentlv:corpus:standard:fixed flat lookup strict all
-opentlv-probe run --corpus corpus --report run.json -- path/to/adapter
-opentlv-probe check run.json
-opentlv-probe inspect run.json --format markdown
-opentlv-probe preflight run.json --corpus corpus
-opentlv-probe replay run.json --corpus corpus --report fresh.json --record replay.json -- path/to/adapter
-opentlv-probe compare --baseline run.json --candidate fresh.json --markdown comparison.md
-```
+- **Revision.** This page describes `main`, which is ahead of the latest release. Probe
+  v0.1.0 reads Corpus v0.2.0 and has fewer commands. The
+  [upgrade guide](docs/release-scoped-upgrade.md) lists the revisions that work together.
+- **Coverage.** The Corpus revision above has 1,173 cases of Fixed TLV. Probe has no
+  format-specific code, and a check counts only if the adapter declares support for it.
+- **Interfaces.** The command line is the supported interface. The Python API, the names
+  that `opentlv_probe` exports, is experimental and can change in any release.
+- **Contracts.** Adapters use protocol version 2. Reports have version 5, or version 6
+  for a run with isolation or resource limits.
 
-Use `--case` or repeat `--request` to narrow a selection. The Python API exposes
-the same policy through `SelectionPolicy.of(requests=...)`. The
-[adapter protocol](docs/adapter-protocol.md) specifies the wire records. The
-[report contract](docs/report.md) defines the group counts, findings and exit codes.
-For bounded execution and continuation see [adapter isolation](docs/adapter-isolation.md).
+Limitations:
 
-### Estimated energy
+- An adapter runs with your permissions. Isolation separates sessions, but it is
+  [not a sandbox](docs/adapter-isolation.md#principles).
+- Limits of CPU time and memory work on Windows and Linux,
+  [not on macOS](docs/adapter-isolation.md#platforms). Hosted checks run on Linux only.
+- `performance` compares saved measurements and does not measure. `energy` has no
+  supported real target yet, so real profiles give counts only.
 
-The optional command `energy` compares the event counts of saved Callgrind
-profiles offline and, with a validated calibration, their estimated energy:
+## Documentation
 
-```sh
-opentlv-probe energy first.json second.json --calibration target.json --json energy.json --markdown energy.md
-```
+### Write an adapter
 
-An estimate is a prediction with an uncertainty, not a measurement. No real
-target is supported yet, so real profiles give counts only. The
-[energy guide](docs/energy-guide.md) has an example with synthetic evidence. No
-conformance report, verdict, or CI result depends on this command.
+- [Adapter protocol](docs/adapter-protocol.md): the JSON Lines records, with
+  [schemas and examples](src/opentlv_probe/protocol/).
+- [Isolation, continuation, and resource limits](docs/adapter-isolation.md): a session
+  for each check, a restart after a crash, and limits of CPU time and memory.
+- [Known-defect declarations](docs/known-defects.md): accept one reviewed finding in the
+  CI result without changing its verdict.
 
-### Time and memory
+### Read and compare reports
 
-The optional command `performance` compares saved time and memory measurements of
-a candidate with a baseline offline:
+- [Report](docs/report.md): every member, verdict, and count.
+- [`validate` and `inspect`](docs/report-reader.md#commands-and-exit-codes): read a saved
+  report without a Corpus or an adapter.
+- [`preflight` and `replay`](docs/replay-guide.md): verify the inputs of a saved run, and
+  run it again. See the [specification](docs/replay.md#commands-and-exit-codes).
+- [`compare`](docs/comparison-guide.md): compare implementations, versions, or platforms.
+  See the [specification](docs/report-comparison.md#command).
 
-```sh
-opentlv-probe performance --baseline old-time.json old-heap.json --candidate new-time.json new-heap.json --markdown performance.md
-```
+### Performance and energy
 
-Each quantity has its own result, and too few or overlapping samples are
-`inconclusive`. Probe measures nothing itself. The
-[performance guide](docs/performance-guide.md) has examples with synthetic
-evidence and the steps to collect measurements, and the
-[performance evidence](docs/performance-evidence.md#comparing-measurements)
-specifies the results. No conformance report, verdict, or CI result depends on
-this command.
+These commands read saved evidence offline. They never affect a conformance report,
+verdict, or CI result.
 
-### Snapshot verification
+- [`performance`](docs/performance-guide.md): compare time and memory with a baseline.
+  See the [evidence](docs/performance-evidence.md).
+- [`energy`](docs/energy-guide.md): compare the event counts of Callgrind profiles, and
+  estimate energy with a validated calibration. See the [evidence](docs/energy-evidence.md).
+- [Workload](docs/workload.md): the identity that both kinds of evidence share.
 
-Probe inspects both collections for incompatible identities and verifies the registry,
-schemas, selected collection's lifecycle and definition digests before running checks.
-The report records hashes of the captured bytes and the commit when these match Git.
-The [upgrade guide](docs/release-scoped-upgrade.md) gives the pin and digest algorithm.
+### Work on Probe
 
-## Repository layout
-
-| Path | Contents |
-| --- | --- |
-| `src/opentlv_probe/` | The Probe package: command-line interface, snapshot boundary, loader, digest, lifecycle projection, selection, support decisions, adapter protocol records, bounded adapter execution in one or more sessions, evaluation, known-defect declarations and their matching, the CI policy, reports, the offline report reader with its views, the verification of recorded evidence, the replay of a recorded run, the comparison of saved reports, the reader of [Callgrind profiles](docs/energy-evidence.md#reading-profiles) with the [estimate and comparison of energy](docs/energy-evidence.md#comparing-energy), and the reader of [time and memory measurements](docs/performance-evidence.md#reading-measurements) with their [comparison](docs/performance-evidence.md#comparing-measurements) |
-| `src/opentlv_probe/protocol/` | The JSON Schemas and example transcripts of the [adapter protocol] |
-| `src/opentlv_probe/report/` | The JSON Schemas of the [report](docs/report.md) versions |
-| `src/opentlv_probe/comparison/` | The JSON Schemas of the [report comparison](docs/report-comparison.md#comparison-artifact), the [energy comparison](docs/energy-evidence.md#energy-comparison-artifact), and the [performance comparison](docs/performance-evidence.md#performance-comparison-artifact) |
-| `src/opentlv_probe/declarations/` | The JSON Schema and examples of the [known-defect declaration contract] |
-| `src/opentlv_probe/companion/` | The JSON Schemas and examples of the [measured workload](docs/workload.md), of the [Callgrind profile and energy calibration](docs/energy-evidence.md), and of the [performance measurement](docs/performance-evidence.md) |
-| `tests/` | Tests and Probe-owned stub responses for the external Corpus snapshot |
-| `scripts/` | The release asset tool, which builds, verifies, and attaches the release assets; see [releasing](docs/releasing.md) |
-| `pyproject.toml` | Package metadata, the runtime dependency, and the command entry point |
-| `docs/` | The adapter protocol, [adapter isolation, continuation, and resource limits](docs/adapter-isolation.md), report, offline report reader, replay, report comparison, known-defect declaration, [workload](docs/workload.md), [energy evidence](docs/energy-evidence.md), and [performance evidence](docs/performance-evidence.md) specifications, the replay, comparison, [energy](docs/energy-guide.md), and [performance](docs/performance-guide.md) guides, the execution boundary, contributor and release documentation, and the governance record |
-| `LICENSES/` | License texts referenced by the SPDX metadata |
-| `.github/` | Workflows, including Full CI and the Release workflow, and Dependabot configuration |
-
-## Development
-
-The [development guide](docs/development.md) describes how to set up a clean
-checkout, install the pinned contributor tools, run the local quality
-checks and the tests, and update the pins. [Continuous integration](docs/ci.md)
-describes the hosted checks. The contributor tools are not dependencies of
-Probe.
+- [Development guide](docs/development.md): set up a checkout, run the checks and tests,
+  and find your way in the [repository](docs/development.md#repository-layout).
+- [Execution boundary](docs/execution-boundary.md): how running an adapter is separate
+  from judging its answers.
+- [Continuous integration](docs/ci.md), [releasing](docs/releasing.md), and the
+  [governance record](docs/governance.md).
 
 ## Contributing
 
@@ -197,16 +245,11 @@ For a bug, proposal, or maintenance task, start with the
 [issue chooser](https://github.com/OpenTLV/opentlv-probe/issues/new/choose).
 Follow the shared [contribution guidelines] for branch names, commit messages,
 pull requests, labels, and changelog entries. The [code of conduct] applies
-to project discussions and reviews.
+to project discussions and reviews. Notable changes are listed in the
+[changelog](CHANGELOG.md).
 
 For usage questions, consult the [support guide].
 Report a suspected vulnerability privately through the [security policy].
-
-Changes reach `main` through pull requests with signed commits, as defined
-by the organization [governance baseline]. The
-[repository governance record](docs/governance.md) lists the settings that
-maintainers have verified. Notable changes are listed in the
-[changelog](CHANGELOG.md).
 
 ## License
 
@@ -214,12 +257,9 @@ OpenTLV Probe is distributed under the [MIT License](LICENSE). Each file
 carries SPDX copyright and license metadata, as described in
 [licensing metadata](docs/licensing.md).
 
-[adapter protocol]: docs/adapter-protocol.md
-[known-defect declaration contract]: docs/known-defects.md
 [OpenTLV Corpus]: https://github.com/OpenTLV/opentlv-corpus
 [OpenTLV TestLab]: https://github.com/OpenTLV/opentlv-testlab
 [contribution guidelines]: https://github.com/OpenTLV/.github/blob/main/CONTRIBUTING.md
 [code of conduct]: https://github.com/OpenTLV/.github/blob/main/CODE_OF_CONDUCT.md
 [support guide]: https://github.com/OpenTLV/.github/blob/main/SUPPORT.md
 [security policy]: https://github.com/OpenTLV/opentlv-probe/security/policy
-[governance baseline]: https://github.com/OpenTLV/.github/blob/main/docs/governance.md
