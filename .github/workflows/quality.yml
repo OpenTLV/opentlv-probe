@@ -96,7 +96,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           repository: OpenTLV/opentlv-corpus
-          ref: 44a0a7e36f51ed8c184e5421658b55aca58b0a82
+          ref: 563737252b6b2753160b0e2ddfb1acd3bb0eef62  # v0.3.0
           path: build/corpus
           persist-credentials: false
       - name: Run the tests

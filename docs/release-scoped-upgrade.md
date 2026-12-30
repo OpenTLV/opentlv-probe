@@ -5,21 +5,39 @@ SPDX-License-Identifier: MIT
 
 # Upgrade to the release-scoped Corpus
 
-Use Corpus commit `44a0a7e36f51ed8c184e5421658b55aca58b0a82` with Probe
-commit `b5349febe0e3ea05a9d6ae0d383b33e5fb4ef1f4`. The pinned conformance inventory has 1,173 active cases and
-1,596 checks. The workflow tests verify the 14 request counts independently
-and replay all 14 requests using the example collection and a scripted adapter.
+Use Corpus v0.3.0 (`563737252b6b2753160b0e2ddfb1acd3bb0eef62`) with the Probe
+revision that contains this guide. Its conformance collection has 1,969 active cases and
+2,457 checks:
+
+| Format | Cases | Checks | Requests |
+| --- | ---: | ---: | ---: |
+| Fixed TLV | 1,173 | 1,596 | 14 |
+| BER-TLV | 796 | 861 | 10 |
+
+The workflow tests compare the count of each request with these totals. With a scripted
+adapter, they replay all 14 Fixed TLV requests on the example collection, and run all 861
+BER-TLV checks.
 
 ## Choose a toolchain
 
-For published runs on the numbered layout, keep Probe v0.1.0
-(`e216e60f4790777e44b1ae5d013dd9c90da312bf`) and Corpus v0.2.0
-(`ec448c7021138d6cb1159bcf07990ad88a4dead6`). For all 14 numbered requests,
-use Corpus `cdae3e72d27352200f5e15d0036792328e6eb1a9` with Probe
-`4aa412a7dbb5371dc606980f51f619b266b8b82b`. Keep the adapter, declaration
-file and report with that run. To move, produce new evidence with the following steps.
+These pairs were tested together:
 
-1. Check out the full Corpus commit named above. Keep both collections, the registry,
+| Corpus | Layout and content | Probe |
+| --- | --- | --- |
+| v0.3.0, `563737252b6b2753160b0e2ddfb1acd3bb0eef62` | Release-scoped, Fixed TLV and BER-TLV | The revision that contains this guide |
+| `44a0a7e36f51ed8c184e5421658b55aca58b0a82` | Release-scoped, Fixed TLV only | `b5349febe0e3ea05a9d6ae0d383b33e5fb4ef1f4` |
+| `cdae3e72d27352200f5e15d0036792328e6eb1a9` | Numbered, all 14 Fixed TLV requests | `4aa412a7dbb5371dc606980f51f619b266b8b82b` |
+| v0.2.0, `ec448c7021138d6cb1159bcf07990ad88a4dead6` | Numbered, for published runs | v0.1.0, `e216e60f4790777e44b1ae5d013dd9c90da312bf` |
+
+The Fixed TLV cases and their digests are the same in v0.3.0 and `44a0a7e`, but the
+snapshot digest and the registry differ. Reports of these two revisions therefore cannot
+be compared with each other, and a known-defect declaration for the older snapshot is
+`stale` until it is reviewed again.
+
+To stay on an older pair, keep the adapter, declaration file and report with that run.
+To move, produce new evidence with the following steps.
+
+1. Check out the Corpus release named above. Keep both collections, the registry,
    lifecycle logs and all files in `schemas/` together. Probe rejects a mixed layout
    before starting an adapter, including a numbered identity in an unselected case.
 2. Select protocol 2. Declare the format URN, one rule set and one complete request
@@ -41,7 +59,8 @@ file and report with that run. To move, produce new evidence with the following 
    Comparison requires matching registry and schema hashes. A changed definition
    stays visible as a separate entry. An unjudged check cannot establish agreement.
 
-The Corpus [migration table](https://github.com/OpenTLV/opentlv-corpus/blob/44a0a7e36f51ed8c184e5421658b55aca58b0a82/docs/migration-0.3.0.md#requests-and-expected-counts)
-gives the expected counts for every request. To verify the pair from an installed
+The Corpus [migration table](https://github.com/OpenTLV/opentlv-corpus/blob/v0.3.0/docs/migration-0.3.0.md#requests-and-expected-counts)
+gives the expected counts for every Fixed TLV request, and its
+[coverage audit](https://github.com/OpenTLV/opentlv-corpus/blob/v0.3.0/docs/ber-coverage-audit.md) those for BER-TLV. To verify the pair from an installed
 Probe checkout, set `OPENTLV_CORPUS` to the pinned directory and run
 `python -m unittest discover -s tests -p test_release_contract.py -v`.

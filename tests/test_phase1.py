@@ -20,7 +20,7 @@ class PhaseOneTest(unittest.TestCase):
     def test_checkout_contains_the_reviewed_inputs(self) -> None:
         # A checkout may have unrelated documentation changes. Compare all
         # consumed paths with the pin, including files added to case directories.
-        paths = ["registry.json", "lifecycle.json", "schemas", "fixed/cases", "examples/cases", "examples/lifecycle.json"]
+        paths = ["registry.json", "lifecycle.json", "schemas", "fixed/cases", "ber/cases", "examples/cases", "examples/lifecycle.json"]
         tracked = subprocess.run(
             ["git", "diff", "--exit-code", "--name-only", CORPUS_REVISION, "--", *paths],
             cwd=PINNED, capture_output=True, text=True,

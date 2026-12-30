@@ -34,15 +34,17 @@ adapter of this repository, and read its report.
 ### Install
 
 You need Git and Python 3.11 or later. Clone Probe, and next to it the Corpus
-revision that Probe is tested with:
+release that Probe is tested with:
 
 ```sh
 git clone https://github.com/OpenTLV/opentlv-probe.git
-git clone https://github.com/OpenTLV/opentlv-corpus.git
-git -C opentlv-corpus checkout --detach 44a0a7e36f51ed8c184e5421658b55aca58b0a82
+git clone --branch v0.3.0 https://github.com/OpenTLV/opentlv-corpus.git
 cd opentlv-probe
 python -m venv .venv
 ```
+
+If your system has no `python` command, use `python3`, or `py` on Windows, for the last
+step.
 
 Activate the environment with `. .venv/bin/activate` on Linux and macOS, or
 `.venv\Scripts\Activate.ps1` in PowerShell. Then install Probe:
@@ -69,12 +71,12 @@ fixed.flat.000003/decode  sha256:620ddbb1b649797d923e85e4693e1bc79ffb61940e18aef
 summary: selected 1 check of 1 case from the conformance collection, excluded 0 cases, found 0 Corpus defects
 ```
 
-Without `--case`, the command lists all 1,596 checks. To select by format and
+Without `--case`, the command lists all 2,457 checks. To select by format and
 operation, use [`--request`](docs/release-scoped-upgrade.md#choose-a-toolchain).
 
 ### Run a check
 
-The [case](https://github.com/OpenTLV/opentlv-corpus/blob/44a0a7e36f51ed8c184e5421658b55aca58b0a82/fixed/cases/fixed.flat.000003.json)
+The [case](https://github.com/OpenTLV/opentlv-corpus/blob/v0.3.0/fixed/cases/fixed.flat.000003.json)
 has three elements in its input. Everything after `--` is the command that starts the
 adapter. This one is a [stub](tests/stub_adapter.py) with scripted answers and no TLV
 library. Its answer for this case is wrong on purpose:
@@ -182,8 +184,8 @@ The [report specification](docs/report.md#ci-result-and-exit-code) lists every r
 - **Revision.** This page describes `main`, which is ahead of the latest release. Probe
   v0.1.0 reads Corpus v0.2.0 and has fewer commands. The
   [upgrade guide](docs/release-scoped-upgrade.md) lists the revisions that work together.
-- **Coverage.** The Corpus revision above has 1,173 cases of Fixed TLV. Probe has no
-  format-specific code, and a check counts only if the adapter declares support for it.
+- **Coverage.** Corpus v0.3.0 has 1,173 cases of Fixed TLV and 796 of BER-TLV. Probe has
+  no format-specific code, and judges a check only if the adapter declares support for it.
 - **Interfaces.** The command line is the supported interface. The Python API, the names
   that `opentlv_probe` exports, is experimental and can change in any release.
 - **Contracts.** Adapters use protocol version 2. Reports have version 5, or version 6

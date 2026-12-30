@@ -13,8 +13,10 @@ import sys
 import tempfile
 import unittest
 from collections import Counter
+from collections.abc import Iterable
 from importlib.resources import files
 from pathlib import Path
+from typing import Any
 
 from helpers import PINNED, SnapshotCopy
 
@@ -24,6 +26,7 @@ from opentlv_probe.cli import main
 from opentlv_probe.reader import ReadStatus, read_report
 
 FIXED = "urn:opentlv:corpus:standard:fixed"
+BER = "urn:opentlv:corpus:standard:ber"
 EXPECTED = {
     ("decode", "strict", "sequence"): 410,
     ("decode", "valid-input", "sequence"): 122,
@@ -36,8 +39,37 @@ EXPECTED = {
     ("lookup", "strict", "all"): 144,
     ("lookup", "valid-input", "all"): 95,
 }
+EXPECTED_BER = {
+    ("decode", "strict", "sequence"): 150,
+    ("decode", "strict", "tree"): 226,
+    ("encode", "strict", "sequence"): 149,
+    ("encode", "strict", "tree"): 59,
+    ("decode-encode", "strict", "sequence"): 41,
+    ("decode-encode", "strict", "tree"): 41,
+    ("encode-decode", "strict", "sequence"): 32,
+    ("encode-decode", "strict", "tree"): 33,
+    ("lookup", "strict", "first"): 65,
+    ("lookup", "strict", "all"): 65,
+}
+COUNTS = {(FIXED, "flat", *key): count for key, count in EXPECTED.items()} | {
+    (BER, "framing", *key): count for key, count in EXPECTED_BER.items()
+}
 ADAPTER = [getattr(sys, "_base_executable", sys.executable), "-I", str(Path(__file__).with_name("stub_adapter.py"))]
 ASYMMETRIC = files("opentlv_probe") / "protocol" / "examples" / "asymmetric-widths.json"
+
+
+def scripted(cases: Iterable[Case]) -> list[dict[str, Any]]:
+    """Return a stub response with the expected result of every check."""
+    responses = []
+    for case in cases:
+        normative = case.document["normative"]
+        for assertion in normative["assertions"]:
+            expectation = assertion["expect"]
+            responses.append({
+                "subject": {key: normative[key] for key in ("standard", "input", "configuration")} | {"request": assertion["request"]},
+                "response": {"status": "completed", "observation": expectation["result"] if "result" in expectation else expectation["one_of"][0]},
+            })
+    return responses
 
 
 class ReleaseContractTest(unittest.TestCase):
@@ -49,10 +81,10 @@ class ReleaseContractTest(unittest.TestCase):
     def test_published_counts_and_ids(self) -> None:
         snapshot = load_snapshot(PINNED)
         self.assertEqual(snapshot.defects, ())
-        self.assertEqual(len(snapshot.cases), 1173)
+        self.assertEqual(len(snapshot.cases), 1173 + 796)
         checks = select(snapshot).checks
-        self.assertEqual(Counter(check.descriptor[2:] for check in checks), EXPECTED)
-        self.assertEqual(len({check.check_id for check in checks}), 1596)
+        self.assertEqual(Counter(check.descriptor for check in checks), COUNTS)
+        self.assertEqual(len({check.check_id for check in checks}), 1596 + 861)
         self.assertEqual(snapshot.cases["fixed.flat.000001"].digest,
                          "sha256:0b06fa00c1f212d6ec2820c1effae827732470f43ad7f6130cc76fec75153e2b")
 
@@ -71,15 +103,7 @@ class ReleaseContractTest(unittest.TestCase):
             dict(template, configurations=True, request=dict(zip(("operation", "strictness", "view"), descriptor)))
             for descriptor in EXPECTED
         ]
-        responses = []
-        for case in snapshot.cases.values():
-            normative = case.document["normative"]
-            for assertion in normative["assertions"]:
-                expectation = assertion["expect"]
-                responses.append({
-                    "subject": {key: normative[key] for key in ("standard", "input", "configuration")} | {"request": assertion["request"]},
-                    "response": {"status": "completed", "observation": expectation["result"] if "result" in expectation else expectation["one_of"][0]},
-                })
+        responses = scripted(snapshot.cases.values())
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             for name, value in (("adapter", handshake), ("responses", responses)):
@@ -105,6 +129,28 @@ class ReleaseContractTest(unittest.TestCase):
             manifest = {entry["path"]: entry["sha256"] for entry in corpus["files"]}
             corpus["snapshot"]["sha256"] = hashlib.sha256(canonicalize(manifest).encode()).hexdigest()
             self.assertEqual(read_report(json.dumps(doc).encode()).diagnostics[0].code, "report.snapshot")
+
+    def test_all_ber_requests_run_and_check(self) -> None:
+        # Scripted observations exercise the harness and make no claim about a TLV implementation.
+        cases = [case for case in load_snapshot(PINNED).cases.values() if case.case_id.startswith("ber.")]
+        handshake = json.loads(ASYMMETRIC.read_bytes())
+        handshake["standards"] = [
+            {"ref": BER, "rules": "framing", "request": dict(zip(("operation", "strictness", "view"), descriptor)),
+             "configurations": True, "capabilities": []}
+            for descriptor in EXPECTED_BER
+        ]
+        requests = [part for descriptor in EXPECTED_BER for part in ("--request", BER, "framing", *descriptor)]
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for name, value in (("adapter", handshake), ("responses", scripted(cases))):
+                (root / name).write_text(json.dumps(value), encoding="utf-8")
+            report = str(root / "report")
+            self.command("run", "--corpus", str(PINNED), *requests, "--report", report, "--", *ADAPTER, "scripted",
+                         f"handshake={root / 'adapter'}", f"responses={root / 'responses'}")
+            self.command("check", report)
+            groups = json.loads(Path(report).read_bytes())["implementations"][0]["groups"]
+        passed = {tuple(group["request"][key] for key in ("operation", "strictness", "view")): group["counts"]["pass"] for group in groups}
+        self.assertEqual(passed, EXPECTED_BER)
 
     def test_request_specific_widths_on_the_wire(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -135,7 +181,8 @@ class ReleaseContractTest(unittest.TestCase):
             doc = json.loads((root / "report").read_bytes())
             for group in doc["implementations"][0]["groups"]:
                 request = group["request"]
-                self.assertEqual(group["counts"]["selected"], EXPECTED[tuple(request[k] for k in ("operation", "strictness", "view"))])
+                key = (group["standard"]["ref"], group["standard"]["rules"], *(request[k] for k in ("operation", "strictness", "view")))
+                self.assertEqual(group["counts"]["selected"], COUNTS[key])
             self.assertTrue(doc["implementations"][0]["not_judged"])
 
     def test_mixed_layout_stops_before_handshake(self) -> None:

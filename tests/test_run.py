@@ -74,7 +74,7 @@ def declaration(
         "check_id": check_id,
         "digest": DIGESTS[check_id],
         "descriptor": ['urn:opentlv:corpus:standard:fixed', 'flat', 'decode', 'strict', 'sequence'],
-        "snapshot_sha256": "ed7a8c1efe3d9d2c76bb6672a0af350525435542ba10d6976c81053b2a279be5",
+        "snapshot_sha256": "aad2c75074d1c4963ee634f183a94ceeb0dae6bccf4a9da8c33a40101b23bdba",
         "observation": observation or EMPTY,
         "review": REVIEW,
         "required": required,

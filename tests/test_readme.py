@@ -19,7 +19,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from helpers import CORPUS_REVISION, INSTALLED_CLI, PINNED
+from helpers import CORPUS_RELEASE, INSTALLED_CLI, PINNED
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -69,9 +69,12 @@ class ReadmeTest(unittest.TestCase):
                     else:
                         self.assertEqual(shown, output)
 
-    def test_the_corpus_revision_is_the_tested_one(self) -> None:
-        revisions = re.findall(r"\b[0-9a-f]{40}\b", README.read_text(encoding="utf-8"))
-        self.assertEqual(set(revisions), {CORPUS_REVISION})
+    def test_the_corpus_release_is_the_tested_one(self) -> None:
+        text = README.read_text(encoding="utf-8")
+        cloned = re.findall(r"^git clone --branch (\S+) https://github\.com/OpenTLV/opentlv-corpus\.git$", text, re.MULTILINE)
+        self.assertEqual(cloned, [CORPUS_RELEASE])
+        linked = re.findall(r"/opentlv-corpus/(?:blob|tree)/([^/\s)]+)", text)
+        self.assertEqual(set(linked), {CORPUS_RELEASE})
 
     def test_relative_links_and_anchors_exist(self) -> None:
         text = README.read_text(encoding="utf-8")

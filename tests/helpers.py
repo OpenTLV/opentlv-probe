@@ -17,14 +17,17 @@ from typing import Any
 
 from opentlv_probe import file_digest
 
-CORPUS_REVISION = "44a0a7e36f51ed8c184e5421658b55aca58b0a82"
+CORPUS_RELEASE = "v0.3.0"
+CORPUS_REVISION = "563737252b6b2753160b0e2ddfb1acd3bb0eef62"
+"""The commit of the release tag."""
 PINNED = Path(os.environ.get("OPENTLV_CORPUS", Path(__file__).resolve().parents[2] / "opentlv-corpus")).resolve()
 """The external Corpus checkout used by the tests, see data/README.md."""
-# Unit tests exercise isolated lifecycle transitions on a deliberately small collection.
-# The workflow tests load PINNED in full and compare all fourteen request totals.
+# Unit tests exercise isolated lifecycle transitions on a deliberately small collection
+# with Fixed TLV as its only format.
+# The workflow tests load PINNED in full and compare all request totals.
 _fixture = tempfile.TemporaryDirectory(prefix="probe-unit-corpus-")
 SNAPSHOT = Path(_fixture.name)
-shutil.copytree(PINNED / "schemas", SNAPSHOT / "schemas")
+shutil.copytree(PINNED / "schemas", SNAPSHOT / "schemas", ignore=shutil.ignore_patterns("ber.schema.json"))
 for collection, count in (("fixed", 18), ("examples", 3)):
     directory = Path(collection, "cases")
     (SNAPSHOT / directory).mkdir(parents=True)
@@ -37,6 +40,8 @@ def _fixture_document(name: str, value: Any) -> None:
 
 
 _registry = json.loads((PINNED / "registry.json").read_bytes())
+_registry["standards"] = [item for item in _registry["standards"] if item["ref"] == "urn:opentlv:corpus:standard:fixed"]
+_registry["namespaces"] = [item for item in _registry["namespaces"] if item["id"] != "ber.framing"]
 for _namespace in _registry["namespaces"]:
     _namespace["highest_serial"] = 3 if _namespace["collection"] == "example" else 18
 _fixture_document("registry.json", _registry)
