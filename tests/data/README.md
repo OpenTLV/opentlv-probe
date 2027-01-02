@@ -95,7 +95,9 @@ again with `opentlv-probe performance`, and review the diff.
 `reports/` contains saved reports with their expected plain-text and Markdown
 views. Fixtures 1 and 2 cover ordinary and known-defect runs. Fixture 3
 has two formats with different request coverage. Fixture 4 exercises report
-version 6 with CPU time controls, a crashed check and a restarted session.
+version 6 with CPU time controls, a crashed check and a restarted session. Fixture 5
+exercises version 7: a plan with a known finding, a crashed check, a group with
+another handshake, and a group that was not started.
 `report-special.json` exercises the rendering of Markdown, HTML and control
 characters. The `.run.md` and `.check.md` files are the output with
 `--format markdown`. When a view changes on purpose, write the expected files

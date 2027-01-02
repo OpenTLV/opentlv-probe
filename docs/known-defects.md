@@ -74,7 +74,8 @@ API provides:
 `opentlv-probe run --known-defects FILE` reads a document, refuses an
 invalid one before it starts the adapter, applies the declarations, and
 writes report version 5 with the declarations, per-check dispositions and request
-groups. Isolation uses report version 6.
+groups. Isolation uses report version 6, and `run-plan`, which has the same option,
+version 7.
 
 The installed command line is verified in CI with synthetic mismatches and
 their declarations, for each outcome of the CI policy; see the

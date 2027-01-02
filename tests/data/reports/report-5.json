@@ -1,0 +1,781 @@
+{
+  "schema": "urn:opentlv:probe:schema:report:7",
+  "probe": {
+    "name": "opentlv-probe",
+    "version": "0.1.0"
+  },
+  "reproduction": {
+    "command": [
+      "opentlv-probe",
+      "run-plan",
+      "plan.json",
+      "--corpus",
+      "../opentlv-corpus",
+      "--report",
+      "report.json",
+      "--known-defects",
+      "known.json",
+      "--restart-budget",
+      "1",
+      "--",
+      "python",
+      "plan_adapter.py",
+      "directory"
+    ],
+    "python": "3.14.4",
+    "platform": "linux",
+    "dependencies": {
+      "jsonschema": "4.26.0"
+    }
+  },
+  "corpus": {
+    "path": "../opentlv-corpus",
+    "root": "/work/opentlv-corpus",
+    "collection": "conformance",
+    "conformance_evidence": true,
+    "usable": true,
+    "snapshot": {
+      "sha256": "24387c1153fc249ecdc985ca68b05821018a7914706ff62bffa2a87e1f7c7e28",
+      "commit": null,
+      "release": null
+    },
+    "files": [
+      {
+        "path": "demo/cases/demo.flat.000001.json",
+        "sha256": "7a924b82676b9592715e472f44d0540cb64d73cc5590f638fcc978bb4929f3d2"
+      },
+      {
+        "path": "demo/cases/demo.flat.000002.json",
+        "sha256": "1a2a1e68535f1a5654452556ad9d9f39991946b76941db4891c789d11beac1a8"
+      },
+      {
+        "path": "demo/cases/demo.flat.000003.json",
+        "sha256": "d315f08cae3b0f31f9e880ca0c35f232d359a931e506528508b320c19667fe2b"
+      },
+      {
+        "path": "demo/cases/demo.flat.000004.json",
+        "sha256": "d8196a236608a168da5de1a073c01fda06ef80b36ec3ea6b115ad11bae968851"
+      },
+      {
+        "path": "demo/cases/demo.flat.000005.json",
+        "sha256": "437efaf756979bc30e5cdbd3e466517608666d5ad1242c68e7333e730ab6e3b6"
+      },
+      {
+        "path": "demo/cases/demo.flat.000006.json",
+        "sha256": "f61fb9f3de558f2ab12e7ec46a5d87eb41b33ac89e73ec998f2d6fda73af2b56"
+      },
+      {
+        "path": "examples/cases/example.case.000001.json",
+        "sha256": "26b5df55fc4b7fab7bcc82a7684a5abba10487ff85a420c30cf9abe4f659ad47"
+      },
+      {
+        "path": "examples/cases/example.case.000002.json",
+        "sha256": "d50e5993eb144556200114e8be02b0dd8ceb9d7d6889d4377aeb2c6e057f2b90"
+      },
+      {
+        "path": "examples/cases/example.case.000003.json",
+        "sha256": "dd0b9ee4ec8d1886feb3bf320ff70b4e1ca83bc54a1d67140e5cd13d8d114afd"
+      },
+      {
+        "path": "examples/lifecycle.json",
+        "sha256": "d11266d06d9570d8849810a2662ff7c94192624aaa4e4d299fbb4cd29c92b883"
+      },
+      {
+        "path": "lifecycle.json",
+        "sha256": "9522f07c8d087f5ca28d98b7a528c8f0591f2cc0c6db4912a3ad3c8d45924d74"
+      },
+      {
+        "path": "registry.json",
+        "sha256": "c70acfc4c99975268f16896d445deab2e3bbc77b30928a42890d371bc8cb9ba9"
+      },
+      {
+        "path": "schemas/case.schema.json",
+        "sha256": "d6f7db3aa07e2b153b29f5e7142a8add31db6ac8a9a281e6f6934d1d5c8960a2"
+      },
+      {
+        "path": "schemas/demo.schema.json",
+        "sha256": "7a96eb01d0440e8d00af49bebe4dd191503fe970db57ff1fc54685d9e80fc9a8"
+      },
+      {
+        "path": "schemas/fixed.schema.json",
+        "sha256": "c39a678cfdfb9c719a6040719d752eecbf5888e1acf2d61f39525133e1c7ab96"
+      },
+      {
+        "path": "schemas/lifecycle.schema.json",
+        "sha256": "95ed3a7edfbf9b9272013ebce7416bb15c89374c89ce3ebe738cb71d169006a8"
+      },
+      {
+        "path": "schemas/registry.schema.json",
+        "sha256": "259cc96d839941595005f1042e2e28178d8d5e781944a5e5abc9aedb728a5625"
+      }
+    ],
+    "defects": []
+  },
+  "plan": {
+    "path": "plan.json",
+    "sha256": "0b5fd6b0126176ecc13e207883a3a5a45ab434a745c9158d4dc2cc3ee1bc0c73",
+    "document": {
+      "schema": "urn:opentlv:probe:schema:execution-plan:1",
+      "corpus": {
+        "collection": "conformance",
+        "sha256": "24387c1153fc249ecdc985ca68b05821018a7914706ff62bffa2a87e1f7c7e28"
+      },
+      "selection": {
+        "cases": [],
+        "include_deprecated": false,
+        "requests": [],
+        "formats": [],
+        "rules": [],
+        "tags": [],
+        "required_capabilities": []
+      },
+      "checks": [
+        {
+          "check_id": "demo.flat.000001/decode",
+          "digest": "sha256:2c70df70be5313a1444ad42580dae8a1f9f9224ae8f349664261649eaf0b5177",
+          "state": "active"
+        },
+        {
+          "check_id": "demo.flat.000002/decode",
+          "digest": "sha256:c4657cd07482e8e404c92616c5e826a056f60b7af12e19f6c77b394ff6dc82a7",
+          "state": "active"
+        },
+        {
+          "check_id": "demo.flat.000003/decode",
+          "digest": "sha256:eec34e01739b10ce0acd825c50a3f98351fef919d78cdf4e91df7026f32ea629",
+          "state": "active"
+        },
+        {
+          "check_id": "demo.flat.000004/decode",
+          "digest": "sha256:65b6de154db4336a944b69447f444094183c391724399cd089f6928adf8892d7",
+          "state": "active"
+        },
+        {
+          "check_id": "demo.flat.000005/decode",
+          "digest": "sha256:a25f6697c7f1f4c46c299fede5b626d5cce2dcbfa5b8ed7d81d81ccc6becc4fb",
+          "state": "active"
+        },
+        {
+          "check_id": "demo.flat.000006/decode",
+          "digest": "sha256:5b7e574b5c63c1060e225db8aa2885d66b94f9dfc51ed309e5d0b280fadf3051",
+          "state": "active"
+        }
+      ],
+      "excluded": [],
+      "groups": [
+        [
+          "demo.flat.000001/decode",
+          "demo.flat.000004/decode"
+        ],
+        [
+          "demo.flat.000002/decode",
+          "demo.flat.000006/decode"
+        ],
+        [
+          "demo.flat.000003/decode"
+        ],
+        [
+          "demo.flat.000005/decode"
+        ]
+      ],
+      "digest": "sha256:841a741d24900a4e00111fe8e54cbafddbaf7debc5d07bc7a1d4b99eda9154e5"
+    }
+  },
+  "selection": {
+    "cases": [],
+    "include_deprecated": false,
+    "requests": [],
+    "checks": 6,
+    "excluded": []
+  },
+  "known_defects": {
+    "path": "known.json",
+    "schema": "urn:opentlv:probe:schema:known-defects:2",
+    "sha256": "b9f73ecc3cb64bc7678202cada77af65598ea0f73b09140b3898f4c39480c47b",
+    "declarations": [
+      {
+        "finding": "finding-1",
+        "implementation": {
+          "name": "stub-implementation",
+          "version": "0"
+        },
+        "check_id": "demo.flat.000001/decode",
+        "digest": "sha256:2c70df70be5313a1444ad42580dae8a1f9f9224ae8f349664261649eaf0b5177",
+        "snapshot_sha256": "24387c1153fc249ecdc985ca68b05821018a7914706ff62bffa2a87e1f7c7e28",
+        "descriptor": [
+          "urn:opentlv:corpus:standard:demo",
+          "flat",
+          "decode",
+          "strict",
+          "sequence"
+        ],
+        "observation": {
+          "outcome": "reject"
+        },
+        "review": {
+          "status": "reviewed",
+          "reviewers": [
+            "reviewer"
+          ],
+          "date": "2026-12-15"
+        },
+        "required": true
+      }
+    ]
+  },
+  "implementations": [
+    {
+      "adapter": {
+        "name": "stub-adapter",
+        "version": "0"
+      },
+      "implementation": {
+        "name": "stub-implementation",
+        "version": "0"
+      },
+      "command": {
+        "program": "python",
+        "arguments": [
+          "plan_adapter.py",
+          "directory"
+        ],
+        "environment": "inherited",
+        "working_directory": null
+      },
+      "isolation": {
+        "mode": "none",
+        "restart_budget": 1
+      },
+      "workers": 1,
+      "stop": {
+        "reason": "group-failed",
+        "detail": "group 2 stopped with handshake-changed: the handshake differs from the one of the first session"
+      },
+      "protocol": {
+        "offered": [
+          2
+        ],
+        "selected": 2
+      },
+      "containment": "process-group",
+      "controls": {
+        "handshake_timeout_ms": 30000,
+        "response_timeout_ms": 30000,
+        "exit_timeout_ms": 10000,
+        "record_limit": 4194304,
+        "stderr_limit": 65536,
+        "cpu_time": null,
+        "memory": null
+      },
+      "handshake": {
+        "type": "handshake",
+        "version": 2,
+        "adapter": {
+          "name": "stub-adapter",
+          "version": "0"
+        },
+        "implementation": {
+          "name": "stub-implementation",
+          "version": "0"
+        },
+        "standards": [
+          {
+            "ref": "urn:opentlv:corpus:standard:demo",
+            "rules": "flat",
+            "request": {
+              "operation": "decode",
+              "strictness": "strict",
+              "view": "sequence"
+            },
+            "configurations": true,
+            "capabilities": []
+          }
+        ],
+        "limits": {
+          "complete": false,
+          "known": [
+            {
+              "id": "value-length",
+              "description": "Values up to 255 octets"
+            }
+          ]
+        }
+      },
+      "plan_groups": [
+        {
+          "stop": {
+            "reason": "finished",
+            "detail": ""
+          },
+          "interruption": null,
+          "restarts_used": 0,
+          "limits": {
+            "cpu_time": null,
+            "memory": null
+          },
+          "sessions": [
+            {
+              "status": "completed",
+              "detail": "",
+              "start": "initial",
+              "handshake": "reference",
+              "changed_handshake": null,
+              "requests": 2,
+              "exit_status": 0,
+              "terminated": false,
+              "stderr": {
+                "text": "",
+                "size": 0,
+                "truncated": false
+              },
+              "cleanup": "confirmed",
+              "limit_events": []
+            }
+          ]
+        },
+        {
+          "stop": {
+            "reason": "finished",
+            "detail": ""
+          },
+          "interruption": null,
+          "restarts_used": 0,
+          "limits": {
+            "cpu_time": null,
+            "memory": null
+          },
+          "sessions": [
+            {
+              "status": "terminated",
+              "detail": "request 1 ended in crashed: the adapter closed standard output and exited with status 70",
+              "start": "initial",
+              "handshake": "equal",
+              "changed_handshake": null,
+              "requests": 1,
+              "exit_status": 70,
+              "terminated": false,
+              "stderr": {
+                "text": "invented diagnostic\n",
+                "size": 20,
+                "truncated": false
+              },
+              "cleanup": "confirmed",
+              "limit_events": []
+            }
+          ]
+        },
+        {
+          "stop": {
+            "reason": "handshake-changed",
+            "detail": "the handshake differs from the one of the first session"
+          },
+          "interruption": null,
+          "restarts_used": 0,
+          "limits": {
+            "cpu_time": null,
+            "memory": null
+          },
+          "sessions": [
+            {
+              "status": "handshake-failed",
+              "detail": "the handshake differs from the one of the first session",
+              "start": "initial",
+              "handshake": "changed",
+              "changed_handshake": {
+                "type": "handshake",
+                "version": 2,
+                "adapter": {
+                  "name": "stub-adapter",
+                  "version": "1"
+                },
+                "implementation": {
+                  "name": "stub-implementation",
+                  "version": "0"
+                },
+                "standards": [
+                  {
+                    "ref": "urn:opentlv:corpus:standard:demo",
+                    "rules": "flat",
+                    "request": {
+                      "operation": "decode",
+                      "strictness": "strict",
+                      "view": "sequence"
+                    },
+                    "configurations": true,
+                    "capabilities": []
+                  }
+                ],
+                "limits": {
+                  "complete": false,
+                  "known": [
+                    {
+                      "id": "value-length",
+                      "description": "Values up to 255 octets"
+                    }
+                  ]
+                }
+              },
+              "requests": 0,
+              "exit_status": null,
+              "terminated": true,
+              "stderr": {
+                "text": "",
+                "size": 0,
+                "truncated": false
+              },
+              "cleanup": "confirmed",
+              "limit_events": []
+            }
+          ]
+        },
+        {
+          "stop": null,
+          "interruption": null,
+          "restarts_used": 0,
+          "limits": null,
+          "sessions": []
+        }
+      ],
+      "counts": {
+        "selected": 6,
+        "attempted": 3,
+        "not_run": 2,
+        "judged": 2,
+        "pass": 1,
+        "fail": 1,
+        "unsupported": 0,
+        "not_applicable": 1,
+        "error": 3,
+        "undeclared_limit": 0,
+        "support_conflict": 0,
+        "known": 1,
+        "unresolved": 0
+      },
+      "groups": [
+        {
+          "standard": {
+            "ref": "urn:opentlv:corpus:standard:demo",
+            "rules": "flat"
+          },
+          "request": {
+            "operation": "decode",
+            "strictness": "strict",
+            "view": "sequence"
+          },
+          "counts": {
+            "selected": 6,
+            "attempted": 3,
+            "not_run": 2,
+            "judged": 2,
+            "pass": 1,
+            "fail": 1,
+            "unsupported": 0,
+            "not_applicable": 1,
+            "error": 3,
+            "undeclared_limit": 0,
+            "support_conflict": 0,
+            "known": 1,
+            "unresolved": 0
+          }
+        }
+      ],
+      "not_judged": [],
+      "declarations": [
+        {
+          "index": 0,
+          "outcome": "matched",
+          "cause": null
+        }
+      ],
+      "checks": [
+        {
+          "check_id": "demo.flat.000001/decode",
+          "case_id": "demo.flat.000001",
+          "key": "decode",
+          "digest": "sha256:2c70df70be5313a1444ad42580dae8a1f9f9224ae8f349664261649eaf0b5177",
+          "state": "active",
+          "standard": {
+            "ref": "urn:opentlv:corpus:standard:demo",
+            "rules": "flat"
+          },
+          "request": {
+            "operation": "decode",
+            "strictness": "strict",
+            "view": "sequence"
+          },
+          "requires": [],
+          "expect": {
+            "result": {
+              "outcome": "accept",
+              "elements": []
+            }
+          },
+          "support": {
+            "applicability": "applicable",
+            "detail": ""
+          },
+          "plan_group": 0,
+          "session": 0,
+          "request_id": "1",
+          "execution": {
+            "status": "completed",
+            "detail": ""
+          },
+          "response": {
+            "type": "response",
+            "id": "1",
+            "status": "completed",
+            "observation": {
+              "outcome": "reject"
+            }
+          },
+          "undeclared_limit": false,
+          "support_conflict": false,
+          "verdict": "fail",
+          "reason_match": null,
+          "differences": [
+            {
+              "expected": 0,
+              "changes": [
+                {
+                  "pointer": "/elements",
+                  "expected": []
+                },
+                {
+                  "pointer": "/outcome",
+                  "expected": "accept",
+                  "observed": "reject"
+                }
+              ],
+              "truncated": false
+            }
+          ],
+          "disposition": "known",
+          "declaration": 0
+        },
+        {
+          "check_id": "demo.flat.000002/decode",
+          "case_id": "demo.flat.000002",
+          "key": "decode",
+          "digest": "sha256:c4657cd07482e8e404c92616c5e826a056f60b7af12e19f6c77b394ff6dc82a7",
+          "state": "active",
+          "standard": {
+            "ref": "urn:opentlv:corpus:standard:demo",
+            "rules": "flat"
+          },
+          "request": {
+            "operation": "decode",
+            "strictness": "strict",
+            "view": "sequence"
+          },
+          "requires": [],
+          "expect": {
+            "result": {
+              "outcome": "accept",
+              "elements": []
+            }
+          },
+          "support": {
+            "applicability": "applicable",
+            "detail": ""
+          },
+          "plan_group": 1,
+          "session": 0,
+          "request_id": "1",
+          "execution": {
+            "status": "crashed",
+            "detail": "the adapter closed standard output and exited with status 70"
+          },
+          "response": null,
+          "undeclared_limit": false,
+          "support_conflict": false,
+          "verdict": "error",
+          "reason_match": null,
+          "differences": [],
+          "disposition": null,
+          "declaration": null
+        },
+        {
+          "check_id": "demo.flat.000003/decode",
+          "case_id": "demo.flat.000003",
+          "key": "decode",
+          "digest": "sha256:eec34e01739b10ce0acd825c50a3f98351fef919d78cdf4e91df7026f32ea629",
+          "state": "active",
+          "standard": {
+            "ref": "urn:opentlv:corpus:standard:demo",
+            "rules": "flat"
+          },
+          "request": {
+            "operation": "decode",
+            "strictness": "strict",
+            "view": "sequence"
+          },
+          "requires": [],
+          "expect": {
+            "result": {
+              "outcome": "accept",
+              "elements": []
+            }
+          },
+          "support": null,
+          "plan_group": 2,
+          "session": null,
+          "request_id": null,
+          "execution": {
+            "status": "not-run",
+            "detail": "the execution stopped with handshake-changed: the handshake differs from the one of the first session"
+          },
+          "response": null,
+          "undeclared_limit": false,
+          "support_conflict": false,
+          "verdict": "error",
+          "reason_match": null,
+          "differences": [],
+          "disposition": null,
+          "declaration": null
+        },
+        {
+          "check_id": "demo.flat.000004/decode",
+          "case_id": "demo.flat.000004",
+          "key": "decode",
+          "digest": "sha256:65b6de154db4336a944b69447f444094183c391724399cd089f6928adf8892d7",
+          "state": "active",
+          "standard": {
+            "ref": "urn:opentlv:corpus:standard:demo",
+            "rules": "flat"
+          },
+          "request": {
+            "operation": "decode",
+            "strictness": "strict",
+            "view": "sequence"
+          },
+          "requires": [],
+          "expect": {
+            "result": {
+              "outcome": "accept",
+              "elements": []
+            }
+          },
+          "support": {
+            "applicability": "applicable",
+            "detail": ""
+          },
+          "plan_group": 0,
+          "session": 0,
+          "request_id": "2",
+          "execution": {
+            "status": "completed",
+            "detail": ""
+          },
+          "response": {
+            "type": "response",
+            "id": "2",
+            "status": "completed",
+            "observation": {
+              "outcome": "accept",
+              "elements": []
+            }
+          },
+          "undeclared_limit": false,
+          "support_conflict": false,
+          "verdict": "pass",
+          "reason_match": null,
+          "differences": [],
+          "disposition": null,
+          "declaration": null
+        },
+        {
+          "check_id": "demo.flat.000005/decode",
+          "case_id": "demo.flat.000005",
+          "key": "decode",
+          "digest": "sha256:a25f6697c7f1f4c46c299fede5b626d5cce2dcbfa5b8ed7d81d81ccc6becc4fb",
+          "state": "active",
+          "standard": {
+            "ref": "urn:opentlv:corpus:standard:demo",
+            "rules": "flat"
+          },
+          "request": {
+            "operation": "decode",
+            "strictness": "strict",
+            "view": "sequence"
+          },
+          "requires": [],
+          "expect": {
+            "result": {
+              "outcome": "accept",
+              "elements": []
+            }
+          },
+          "support": null,
+          "plan_group": 3,
+          "session": null,
+          "request_id": null,
+          "execution": {
+            "status": "not-run",
+            "detail": "the group was not started: group 2 stopped with handshake-changed: the handshake differs from the one of the first session"
+          },
+          "response": null,
+          "undeclared_limit": false,
+          "support_conflict": false,
+          "verdict": "error",
+          "reason_match": null,
+          "differences": [],
+          "disposition": null,
+          "declaration": null
+        },
+        {
+          "check_id": "demo.flat.000006/decode",
+          "case_id": "demo.flat.000006",
+          "key": "decode",
+          "digest": "sha256:5b7e574b5c63c1060e225db8aa2885d66b94f9dfc51ed309e5d0b280fadf3051",
+          "state": "active",
+          "standard": {
+            "ref": "urn:opentlv:corpus:standard:demo",
+            "rules": "flat"
+          },
+          "request": {
+            "operation": "decode",
+            "strictness": "strict",
+            "view": "sequence"
+          },
+          "requires": [
+            "view-first"
+          ],
+          "expect": {
+            "result": {
+              "outcome": "accept",
+              "elements": []
+            }
+          },
+          "support": {
+            "applicability": "not-applicable",
+            "detail": "capabilities not declared: view-first"
+          },
+          "plan_group": 1,
+          "session": null,
+          "request_id": null,
+          "execution": {
+            "status": "not-applicable",
+            "detail": "capabilities not declared: view-first"
+          },
+          "response": null,
+          "undeclared_limit": false,
+          "support_conflict": false,
+          "verdict": "not-applicable",
+          "reason_match": null,
+          "differences": [],
+          "disposition": null,
+          "declaration": null
+        }
+      ]
+    }
+  ],
+  "ci": {
+    "result": "failure",
+    "exit_code": 1,
+    "reasons": [
+      "session-failed",
+      "execution-error"
+    ]
+  }
+}

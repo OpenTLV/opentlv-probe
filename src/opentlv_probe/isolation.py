@@ -189,10 +189,12 @@ class ExecutionResult:
     `sessions` is empty when a required limit is unavailable, so that no
     process was to be started.
 
-    `cancelled` tells that the caller interrupted the execution, which only
-    `execute_plan` permits; `stop` is then `harness-error`. In the execution
-    of a plan, `handshake` is the reference of the whole plan, also for a
-    group whose own session declared another one.
+    `failed` tells that Probe itself failed outside of a session, so that
+    checks without a request can be `harness-error`. `cancelled` tells that
+    the caller interrupted the execution. Only `execute_plan` can cause
+    either; `stop` is then `harness-error`. In the execution of a plan,
+    `handshake` is the reference of the whole plan, also for a group whose own
+    session declared another one.
     """
 
     command: AdapterCommand
@@ -209,6 +211,7 @@ class ExecutionResult:
     session_indexes: tuple[int | None, ...]
     sessions: tuple[SessionEvidence, ...]
     cancelled: bool = False
+    failed: bool = False
 
     @property
     def complete(self) -> bool:
@@ -369,7 +372,7 @@ class Execution:
             else item
             for item in result.executions
         )
-        return replace(result, executions=executions)
+        return replace(result, executions=executions, cancelled=False, failed=True)
 
     def _result(self, stop: StopReason, detail: str) -> ExecutionResult:
         executions: list[CheckExecution] = []

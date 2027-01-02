@@ -66,14 +66,17 @@ from .model import (
     Unusable,
     UnusableCase,
 )
-from .parallel import GroupExecution, PlanExecution, PlanRefused, PlanStop, execute_plan
+from .parallel import PlanRefused, execute_plan
 from .plan import PLAN_SCHEMA, PlanVerification, build_plan, plan_text, read_plan, verify_plan
+from .plan_execution import GroupExecution, PlanExecution, PlanStop
 from .policy import Assessment, CheckResult, CiReason, CiResult, SessionAssessment, assess
 from .reporting import (
     GROUPED_REPORT_SCHEMA,
+    PLAN_REPORT_SCHEMA,
     REPORT_SCHEMAS,
     SESSIONS_REPORT_SCHEMA,
     Report,
+    build_plan_report,
     build_report,
     report_error,
 )
@@ -118,6 +121,7 @@ __all__ = [
     "KNOWN_DEFECTS_SCHEMAS",
     "LIFECYCLE_SCHEMAS",
     "MISSING",
+    "PLAN_REPORT_SCHEMA",
     "PLAN_SCHEMA",
     "PROTOCOL_VERSIONS",
     "REGISTRY_SCHEMAS",
@@ -199,6 +203,7 @@ __all__ = [
     "Verdict",
     "assess",
     "build_plan",
+    "build_plan_report",
     "build_report",
     "canonicalize",
     "decide",

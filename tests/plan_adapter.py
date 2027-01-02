@@ -10,7 +10,8 @@ processes of one plan share the directory, which has `script.json`:
   one applies to all further processes.
 - `actions`: an object by the input octets of a request. `after` waits until all
   files with the listed names exist. `do` is then `crash`, `hang`, or `spin`
-  instead of an answer, which is an empty acceptance.
+  instead of an answer. `response` has the members of the answer, which is an empty
+  acceptance without it. `stderr` is written to standard error first.
 
 Each process writes its own files, so that no two processes share one:
 
@@ -68,6 +69,7 @@ def main() -> None:
         while not all((directory / name).exists() for name in action.get("after", ())):
             time.sleep(0.01)
         live()
+        sys.stderr.write(action.get("stderr", ""))
         do = action.get("do")
         if do == "crash":
             (directory / f"live-{number}").unlink()
@@ -78,10 +80,8 @@ def main() -> None:
             deadline = time.monotonic() + 60
             while time.monotonic() < deadline:
                 pass
-        write({
-            "type": "response", "id": request["id"], "status": "completed",
-            "observation": {"outcome": "accept", "elements": []},
-        })
+        accepted = {"status": "completed", "observation": {"outcome": "accept", "elements": []}}
+        write({"type": "response", "id": request["id"], **action.get("response", accepted)})
         (directory / f"answered-{octets}").touch()
     live()
     (directory / f"live-{number}").unlink()

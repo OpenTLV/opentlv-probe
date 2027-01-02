@@ -27,6 +27,7 @@ from opentlv_probe import (
     GROUPED_REPORT_SCHEMA,
     PROTOCOL_VERSIONS,
     GROUPED_REPORT_SCHEMA,
+    PLAN_REPORT_SCHEMA,
     REPORT_SCHEMAS,
     AdapterCommand,
     Applicability,
@@ -65,6 +66,7 @@ SCHEMA_FILE = SCHEMAS / "report-1.schema.json"
 SCHEMA_FILE_2 = SCHEMAS / "report-2.schema.json"
 SCHEMA_FILE_3 = SCHEMAS / "report-5.schema.json"
 SCHEMA_FILE_4 = SCHEMAS / "report-6.schema.json"
+PLAN_SCHEMA_FILE = SCHEMAS / "report-7.schema.json"
 DECLARATIONS_SCHEMA = files("opentlv_probe") / "declarations" / "schemas" / "known-defects-2.schema.json"
 KNOWN_DEFECTS_1 = "urn:opentlv:probe:schema:known-defects:2"
 DEMO = "urn:opentlv:corpus:standard:demo"
@@ -774,9 +776,9 @@ class SchemaTest(unittest.TestCase):
     def test_schemas_are_published_with_their_identities(self) -> None:
         self.assertEqual(
             REPORT_SCHEMAS,
-            (GROUPED_REPORT_SCHEMA, SESSIONS_REPORT_SCHEMA),
+            (GROUPED_REPORT_SCHEMA, SESSIONS_REPORT_SCHEMA, PLAN_REPORT_SCHEMA),
         )
-        published = (SCHEMA_FILE_3, SCHEMA_FILE_4)
+        published = (SCHEMA_FILE_3, SCHEMA_FILE_4, PLAN_SCHEMA_FILE)
         self.assertEqual(sorted(entry.name for entry in SCHEMAS.iterdir()), [file.name for file in published])
         for identity, file in zip(REPORT_SCHEMAS, published, strict=True):
             with self.subTest(identity):
@@ -787,7 +789,7 @@ class SchemaTest(unittest.TestCase):
                 self.assertEqual(schema["properties"]["schema"], {"const": identity})
 
     def test_schemas_are_self_contained_and_closed(self) -> None:
-        for file in (SCHEMA_FILE_3, SCHEMA_FILE_4):
+        for file in (SCHEMA_FILE_3, SCHEMA_FILE_4, PLAN_SCHEMA_FILE):
             with self.subTest(file.name):
                 self.assert_self_contained_and_closed(read_schema(file))
 

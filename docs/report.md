@@ -7,7 +7,8 @@ SPDX-License-Identifier: MIT
 
 Report versions 5 and 6 record the [known-defect declarations](#known-defect-declarations)
 and [request groups](#formats-and-requests) of an execution. Version 6 also records
-the [sessions of an execution](#sessions-of-an-execution). With this document and the
+the [sessions of an execution](#sessions-of-an-execution), and version 7 the
+[execution of a plan](#execution-of-a-plan). With this document and the
 [report schemas](#published-files), a consumer such as TestLab can validate
 and read a report without reading Probe source code.
 
@@ -28,6 +29,7 @@ interpreted as described in [RFC 2119].
 - [Formats and requests](#formats-and-requests)
 - [Known-defect declarations](#known-defect-declarations)
 - [Sessions of an execution](#sessions-of-an-execution)
+- [Execution of a plan](#execution-of-a-plan)
 - [Reproducibility](#reproducibility)
 - [Versioning and compatibility](#versioning-and-compatibility)
 
@@ -52,8 +54,9 @@ is invalid against its schema.
 | --- | --- |
 | Single adapter process | [Version 5](../src/opentlv_probe/report/schemas/report-5.schema.json) |
 | Isolation, continuation or resource controls | [Version 6](../src/opentlv_probe/report/schemas/report-6.schema.json) |
+| Execution plan, with `run-plan` | [Version 7](../src/opentlv_probe/report/schemas/report-7.schema.json) |
 
-Both reports record the complete request groups, the selected descriptors and the
+All reports record the complete request groups, the selected descriptors and the
 known-defect document when supplied. Each usable snapshot has a manifest of the
 raw file hashes in `corpus.files`. The SHA-256 of the UTF-8 canonical JSON object
 mapping each path to its hash is `corpus.snapshot.sha256`. A matching Git checkout
@@ -106,7 +109,7 @@ another:
 
 | Result | Member | Values | Scope |
 | --- | --- | --- | --- |
-| Execution status | `execution.status` | `completed`, `unsupported`, `not-applicable`, `bad-request`, `protocol-error`, `crashed`, `timeout`, `harness-error`, `not-run`, and in version 6 `resource-limit` | Check |
+| Execution status | `execution.status` | `completed`, `unsupported`, `not-applicable`, `bad-request`, `protocol-error`, `crashed`, `timeout`, `harness-error`, `not-run`, and from version 6 `resource-limit` | Check |
 | Conformance verdict | `verdict` | `pass`, `fail`, `not-applicable`, `unsupported`, `error` | Check |
 | Reason match | `reason_match` | `exact`, `ancestor`, `mismatch`, `unavailable`, or `null` | Check |
 | Finding disposition | `disposition` | `unresolved`, `known`, or `null` | Check |
@@ -208,7 +211,7 @@ Probe collects every condition that it finds, in this order, in
 | --- | --- |
 | `corpus-unusable` | The registry or the lifecycle log is invalid, so no case was executed |
 | `corpus-defect` | The collection has a Corpus defect |
-| `session-failed` | An adapter session did not complete, as its `session.status` records. In version 6, see [sessions of an execution](#sessions-of-an-execution) |
+| `session-failed` | An adapter session did not complete, as its `session.status` records. In version 6, see [sessions of an execution](#sessions-of-an-execution), and in version 7 [execution of a plan](#execution-of-a-plan) |
 | `execution-error` | A check has the verdict `error` |
 | `support-conflict` | A check has a support conflict |
 | `no-judged-checks` | An implementation has no judged check, or no adapter ran; this includes an empty selection and selections that are all unsupported or not applicable |
@@ -507,6 +510,55 @@ declaration.
 [offline report reader](report-reader.md#sessions-of-version-6-reportsession) also
 compares the sessions with the checks and with each other.
 
+## Execution of a plan
+
+`run-plan` runs the groups of an [execution plan](execution-plan.md) in separate adapter
+sessions, one after the other or several at the same time. Version 7 records it with one
+element of `implementations`, whose counts, groups, declaration outcomes, and checks cover
+all groups of the plan. Every planned check has exactly one record, in the order of check
+IDs, whatever the order in which the groups ended.
+
+Two kinds of groups are in this report: `groups` has the counts of each
+[format and request](#formats-and-requests), and `plan_groups` the sessions of each group
+of the plan.
+
+Version 7 has the members of version 6 with these changes:
+
+| Place | Change |
+| --- | --- |
+| The report | `plan` is new: the `path` as given, or `null` from the Python API; the `sha256` of the raw bytes; and `document`, the complete plan |
+| `implementations` | Always one element. `workers`, `stop`, and `plan_groups` are new, and `sessions` is removed |
+| `isolation` | Only the requested `mode` and `restart_budget`, which apply to each group |
+| `controls` | `cpu_time` and `memory` are the limits as decided before the first group |
+| `handshake` | The reference of all groups: the valid handshake of the first session of the first group |
+| `checks` | `plan_group`, the index of the group, is new. `session` is an index in the sessions of that group |
+
+`workers` is the bound that was given, not a number of adapters that Probe observed. `stop`
+has the `reason`, `finished`, `group-failed`, or `cancelled`, and its `detail`, as
+[running a plan](execution-plan.md#when-a-group-fails) specifies.
+
+`plan_groups` has one element for each group, in the order of `plan.document.groups`:
+
+| Member | Content |
+| --- | --- |
+| `stop` | The `reason` and `detail` of the [stop](adapter-isolation.md#transitions) of this group, or `null` when it was not started |
+| `interruption` | `cancelled` when the caller ended the group, `probe-failed` when a defect in Probe ended it, or `null` |
+| `restarts_used` | The restarts in this group |
+| `limits` | `cpu_time` and `memory` in effect for the group, in the form of `controls`, or `null` when it was not started |
+| `sessions` | The sessions of the group, in the form of [version 6](adapter-isolation.md#session-evidence) |
+
+After `probe-failed`, Probe does not know which of the remaining checks it sent. They are
+`harness-error` without a request, which no other report permits.
+
+The reason `session-failed` applies when the stop reason of the plan or of a group is not
+`finished`, a session did not complete, or a cleanup is `unconfirmed`. `no-judged-checks`
+is decided over all groups together.
+
+The report must agree with the plan that it contains. The
+[offline report reader](report-reader.md#plan-of-version-7-reportplan) checks this, and
+[run a recorded plan again](execution-plan.md#run-a-recorded-plan-again) describes what
+the report can and cannot reproduce.
+
 ## Reproducibility
 
 A report contains no time stamps and no durations, and Probe writes its
@@ -534,7 +586,8 @@ different runs are compared.
   report version. A consumer must check `schema` and reject an identity
   that it does not support.
 Use version 5 for single-session replay and comparison. Version 6 retains the
-individual process and resource evidence for inspection. Historical reports require
+individual process and resource evidence for inspection, and version 7 also the
+plan and its groups. Historical reports require
 the matching pinned tools listed in the [upgrade guide](release-scoped-upgrade.md).
 
 [RFC 2119]: https://www.rfc-editor.org/rfc/rfc2119

@@ -23,6 +23,7 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import Any
 
 from .layout import FORMAT
 from .model import Case, Check, State
@@ -182,6 +183,19 @@ def _unknown_filters(snapshot: Snapshot, policy: SelectionPolicy) -> tuple[tuple
             ("required capability", policy.required_capabilities, snapshot.capabilities),
         )
         for value in sorted(values - known)
+    )
+
+
+def planned_policy(filters: dict[str, Any]) -> SelectionPolicy:
+    """Return the policy that the member `selection` of an execution plan records."""
+    return SelectionPolicy.of(
+        filters["cases"],
+        filters["include_deprecated"],
+        (tuple(descriptor) for descriptor in filters["requests"]),
+        formats=filters["formats"],
+        rules=filters["rules"],
+        tags=filters["tags"],
+        required_capabilities=filters["required_capabilities"],
     )
 
 

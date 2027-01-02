@@ -437,7 +437,8 @@ With other inputs:
   [sessions or limits](adapter-isolation.md#options): `preflight` and `replay` exit
   with 1 and start no adapter. `replay` has none of these options. The
   [additions for version 6](adapter-isolation.md#replay-and-comparison) need a new
-  version of the replay record.
+  version of the replay record. Version 7 is refused in the same way. The plan in such a
+  report can [run again](execution-plan.md#run-a-recorded-plan-again).
 - **Replay record.** Any change to its members or values needs a new version of
   its schema identity.
 

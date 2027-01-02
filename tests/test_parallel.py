@@ -42,16 +42,19 @@ from opentlv_probe import (
     SessionStatus,
     StopReason,
     build_plan,
+    build_plan_report,
     execute_plan,
     execute_sessions,
     isolation,
     load_snapshot,
     parallel,
     plan_text,
+    report_error,
     resolve_limits,
     select,
     session,
 )
+from opentlv_probe.reader import read_report
 
 ADAPTER = Path(__file__).resolve().parent / "plan_adapter.py"
 COMPLETED, CRASHED = ExecutionStatus.COMPLETED, ExecutionStatus.CRASHED
@@ -132,6 +135,18 @@ class PlanExecutionTest(unittest.TestCase):
             else:
                 self.assertIn(execution.status, (NOT_RUN, NOT_APPLICABLE, HARNESS_ERROR))
         self.assertNoneAlive()
+        self.assertReported(result)
+
+    def assertReported(self, result: PlanExecution) -> None:
+        """Every outcome of a plan has a valid report with each check once, and only a complete one can succeed."""
+        report = build_plan_report(self.snapshot, result)
+        self.assertIsNone(report_error(report.document))
+        saved = read_report(report.to_json().encode())
+        self.assertEqual([str(item) for item in saved.diagnostics], [])
+        (recorded,) = json.loads(report.to_json())["implementations"]
+        found = [(item["check_id"], item["execution"]["status"]) for item in recorded["checks"]]
+        self.assertEqual(found, [(item.check.check_id, item.status) for item in result.executions])
+        self.assertEqual("session-failed" in report.reasons, not result.complete)
 
     def assertNoneAlive(self) -> None:
         for file in self.directory.glob("process-*"):

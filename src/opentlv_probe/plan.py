@@ -24,7 +24,7 @@ from typing import Any
 from .canonical import DIGEST_PREFIX, canonicalize
 from .model import Check
 from .reader import Diagnostic
-from .selection import Selection, SelectionPolicy, select
+from .selection import Selection, SelectionPolicy, planned_policy, select
 from .snapshot import Snapshot
 from .workload import SavedDocument, read_document
 
@@ -127,19 +127,7 @@ def verify_plan(plan: SavedDocument, snapshot: Snapshot) -> PlanVerification:
     if corpus["sha256"] != snapshot.inputs.content:
         message = f"the supplied snapshot has the digest {snapshot.inputs.content}"
         found.append(Diagnostic("plan.snapshot", message, "/corpus/sha256"))
-    filters = document["selection"]
-    selection = select(
-        snapshot,
-        SelectionPolicy.of(
-            filters["cases"],
-            filters["include_deprecated"],
-            (tuple(descriptor) for descriptor in filters["requests"]),
-            formats=filters["formats"],
-            rules=filters["rules"],
-            tags=filters["tags"],
-            required_capabilities=filters["required_capabilities"],
-        ),
-    )
+    selection = select(snapshot, planned_policy(document["selection"]))
     found.extend(
         Diagnostic("plan.filter", f"the supplied snapshot has no {name}", "/selection") for name in _unknown(selection)
     )

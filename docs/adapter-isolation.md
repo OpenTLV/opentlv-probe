@@ -564,7 +564,9 @@ This section describes the current code. Apart from the names that
   offline reader applies the same function to the recorded sessions.
 - `parallel.execute_plan` runs each [group of a plan](execution-plan.md#run-a-plan)
   with the same code. It gives all groups one reference handshake and the same
-  resource controls, and can cancel their sessions.
+  resource controls, and can cancel their sessions. `run-plan` uses it, and
+  `build_plan_report` writes its result as
+  [report version 7](report.md#execution-of-a-plan).
 - `build_report` writes the result of `execute_sessions` only as version 6, and the
   result of `execute` only as version 5.
 - `run` uses `execute_sessions` for version 6. For version 5, `run` and

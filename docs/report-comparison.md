@@ -593,7 +593,8 @@ same peer artifact.
 - **New report versions.** Until this document specifies a version, its reports
   cannot be compared, even when the reader accepts them. This applies to version
   6: the [additions for version 6](adapter-isolation.md#replay-and-comparison) need
-  a new version of the artifact.
+  a new version of the artifact. Version 7, the
+  [execution of a plan](report.md#execution-of-a-plan), cannot be compared either.
 
 [#49]: https://github.com/OpenTLV/opentlv-probe/issues/49
 [#76]: https://github.com/OpenTLV/opentlv-probe/issues/76

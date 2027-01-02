@@ -11,7 +11,8 @@ the reason match, the finding disposition, and, for the whole report, the
 CI result. `docs/report.md` specifies the report.
 
 Version 5 records the Corpus snapshot, selected requests and group totals.
-Version 6 also records isolated or restarted sessions.
+Version 6 also records isolated or restarted sessions. Version 7, which
+`build_plan_report` builds, records the groups of an execution plan.
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ import json
 import math
 import platform
 import sys
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from importlib.metadata import PackageNotFoundError, version
@@ -41,10 +42,11 @@ from .isolation import ExecutionResult, SessionEvidence
 from .known_defects import KnownDefect, KnownDefects
 from .model import Collection, Defect
 from .paths import OutsideSnapshot, snapshot_path
-from .policy import CheckResult, CiReason, CiResult, SessionAssessment, assess
+from .plan_execution import GroupExecution, PlanExecution
+from .policy import Assessment, CheckResult, CiReason, CiResult, SessionAssessment, assess
 from .resources import LimitControl, ResourceControls
 from .schemas import shorten
-from .selection import Selection, SelectionPolicy, recorded_policy
+from .selection import Selection, SelectionPolicy, planned_policy, recorded_policy, select
 from .session import ExecutionControls, ExecutionStatus, StreamCapture
 from .snapshot import LOG_PATHS, REGISTRY_PATH, Snapshot
 from .strictjson import JsonValue
@@ -55,7 +57,10 @@ GROUPED_REPORT_SCHEMA = "urn:opentlv:probe:schema:report:5"
 SESSIONS_REPORT_SCHEMA = "urn:opentlv:probe:schema:report:6"
 """The schema identity of a report with the evidence of several sessions of one test execution."""
 
-REPORT_SCHEMAS = (GROUPED_REPORT_SCHEMA, SESSIONS_REPORT_SCHEMA)
+PLAN_REPORT_SCHEMA = "urn:opentlv:probe:schema:report:7"
+"""The schema identity of a report with the evidence of each group of an execution plan."""
+
+REPORT_SCHEMAS = (GROUPED_REPORT_SCHEMA, SESSIONS_REPORT_SCHEMA, PLAN_REPORT_SCHEMA)
 """The schema identities of the reports that Probe writes, in version order."""
 
 _SCHEMAS = files("opentlv_probe") / "report" / "schemas"
@@ -210,7 +215,7 @@ def reference_errors(document: dict[str, Any]) -> Iterator[tuple[tuple[str | int
 def check_counts(checks: Sequence[dict[str, Any]], sessions: bool = False) -> dict[str, int]:
     """Count recorded checks, with every count that a report version has.
 
-    `sessions` adds the count that only version 6 has.
+    `sessions` adds the count that version 5 does not have.
     """
     verdicts = [Verdict(check["verdict"]) for check in checks]
     dispositions = [check["disposition"] for check in checks]
@@ -261,9 +266,7 @@ def group_errors(document: dict[str, Any]) -> Iterator[tuple[tuple[str | int, ..
     A total is compared only with groups that
     agree with their checks, so that one wrong group is reported once.
     """
-    if document["schema"] not in (GROUPED_REPORT_SCHEMA, SESSIONS_REPORT_SCHEMA):
-        return
-    sessions = document["schema"] == SESSIONS_REPORT_SCHEMA
+    sessions = document["schema"] != GROUPED_REPORT_SCHEMA
     for number, implementation in enumerate(document["implementations"]):
         base = ("implementations", number)
         groups = implementation["groups"]
@@ -456,12 +459,12 @@ def _groups(assessed: SessionAssessment, checks: Sequence[dict[str, Any]]) -> li
             "counts": counts,
         }
         for (ref, rules, operation, strictness, view), counts in _by_combination(
-            list(zip(keys, checks, strict=True)), isinstance(assessed.session, ExecutionResult)
+            list(zip(keys, checks, strict=True)), not isinstance(assessed.session, SessionResult)
         ).items()
     ]
 
 
-def _protocol(session: SessionResult | ExecutionResult) -> dict[str, JsonValue]:
+def _protocol(session: SessionResult | ExecutionResult | PlanExecution) -> dict[str, JsonValue]:
     return {
         "offered": list(session.offered_versions),
         "selected": session.handshake.version if session.handshake else None,
@@ -499,6 +502,47 @@ def _sessions(execution: ExecutionResult) -> dict[str, JsonValue]:
     }
 
 
+def _plan_execution(execution: PlanExecution) -> dict[str, JsonValue]:
+    """Return the members of an implementation that apply to all groups of a plan."""
+    return {
+        "isolation": {
+            "mode": execution.isolation.mode.value,
+            "restart_budget": execution.isolation.restart_budget,
+        },
+        "workers": execution.workers,
+        "stop": {"reason": execution.stop.value, "detail": execution.detail},
+        "protocol": _protocol(execution),
+        "containment": execution.containment,
+        "controls": {**controls_record(execution.controls), **_resources_record(execution.resources)},
+    }
+
+
+def _plan_group(group: GroupExecution) -> dict[str, JsonValue]:
+    """Return the record of one group of a plan, without its checks."""
+    result = group.result
+    if result is None:
+        return {"stop": None, "interruption": None, "restarts_used": 0, "limits": None, "sessions": []}
+    return {
+        "stop": {"reason": result.stop.value, "detail": result.detail},
+        "interruption": "probe-failed" if result.failed else "cancelled" if result.cancelled else None,
+        "restarts_used": result.restarts_used,
+        "limits": _resources_record(result.resources),
+        "sessions": [_evidence(item) for item in result.sessions],
+    }
+
+
+def _plan_members(execution: PlanExecution) -> list[dict[str, JsonValue]]:
+    """Return the group and the session of each check, in the order of `PlanExecution.executions`."""
+    found: dict[str, dict[str, JsonValue]] = {}
+    for number, group in enumerate(execution.groups):
+        indexes: Iterable[int | None] = (None for _ in group.executions)
+        if group.result is not None:
+            indexes = group.result.session_indexes
+        for item, index in zip(group.executions, indexes, strict=True):
+            found[item.check.check_id] = {"plan_group": number, "session": index}
+    return [found[item.check.check_id] for item in execution.executions]
+
+
 def _evidence(session: SessionEvidence) -> dict[str, JsonValue]:
     """Return the record of one session of a test execution."""
     return {
@@ -523,12 +567,15 @@ def _implementation(
 ) -> tuple[dict[str, JsonValue], list[dict[str, Any]]]:
     """Return the record of a session, or of all sessions of a test execution, and its groups."""
     session = assessed.session
-    # Only version 6 has a list of sessions, and records which of them sent each check.
+    # Versions 6 and 7 have lists of sessions, and record which of them sent each check.
     members: list[dict[str, JsonValue]] = [{} for _ in assessed.checks]
     sessions: dict[str, JsonValue] = {}
     if isinstance(session, ExecutionResult):
         members = [{"session": index} for index in session.session_indexes]
         sessions["sessions"] = [_evidence(item) for item in session.sessions]
+    elif isinstance(session, PlanExecution):
+        members = _plan_members(session)
+        sessions["plan_groups"] = [_plan_group(group) for group in session.groups]
     checks = [
         _check(item, snapshot, indexes, member)
         for item, member in zip(assessed.checks, members, strict=True)
@@ -537,6 +584,10 @@ def _implementation(
     groups = _groups(assessed, checks)
     handshake = session.handshake
     command = session.command
+    if isinstance(session, PlanExecution):
+        common = _plan_execution(session)
+    else:
+        common = _sessions(session) if isinstance(session, ExecutionResult) else _session(session)
     document: dict[str, JsonValue] = {
         "adapter": identity_record(handshake.adapter if handshake else None),
         "implementation": identity_record(handshake.implementation if handshake else None),
@@ -546,7 +597,7 @@ def _implementation(
             "environment": "inherited" if command.environment is None else "replaced",
             "working_directory": command.working_directory,
         },
-        **(_sessions(session) if isinstance(session, ExecutionResult) else _session(session)),
+        **common,
         "handshake": handshake.record if handshake else None,
         **sessions,
         "counts": counts,
@@ -600,6 +651,63 @@ def build_report(
     schema = SESSIONS_REPORT_SCHEMA if report_version == 6 else GROUPED_REPORT_SCHEMA
     declarations = known_defects.declarations if known_defects is not None else ()
     assessment = assess(snapshot, selection, sessions, declarations)
+    return _report(
+        schema, {}, snapshot, policy, selection, assessment, corpus_path, command, known_defects, known_defects_path
+    )
+
+
+def build_plan_report(
+    snapshot: Snapshot,
+    execution: PlanExecution,
+    *,
+    corpus_path: str | None = None,
+    plan_path: str | None = None,
+    command: Sequence[str] | None = None,
+    known_defects: KnownDefects | None = None,
+    known_defects_path: str | None = None,
+) -> Report:
+    """Evaluate the execution of a plan over all of its groups, and build its report of version 7.
+
+    `snapshot` is the one with which `execute_plan` verified the plan; any
+    other raises `ValueError`. The paths and `command` are reproduction
+    information, as in `build_report`.
+    """
+    plan = execution.plan
+    if snapshot.inputs is None or snapshot.inputs.content != plan["corpus"]["sha256"]:
+        raise ValueError("the plan was not executed with this snapshot")
+    policy = planned_policy(plan["selection"])
+    selection = select(snapshot, policy)
+    declarations = known_defects.declarations if known_defects is not None else ()
+    assessment = assess(snapshot, selection, (execution,), declarations)
+    members: dict[str, JsonValue] = {"plan": {"path": plan_path, "sha256": execution.plan_sha256, "document": plan}}
+    return _report(
+        PLAN_REPORT_SCHEMA,
+        members,
+        snapshot,
+        policy,
+        selection,
+        assessment,
+        corpus_path,
+        command,
+        known_defects,
+        known_defects_path,
+    )
+
+
+def _report(
+    schema: str,
+    members: dict[str, JsonValue],
+    snapshot: Snapshot,
+    policy: SelectionPolicy,
+    selection: Selection | None,
+    assessment: Assessment,
+    corpus_path: str | None,
+    command: Sequence[str] | None,
+    known_defects: KnownDefects | None,
+    known_defects_path: str | None,
+) -> Report:
+    """Build the document of an assessed execution. `members` are those that only `schema` has."""
+    declarations = known_defects.declarations if known_defects is not None else ()
     indexes = {declaration.key: index for index, declaration in enumerate(declarations)}
     selected = len(selection.checks) if selection is not None else 0
     recorded = recorded_policy(policy, selection)
@@ -628,6 +736,7 @@ def build_report(
             ] if snapshot.inputs else [file_record(snapshot, REGISTRY_PATH), file_record(snapshot, LOG_PATHS[snapshot.collection])],
             "defects": [_defect(defect) for defect in snapshot.defects],
         },
+        **members,
         "selection": {
             "cases": sorted(recorded.case_ids),
             "include_deprecated": recorded.include_deprecated,

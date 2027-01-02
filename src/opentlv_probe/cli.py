@@ -58,6 +58,17 @@ writes. With `--json`, `plan` writes the plan instead. Their exit codes:
 - 2: command-line misuse, as for `select`, including groups that do not have
   every selected check exactly once, and a plan that cannot be read.
 
+`opentlv-probe run-plan` verifies a saved plan in the same way and runs its
+groups with the adapter command after `--`, each in sessions of its own and at
+most `--workers` at the same time. It evaluates all groups together and writes
+one report of version 7, which contains the plan. Ctrl+C ends the adapters, and
+the report then accounts for the checks that did not run. Its exit codes:
+
+- 0, 1, and 3: as for `run`. A plan that is invalid or not verified gives 1
+  too, starts no adapter, and writes no report.
+- 2: command-line misuse, as for `run`, including a plan that cannot be read
+  and a report that would replace the plan.
+
 `opentlv-probe validate` and `opentlv-probe inspect` read a saved report
 offline, without a snapshot or an adapter, and never change it. `validate`
 writes one line for a valid report, and `inspect` a view of the run or,
@@ -150,8 +161,11 @@ import json
 import math
 import os
 import re
+import signal
 import sys
-from collections.abc import Callable, Sequence
+import threading
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from importlib.metadata import version
 from pathlib import Path
 from typing import Any, TextIO, cast
@@ -161,9 +175,10 @@ from .compare import ComparisonInput, NotComparable, compare_baseline, compare_p
 from .energy import read_calibration
 from .energy_compare import EnergyInput, compare_energy, energy_comparison_text
 from .execution import SessionResult, execute
-from .isolation import ExecutionResult, Isolation, IsolationMode, StopReason, execute_sessions
+from .isolation import ExecutionResult, Isolation, IsolationMode, SessionEvidence, StopReason, execute_sessions
 from .known_defects import InvalidKnownDefects, KnownDefects, load_known_defects
 from .model import Collection
+from .parallel import PlanRefused, execute_plan
 from .performance import read_measurement
 from .performance_compare import (
     ContradictorySide,
@@ -172,11 +187,12 @@ from .performance_compare import (
     performance_comparison_text,
 )
 from .plan import PlanVerification, build_plan, plan_text, read_plan, verify_plan
+from .plan_execution import PlanExecution
 from .provenance import REPLAYABLE_SCHEMAS, ItemState, preflight
-from .reader import SavedReport, json_text, read_report
+from .reader import Diagnostic, SavedReport, json_text, read_report
 from .replay import Comparison, Replay, record, record_error, replay
-from .reporting import Report, build_report, report_error
-from .resources import LimitState, ResourceLimits
+from .reporting import Report, build_plan_report, build_report, report_error
+from .resources import LimitState, ResourceControls, ResourceLimits
 from .selection import Selection, SelectionPolicy, select
 from .session import AdapterCommand, Cleanup, ExecutionControls, SessionStatus
 from .snapshot import Snapshot, SnapshotNotFound, is_case_id, load_snapshot
@@ -218,6 +234,11 @@ def _seconds(text: str) -> float:
     if not math.isfinite(value) or value <= 0:
         raise argparse.ArgumentTypeError(f"{text!r} is not a positive number of seconds")
     return value
+
+
+def _workers(value: int) -> None:
+    if value < 1:
+        raise ValueError("there must be at least one worker")
 
 
 def _whole(settings: Callable[[int], object]) -> Callable[[str], int]:
@@ -304,14 +325,15 @@ def _add_timeouts(parser: argparse.ArgumentParser) -> None:
         )
 
 
-def _add_isolation(parser: argparse.ArgumentParser) -> None:
-    # Without a default, so that each option selects report version 6 also with its default value.
+def _add_isolation(parser: argparse.ArgumentParser, scope: str, note: str = "") -> None:
+    """Add the options for sessions and limits. `scope` is what the restart budget applies to."""
+    # Without a default, so that each option selects report version 6 of `run` also with its default value.
     parser.add_argument(
         "--isolation",
         choices=[mode.value for mode in IsolationMode],
         help=(
-            "check: run each check in a session of its own; none: run all checks in one session (default: none). "
-            "The checks must not depend on each other. This option and the four after it select report version 6"
+            f"check: run each check in a session of its own; none: run all checks of {scope} in one session "
+            f"(default: none). The checks must not depend on each other{note}"
         ),
     )
     parser.add_argument(
@@ -320,7 +342,7 @@ def _add_isolation(parser: argparse.ArgumentParser) -> None:
         metavar="N",
         help=(
             "after a failed session, continue with the checks that were not sent in a new session, at most N times "
-            "(default: 0). A check that was sent is never repeated, and the exit code stays 1"
+            f"in {scope} (default: 0). A check that was sent is never repeated, and the exit code stays 1"
         ),
     )
     parser.add_argument(
@@ -394,7 +416,7 @@ def _parser() -> argparse.ArgumentParser:
         ),
     )
     _add_timeouts(run_parser)
-    _add_isolation(run_parser)
+    _add_isolation(run_parser, "the run", ". This option and the four after it select report version 6")
     run_parser.add_argument(
         "adapter",
         nargs="+",
@@ -458,16 +480,49 @@ def _parser() -> argparse.ArgumentParser:
     verify_parser.add_argument("plan", metavar="PLAN", help="the saved plan; it is only read")
     _add_corpus(verify_parser)
 
+    # `main` separates the adapter command, as for `replay`.
+    run_plan_parser = commands.add_parser(
+        "run-plan",
+        help="verify a saved execution plan, run its groups, and write the report",
+        usage=(
+            "%(prog)s PLAN --corpus DIR --report FILE [--workers N] [--known-defects FILE] [OPTION ...] "
+            "-- ADAPTER [ARGUMENT ...]"
+        ),
+        description=(
+            "Verify a saved execution plan like verify-plan, run each of its groups in sessions of its own with the "
+            "adapter that follows --, evaluate all groups together, and write one JSON report of version 7. The exit "
+            "code is the CI result: 0 success, 1 failed execution, insufficient evidence, outdated required "
+            "declarations, or a plan that is not verified, 2 misuse, 3 unresolved conformance mismatch."
+        ),
+    )
+    run_plan_parser.add_argument("plan", metavar="PLAN", help="the saved plan; it is only read")
+    _add_corpus(run_plan_parser)
+    run_plan_parser.add_argument(
+        "--report", required=True, metavar="FILE", help="file to write the JSON report to; - for standard output"
+    )
+    run_plan_parser.add_argument(
+        "--workers",
+        type=_whole(_workers),
+        default=1,
+        metavar="N",
+        help="run at most N groups, and so N adapters, at the same time (default: 1, one after the other)",
+    )
+    run_plan_parser.add_argument(
+        "--known-defects", metavar="FILE", help="known-defect declarations to apply, as for run"
+    )
+    _add_timeouts(run_plan_parser)
+    _add_isolation(run_plan_parser, "each group")
+
     for name, summary, description in (
         (
             "validate",
             "check that a saved report is valid and consistent",
-            "Read a saved report of version 5 or 6 offline and check its schema and its consistency.",
+            "Read a saved report of version 5, 6, or 7 offline and check its schema and its consistency.",
         ),
         (
             "inspect",
             "show a saved report, or one of its checks",
-            "Read and validate a saved report of version 5 or 6 offline, and show the run or one check.",
+            "Read and validate a saved report of version 5, 6, or 7 offline, and show the run or one check.",
         ),
     ):
         reader_parser = commands.add_parser(
@@ -722,10 +777,28 @@ def _plan(arguments: argparse.Namespace, out: TextIO, err: TextIO) -> int:
 _SHOWN_DIAGNOSTICS = 20
 
 
-def _verify_plan(arguments: argparse.Namespace, out: TextIO, err: TextIO) -> int:
-    code, plan = _read_companion(arguments.plan, "plan", read_plan, err)
+def _print_refused(name: str, found: Sequence[Diagnostic], err: TextIO) -> None:
+    for diagnostic in found[:_SHOWN_DIAGNOSTICS]:
+        print(f"{name}: {diagnostic}", file=err)
+    if len(found) > _SHOWN_DIAGNOSTICS:
+        print(f"{name}: {len(found) - _SHOWN_DIAGNOSTICS} more", file=err)
+    print("plan: not verified", file=err)
+
+
+def _plan_inputs(
+    arguments: argparse.Namespace, err: TextIO
+) -> tuple[int, bytes, SavedDocument | None, Snapshot | None]:
+    """Read a saved plan and load its collection. Return an exit code, its bytes, and both if the plan is valid."""
+    data = b""
+
+    def read(given: bytes) -> SavedDocument:
+        nonlocal data
+        data = given
+        return read_plan(given)
+
+    code, plan = _read_companion(arguments.plan, "plan", read, err)
     if code == EXIT_USAGE:
-        return code
+        return code, data, None, None
     collection = Collection.CONFORMANCE
     if plan is not None and plan.document is not None:
         collection = Collection(plan.document["corpus"]["collection"])
@@ -734,19 +807,21 @@ def _verify_plan(arguments: argparse.Namespace, out: TextIO, err: TextIO) -> int
         snapshot = load_snapshot(arguments.corpus, collection)
     except SnapshotNotFound as error:
         print(f"{PROGRAM}: error: {error}", file=err)
-        return EXIT_USAGE
-    if plan is None or plan.document is None:
-        return EXIT_FAILURE
+        return EXIT_USAGE, data, None, None
+    if plan is None:
+        return EXIT_FAILURE, data, None, None
     for defect in snapshot.defects:
         print(f"defect: {defect.path}: {defect.code}: {defect.message}", file=err)
+    return EXIT_SUCCESS, data, plan, snapshot
+
+
+def _verify_plan(arguments: argparse.Namespace, out: TextIO, err: TextIO) -> int:
+    code, _, plan, snapshot = _plan_inputs(arguments, err)
+    if plan is None or plan.document is None or snapshot is None:
+        return code
     verification = verify_plan(plan, snapshot)
-    found = verification.diagnostics
-    if found:
-        for diagnostic in found[:_SHOWN_DIAGNOSTICS]:
-            print(f"{arguments.plan}: {diagnostic}", file=err)
-        if len(found) > _SHOWN_DIAGNOSTICS:
-            print(f"{arguments.plan}: {len(found) - _SHOWN_DIAGNOSTICS} more", file=err)
-        print("plan: not verified", file=err)
+    if verification.diagnostics:
+        _print_refused(arguments.plan, verification.diagnostics, err)
         return EXIT_FAILURE
     return EXIT_SUCCESS if _print_plan(plan.document, verification, out, err) else EXIT_FAILURE
 
@@ -856,9 +931,7 @@ def _sessions_settings(arguments: argparse.Namespace) -> tuple[Isolation, Resour
 
     Raises `ValueError` for options that contradict each other.
     """
-    limits = (arguments.cpu_time_limit, arguments.memory_limit)
-    if arguments.best_effort_limits and limits == (None, None):
-        raise ValueError("--best-effort-limits needs --cpu-time-limit or --memory-limit")
+    isolation, resources = _sessions_options(arguments)
     values = {
         "--isolation": arguments.isolation,
         "--restart-budget": arguments.restart_budget,
@@ -870,30 +943,70 @@ def _sessions_settings(arguments: argparse.Namespace) -> tuple[Isolation, Resour
         raise ValueError(f"{given[0]} needs report version 6, so it cannot be used with --report-version 5")
     if not given and arguments.report_version != 6:
         return None
+    return isolation, resources
+
+
+def _sessions_options(arguments: argparse.Namespace) -> tuple[Isolation, ResourceLimits]:
+    """Return the isolation and the limits. Raise `ValueError` for options that contradict each other."""
+    limits = (arguments.cpu_time_limit, arguments.memory_limit)
+    if arguments.best_effort_limits and limits == (None, None):
+        raise ValueError("--best-effort-limits needs --cpu-time-limit or --memory-limit")
     isolation = Isolation(IsolationMode(arguments.isolation or IsolationMode.NONE), arguments.restart_budget or 0)
     return isolation, ResourceLimits(*limits, required=not arguments.best_effort_limits)
 
 
-def _print_execution(execution: ExecutionResult, err: TextIO) -> None:
-    """Show limits without effect, the number of sessions, what went wrong in each, and why there is no other."""
-    stopped = execution.stop is StopReason.CONTROL_UNAVAILABLE
-    for name, control in (("CPU time", execution.resources.cpu_time), ("memory", execution.resources.memory)):
+def _print_limits(resources: ResourceControls, stopped: bool, err: TextIO) -> None:
+    for name, control in (("CPU time", resources.cpu_time), ("memory", resources.memory)):
         if control is not None and control.state is LimitState.UNAVAILABLE:
             effect = "the adapter did not run" if stopped else "the adapter ran without it"
             print(f"limit: the {name} limit is unavailable, so {effect}: {control.detail}", file=err)
+
+
+def _print_sessions(sessions: Sequence[SessionEvidence], err: TextIO, group: str = "") -> None:
+    """Show what went wrong in each session. `group` comes before the number of the session."""
+    for index, session in enumerate(sessions):
+        name = f"{group}session {index}"
+        if session.status is not SessionStatus.COMPLETED:
+            print(f"{name}: {session.status}: {session.detail}", file=err)
+        if session.limit_events:
+            print(f"{name}: limit reached: {', '.join(session.limit_events)}", file=err)
+        if session.cleanup is Cleanup.UNCONFIRMED:
+            print(f"{name}: the cleanup of its processes is not confirmed", file=err)
+
+
+def _print_execution(execution: ExecutionResult, err: TextIO) -> None:
+    """Show limits without effect, the number of sessions, what went wrong in each, and why there is no other."""
+    _print_limits(execution.resources, execution.stop is StopReason.CONTROL_UNAVAILABLE, err)
     isolation = execution.isolation
     print(
         f"sessions: {_count(len(execution.sessions), 'session')}, isolation {isolation.mode}, "
         f"{execution.restarts_used} of {_count(isolation.restart_budget, 'restart')} used",
         file=err,
     )
-    for index, session in enumerate(execution.sessions):
-        if session.status is not SessionStatus.COMPLETED:
-            print(f"session {index}: {session.status}: {session.detail}", file=err)
-        if session.limit_events:
-            print(f"session {index}: limit reached: {', '.join(session.limit_events)}", file=err)
-        if session.cleanup is Cleanup.UNCONFIRMED:
-            print(f"session {index}: the cleanup of its processes is not confirmed", file=err)
+    _print_sessions(execution.sessions, err)
+    print(f"stop: {execution.stop}" + (f": {execution.detail}" if execution.detail else ""), file=err)
+
+
+def _print_plan_execution(execution: PlanExecution, err: TextIO) -> None:
+    """Show the plan, limits without effect, what went wrong in each group, and why no other group started."""
+    results = [group.result for group in execution.groups]
+    started = [result for result in results if result is not None]
+    unavailable = next((result for result in started if result.stop is StopReason.CONTROL_UNAVAILABLE), None)
+    _print_limits(
+        execution.resources if unavailable is None else unavailable.resources, unavailable is not None, err
+    )
+    print(
+        f"plan: {execution.plan_digest}: started {len(started)} of {_count(len(results), 'group')} in "
+        f"{_count(sum(len(result.sessions) for result in started), 'session')}, "
+        f"at most {_count(execution.workers, 'worker')}, isolation {execution.isolation.mode}",
+        file=err,
+    )
+    for number, result in enumerate(results):
+        if result is None:
+            continue
+        _print_sessions(result.sessions, err, f"group {number}: ")
+        if result.stop is not StopReason.FINISHED:
+            print(f"group {number}: stop: {result.stop}: {result.detail}", file=err)
     print(f"stop: {execution.stop}" + (f": {execution.detail}" if execution.detail else ""), file=err)
 
 
@@ -973,22 +1086,86 @@ def _run(arguments: argparse.Namespace, argv: Sequence[str], out: TextIO, err: T
         known_defects_path=arguments.known_defects,
         report_version=arguments.report_version if settings is None else 6,
     )
+    return _finish_run(report, report_path, known_defects is not None, out, err)
+
+
+def _finish_run(report: Report, path: Path | None, known_defects: bool, out: TextIO, err: TextIO) -> int:
+    """Write the report of a run and its summary. Return the exit code of the command."""
     text = _report_text(report, err)
     if text is None:
         return EXIT_FAILURE
     try:
-        if report_path is None:
+        if path is None:
             out.write(text)
             out.flush()
         else:
-            report_path.write_bytes(text.encode("utf-8"))
+            path.write_bytes(text.encode("utf-8"))
     except OSError as error:
         print(f"{PROGRAM}: error: cannot write the report: {error}", file=err)
         return EXIT_FAILURE
 
-    _print_report(report, known_defects is not None, err)
+    _print_report(report, known_defects, err)
     print(_result_line(report.result, report.exit_code, report.reasons), file=err)
     return report.exit_code
+
+
+@contextmanager
+def _cancel_on_interrupt() -> Iterator[threading.Event]:
+    """Yield an event that the first Ctrl+C sets. A second one raises `KeyboardInterrupt` as usual."""
+    cancel = threading.Event()
+
+    def handle(number: int, frame: Any) -> None:
+        if cancel.is_set():
+            raise KeyboardInterrupt
+        cancel.set()
+
+    if threading.current_thread() is not threading.main_thread():
+        yield cancel  # Only the main thread can change what a signal does.
+        return
+    previous = signal.signal(signal.SIGINT, handle)
+    try:
+        yield cancel
+    finally:
+        signal.signal(signal.SIGINT, signal.SIG_DFL if previous is None else previous)
+
+
+def _run_plan(arguments: argparse.Namespace, argv: Sequence[str], out: TextIO, err: TextIO) -> int:
+    try:
+        if not arguments.adapter:
+            raise ValueError("run-plan needs the adapter command after --")
+        isolation, limits = _sessions_options(arguments)
+        (report_path,) = _output_paths(
+            ((arguments.report, "report"),),
+            ((arguments.plan, "plan"), (arguments.known_defects, "known-defect document")),
+        )
+        known_defects = None if arguments.known_defects is None else _known_defects(arguments.known_defects)
+    except ValueError as error:
+        print(f"{PROGRAM}: error: {error}", file=err)
+        return EXIT_USAGE
+    code, data, _, snapshot = _plan_inputs(arguments, err)
+    if snapshot is None:
+        return code
+
+    command, controls = _adapter(arguments)
+    try:
+        with _cancel_on_interrupt() as cancel:
+            execution = execute_plan(
+                command, snapshot, data, controls, isolation, limits, workers=arguments.workers, cancel=cancel
+            )
+    except PlanRefused as error:
+        _print_refused(arguments.plan, error.diagnostics, err)
+        return EXIT_FAILURE
+    _print_plan_execution(execution, err)
+    report = build_plan_report(
+        snapshot,
+        execution,
+        corpus_path=arguments.corpus,
+        plan_path=arguments.plan,
+        command=[PROGRAM, *argv],
+        known_defects=known_defects,
+        known_defects_path=arguments.known_defects,
+    )
+    return _finish_run(report, report_path, known_defects is not None, out, err)
 
 
 def _write_text(text: str, out: TextIO | None) -> None:
@@ -1442,7 +1619,7 @@ def main(argv: Sequence[str] | None = None, out: TextIO | None = None, err: Text
     err = err if err is not None else sys.stderr
     arguments_list = list(sys.argv[1:] if argv is None else argv)
     own, adapter = arguments_list, []
-    if arguments_list[:1] == ["replay"] and "--" in arguments_list:
+    if arguments_list[:1] in (["replay"], ["run-plan"]) and "--" in arguments_list:
         end = arguments_list.index("--")
         own, adapter = arguments_list[:end], arguments_list[end + 1 :]
     parser = _parser()
@@ -1473,6 +1650,9 @@ def main(argv: Sequence[str] | None = None, out: TextIO | None = None, err: Text
     if arguments.command == "replay":
         arguments.adapter = adapter
         return _replay(arguments, arguments_list, out, err)
+    if arguments.command == "run-plan":
+        arguments.adapter = adapter
+        return _run_plan(arguments, arguments_list, out, err)
     if arguments.command == "compare":
         return _compare(arguments, out, err)
     if arguments.command == "energy":

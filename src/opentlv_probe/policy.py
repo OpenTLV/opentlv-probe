@@ -39,6 +39,7 @@ from .evaluation import Disposition, Evaluation, Verdict, evaluate
 from .execution import CheckExecution, SessionResult
 from .isolation import ExecutionResult
 from .known_defects import DeclarationMatch, DeclarationOutcome, KnownDefect, match_evaluated, require_unique
+from .plan_execution import PlanExecution
 from .selection import Selection
 from .session import SessionStatus
 from .snapshot import Snapshot
@@ -119,14 +120,15 @@ class CheckResult:
 class SessionAssessment:
     """The evaluated checks of one session and the outcome of each declaration in it.
 
-    `session` can also be a test execution in several sessions, whose checks
-    are assessed together: a later session never hides a failed one.
+    `session` can also be a test execution in several sessions, or the
+    execution of a plan, whose checks are assessed together: a later session
+    or another group never hides a failed one.
 
     `checks` follows the order of the executions, and `declarations` the
     order of the given declarations.
     """
 
-    session: SessionResult | ExecutionResult
+    session: SessionResult | ExecutionResult | PlanExecution
     checks: tuple[CheckResult, ...]
     declarations: tuple[DeclarationMatch, ...] = ()
 
@@ -149,14 +151,16 @@ class Assessment:
         return self.result.exit_code
 
 
-def _failed(session: SessionResult | ExecutionResult) -> bool:
-    if isinstance(session, ExecutionResult):
-        return not session.complete
-    return session.status is not SessionStatus.COMPLETED
+def _failed(session: SessionResult | ExecutionResult | PlanExecution) -> bool:
+    if isinstance(session, SessionResult):
+        return session.status is not SessionStatus.COMPLETED
+    return not session.complete
 
 
 def _session(
-    snapshot: Snapshot, session: SessionResult | ExecutionResult, known_defects: Sequence[KnownDefect]
+    snapshot: Snapshot,
+    session: SessionResult | ExecutionResult | PlanExecution,
+    known_defects: Sequence[KnownDefect],
 ) -> SessionAssessment:
     results = [
         (execution, evaluate(snapshot.cases[execution.check.case_id], execution)) for execution in session.executions
@@ -205,7 +209,7 @@ def _reasons(snapshot: Snapshot, sessions: Sequence[SessionAssessment]) -> tuple
 def assess(
     snapshot: Snapshot,
     selection: Selection | None,
-    sessions: Sequence[SessionResult | ExecutionResult] = (),
+    sessions: Sequence[SessionResult | ExecutionResult | PlanExecution] = (),
     known_defects: Sequence[KnownDefect] = (),
 ) -> Assessment:
     """Evaluate the sessions of a test execution and decide its CI result.
