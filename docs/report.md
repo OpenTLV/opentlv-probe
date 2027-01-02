@@ -71,6 +71,7 @@ opentlv-probe run --corpus path/to/opentlv-corpus --report report.json -- path/t
 | `--corpus DIR` | The directory of the Corpus snapshot. Required |
 | `--collection NAME` | `conformance`, the default, or `example`. Example cases are never conformance evidence |
 | `--case ID` | Consider only the named case. Repeat it to name several. The lifecycle rules still apply |
+| `--request`, `--format`, `--rules`, `--tag`, `--required-capability` | Select checks by their [request or metadata](selection.md) |
 | `--include-deprecated` | Also select deprecated cases |
 | `--known-defects FILE` | The [known-defect document][known-defect declaration contract] to apply. The report records the declaration document and its hash |
 | `--report-version N` | Write [version 5](#formats-and-requests) or [version 6](#sessions-of-an-execution), with or without `--known-defects`. No other version can be requested |
@@ -255,7 +256,7 @@ The top-level members of a report:
 | `probe` | `name`, `opentlv-probe`, and the `version` of the Probe package |
 | `reproduction` | `command`, the command line that ran Probe, or `null` when the Python API built the report; `python`, the Python version; `platform`, the value of `sys.platform`; and `dependencies`, the versions of the runtime dependencies |
 | `corpus` | The snapshot: `path` as given, the resolved `root`, the `collection`, `conformance_evidence`, `usable`, `files`, and `defects` |
-| `selection` | The named `cases`, `include_deprecated`, the number of selected `checks`, and the `excluded` cases with their reason |
+| `selection` | The named `cases`, `include_deprecated`, the selected `requests`, the number of selected `checks`, and the `excluded` cases with their reason. With a metadata filter, `cases` and `requests` have [what it selected](selection.md#reports) |
 | `known_defects` | the [known-defect document](#document-of-declarations). In version 5, `null` when none was given |
 | `implementations` | One element for each adapter session, empty when the collection is unusable |
 | `ci` | `result`, `exit_code`, and `reasons` |
