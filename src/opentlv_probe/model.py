@@ -124,6 +124,24 @@ class Case:
         """The projected lifecycle state."""
         return self.projection.state
 
+    @property
+    def standard(self) -> tuple[str, str]:
+        """The format and the rule set of the case."""
+        normative = self.document["normative"]
+        assert isinstance(normative, dict)
+        standard = normative["standard"]
+        assert isinstance(standard, dict)
+        return str(standard["ref"]), str(standard["rules"])
+
+    @property
+    def tags(self) -> frozenset[str]:
+        """The informative tags of the case, which its digest does not cover."""
+        informative = self.document["informative"]
+        assert isinstance(informative, dict)
+        tags = informative["tags"]
+        assert isinstance(tags, list)
+        return frozenset(str(tag) for tag in tags)
+
     def checks(self) -> tuple[Check, ...]:
         """Return the checks of the case, one per assertion, in file order."""
         normative = self.document["normative"]

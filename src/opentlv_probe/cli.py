@@ -19,8 +19,8 @@ the CI result of the report, which this list never changes:
   checks, a stale required declaration, and missing evidence for a
   required declaration. An execution failure takes precedence over a
   mismatch.
-- 2: command-line misuse, including a case ID that the collection does not
-  contain, a snapshot path that is not a directory, a report path whose
+- 2: command-line misuse, including a case ID or a metadata filter that the
+  collection does not have, a snapshot path that is not a directory, a report path whose
   directory does not exist, and a known-defect document that cannot be
   read or is invalid. No report is written.
 - 3: unresolved conformance mismatch.
@@ -244,6 +244,25 @@ def _add_selection(parser: argparse.ArgumentParser) -> None:
         metavar=("FORMAT_URN", "RULES", "OPERATION", "STRICTNESS", "VIEW"),
         help="select an exact request descriptor; repeat for additional descriptors",
     )
+    for option, destination, metavar, what in (
+        ("--format", "formats", "FORMAT_URN", "cases of this format"),
+        ("--rules", "rules", "RULES", "cases with this rule set"),
+        ("--tag", "tags", "TAG", "cases with this tag"),
+        (
+            "--required-capability",
+            "required_capabilities",
+            "CAPABILITY",
+            "checks that require this capability, whether or not the adapter declares it",
+        ),
+    ):
+        parser.add_argument(
+            option,
+            dest=destination,
+            action="append",
+            default=[],
+            metavar=metavar,
+            help=f"select only {what}; repeat for alternatives. Different filters must all match",
+        )
     parser.add_argument(
         "--include-deprecated",
         action="store_true",
@@ -544,6 +563,11 @@ def _load(arguments: argparse.Namespace, err: TextIO) -> tuple[int, Snapshot | N
     if selection.unknown:
         names = ", ".join(selection.unknown)
         print(f"{PROGRAM}: error: the {snapshot.collection} collection has no case {names}", file=err)
+        return EXIT_USAGE, snapshot, None
+
+    if selection.unknown_filters:
+        names = ", ".join(f"{name} {value}" for name, value in selection.unknown_filters)
+        print(f"{PROGRAM}: error: the {snapshot.collection} collection has no {names}", file=err)
         return EXIT_USAGE, snapshot, None
 
     for excluded in selection.excluded:
@@ -1275,7 +1299,15 @@ def main(argv: Sequence[str] | None = None, out: TextIO | None = None, err: Text
         return exit_.code if isinstance(exit_.code, int) else EXIT_USAGE
     if arguments.command in ("select", "run"):
         try:
-            arguments.policy = SelectionPolicy.of(arguments.cases, arguments.include_deprecated, arguments.requests)
+            arguments.policy = SelectionPolicy.of(
+                arguments.cases,
+                arguments.include_deprecated,
+                arguments.requests,
+                formats=arguments.formats,
+                rules=arguments.rules,
+                tags=arguments.tags,
+                required_capabilities=arguments.required_capabilities,
+            )
         except ValueError as error:
             print(f"{PROGRAM}: error: {error}", file=err)
             return EXIT_USAGE

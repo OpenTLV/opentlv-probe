@@ -66,7 +66,9 @@ class Snapshot:
     registry or the lifecycle log is invalid; no case is usable then.
     `cases` holds every usable case, with its verified projection, and
     `unusable` every other case file that has a case ID as its name.
-    `defects` lists every Corpus defect that was found.
+    `defects` lists every Corpus defect that was found. `formats` maps each
+    format that the registry of a usable collection registers to its rule
+    sets, and `capabilities` holds every registered capability.
     """
 
     root: Path
@@ -76,6 +78,8 @@ class Snapshot:
     unusable: dict[str, UnusableCase] = field(default_factory=dict)
     defects: tuple[Defect, ...] = ()
     inputs: SnapshotInputs | None = None
+    formats: Mapping[str, frozenset[str]] = field(default_factory=dict)
+    capabilities: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,6 +108,7 @@ class _Namespace:
 class _Registry:
     formats: dict[str, _Format]
     namespaces: dict[str, _Namespace]
+    capabilities: frozenset[str]
 
 
 @dataclass(slots=True)
@@ -262,7 +267,7 @@ class _Loader:
             )
         if len(self.defects) != before:
             return None
-        return _Registry(formats, result)
+        return _Registry(formats, result, frozenset(registered_capabilities))
 
     def format_entry(
         self,
@@ -530,7 +535,17 @@ class _Loader:
             cases[case_id] = Case(
                 case_id, case_file.path, self.collection, case_file.document, projection.projections[case_id]
             )
-        return Snapshot(self.root, self.collection, True, cases, unusable, tuple(self.defects), self.inputs)
+        return Snapshot(
+            self.root,
+            self.collection,
+            True,
+            cases,
+            unusable,
+            tuple(self.defects),
+            self.inputs,
+            {ref: frozenset(entry.rules) for ref, entry in registry.formats.items()},
+            registry.capabilities,
+        )
 
 
 def _informative(document: Mapping[str, JsonValue] | None) -> dict[str, JsonValue]:

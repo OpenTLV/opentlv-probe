@@ -29,7 +29,7 @@ tools are not dependencies of Probe.
 | `tests/` | Tests and Probe-owned stub responses for the external Corpus snapshot |
 | `scripts/` | The release asset tool, which builds, verifies, and attaches the release assets; see [releasing](releasing.md) |
 | `pyproject.toml` | Package metadata, the runtime dependency, and the command entry point |
-| `docs/` | The adapter protocol, [adapter isolation, continuation, and resource limits](adapter-isolation.md), report, offline report reader, replay, report comparison, known-defect declaration, [workload](workload.md), [energy evidence](energy-evidence.md), and [performance evidence](performance-evidence.md) specifications, the replay, comparison, [energy](energy-guide.md), and [performance](performance-guide.md) guides, the execution boundary, contributor and release documentation, and the governance record |
+| `docs/` | The adapter protocol, [adapter isolation, continuation, and resource limits](adapter-isolation.md), [selection](selection.md), report, offline report reader, replay, report comparison, known-defect declaration, [workload](workload.md), [energy evidence](energy-evidence.md), and [performance evidence](performance-evidence.md) specifications, the replay, comparison, [energy](energy-guide.md), and [performance](performance-guide.md) guides, the execution boundary, contributor and release documentation, and the governance record |
 | `LICENSES/` | License texts referenced by the SPDX metadata |
 | `.github/` | Workflows, including Full CI and the Release workflow, and Dependabot configuration |
 
@@ -209,7 +209,7 @@ locked `flit-core` of `requirements-test.txt` in the running environment.
 | `test_snapshot.py` | Schema, registry, and collection validation, Corpus defects, unsupported case schemas, and a synthetic second domain |
 | `test_boundary.py` | The snapshot boundary: symbolic links and Windows junctions to files and directories inside and outside the snapshot, entries that are not regular files, and paths that are not plain |
 | `test_lifecycle.py` | Projection of the example lifecycle log, revision and deprecation digests, tampering, transitions, replacements, and the phase boundary |
-| `test_selection.py` | Default, deprecated, and explicit selection, and the exclusion of invalid, defective, and unsupported cases |
+| `test_selection.py` | Default, deprecated, and explicit selection, the exclusion of invalid, defective, and unsupported cases, and the [metadata filters](selection.md) on Fixed TLV and BER-TLV cases with synthetic tags and capabilities: combinations, unknown and invalid values, empty selections, the same result from the commands and the Python API, and the recorded selection |
 | `test_support.py` | Unsupported and not applicable decisions from a support declaration, including configuration schemas and the capabilities of each request |
 | `test_protocol.py` | The installed adapter protocol schemas, every record and the session order of each example transcript, and the request and response forms that the schemas permit and refuse |
 | `test_adapter.py` | Reading adapter records: strict JSON lines, handshake validation and declarations, response correlation and limits, and requests that carry only the subject |

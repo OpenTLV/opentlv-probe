@@ -85,6 +85,10 @@ class ReleaseContractTest(unittest.TestCase):
         checks = select(snapshot).checks
         self.assertEqual(Counter(check.descriptor for check in checks), COUNTS)
         self.assertEqual(len({check.check_id for check in checks}), 1596 + 861)
+        for ref, rules, count in ((FIXED, "flat", 1596), (BER, "framing", 861)):
+            for policy in (SelectionPolicy.of(formats=[ref]), SelectionPolicy.of(rules=[rules])):
+                self.assertEqual(select(snapshot, policy).checks, tuple(c for c in checks if c.standard_ref == ref))
+                self.assertEqual(len(select(snapshot, policy).checks), count)
         self.assertEqual(snapshot.cases["fixed.flat.000001"].digest,
                          "sha256:0b06fa00c1f212d6ec2820c1effae827732470f43ad7f6130cc76fec75153e2b")
 
