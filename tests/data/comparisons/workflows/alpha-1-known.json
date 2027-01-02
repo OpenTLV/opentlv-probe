@@ -51,7 +51,7 @@
     "conformance_evidence": true,
     "usable": true,
     "snapshot": {
-      "sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+      "sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
       "commit": null,
       "release": null
     },
@@ -122,7 +122,7 @@
       },
       {
         "path": "registry.json",
-        "sha256": "a32f35b2e2620a82b94e21495b12de4f7df650e0bddbdf831feb9c0d3ae5acbd"
+        "sha256": "da7e8b6e21e817afd308fbc3dd355519c4b46d1e8ab0a55ebdeede7e28c60302"
       },
       {
         "path": "schemas/case.schema.json",
@@ -164,7 +164,7 @@
   "known_defects": {
     "path": "/data/run/known-defects.json",
     "schema": "urn:opentlv:probe:schema:known-defects:2",
-    "sha256": "36a7f0121ed2fbcc84bf19b7b72f0ce80d9e6c7017e8dc7e289ea46bce2a8c57",
+    "sha256": "a502a85ac37a22f33d28d4cc6277bae7e30c16dfebb0f35310c9f3b2f0051414",
     "declarations": [
       {
         "finding": "REF-1",
@@ -174,7 +174,7 @@
         },
         "check_id": "demo.flat.000003/decode",
         "digest": "sha256:9d816bdb3f3b9587227489061bc6cf20c649f6675387882c2d1b4fadeea74931",
-        "snapshot_sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+        "snapshot_sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
         "descriptor": [
           "urn:opentlv:corpus:standard:demo",
           "flat",

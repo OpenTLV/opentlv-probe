@@ -37,7 +37,7 @@
     "conformance_evidence": false,
     "usable": true,
     "snapshot": {
-      "sha256": "d9dc5c8176ff81e6bfd6719b08a65b5756cb828e448a0388cb70f6f013069b48",
+      "sha256": "194218d42b6b835d91ba53fd8fa16e966115e8db5af43a5aa91851007afb08be",
       "commit": null,
       "release": null
     },
@@ -108,7 +108,7 @@
       },
       {
         "path": "registry.json",
-        "sha256": "a32f35b2e2620a82b94e21495b12de4f7df650e0bddbdf831feb9c0d3ae5acbd"
+        "sha256": "da7e8b6e21e817afd308fbc3dd355519c4b46d1e8ab0a55ebdeede7e28c60302"
       },
       {
         "path": "schemas/case.schema.json",

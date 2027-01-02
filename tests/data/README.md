@@ -14,18 +14,18 @@ Set `OPENTLV_CORPUS` to use another directory. CI checks out the
 
 | Corpus path | Contents |
 | --- | --- |
-| `registry.json`, `schemas/` | Registry and four schemas |
-| `fixed/cases/`, `lifecycle.json` | 1,173 active conformance cases and their lifecycle history |
+| `registry.json`, `schemas/` | Registry and five schemas |
+| `fixed/cases/`, `ber/cases/`, `lifecycle.json` | 1,173 Fixed TLV and 796 BER-TLV cases, all active, and their lifecycle history |
 | `examples/cases/`, `examples/lifecycle.json` | Examples covering the request vocabulary, published [digest vectors] and lifecycle bindings |
 
 The suite checks the tracked inputs against Git commit
-`44a0a7e36f51ed8c184e5421658b55aca58b0a82` and checks those paths for
+`563737252b6b2753160b0e2ddfb1acd3bb0eef62`, release v0.3.0, and checks those paths for
 untracked files. A checkout with only documentation changes can serve the
 same data. If the inputs differ, create a detached worktree at the pin
 as described in the [handoff](../../docs/release-scoped-upgrade.md).
 
-When changing the pin, update the CI checkout and the revision in
-`tests/helpers.py` together. Review the [Fixed coverage table], expected
+When changing the pin, update the CI checkout, the revision and the
+release in `tests/helpers.py`, and the README together. Review the [Fixed coverage table], expected
 check IDs, scripted observations, published digest vectors and lifecycle
 bindings at the new revision. Record the new pins in the handoff and
 retain the report and suite results.
@@ -42,11 +42,11 @@ as its only data argument and requires no access to the Corpus.
 synthetic mismatches for `fixed.flat.000003`, `fixed.flat.000005` and
 `fixed.flat.000016`. `known-defects.json` declares exactly those
 observations as reviewed, required known defects of the stub's
-`stub-implementation`, with the definition digests at the pinned Corpus
-revision. The observations are invented for the tests and describe no
+`stub-implementation`, with the definition digests and the snapshot digest
+at the pinned Corpus revision. The observations are invented for the tests and describe no
 real library. See the [handoff](../../docs/phase-2.md#known-defect-policy-with-synthetic-mismatches).
-When changing the pin, update the digests in `known-defects.json` if the
-definitions of these cases change.
+When changing the pin, update the snapshot digest in `known-defects.json`, and the
+definition digests if these cases change.
 
 `reference-runs.json` is the generated baseline of the
 [reference runs](../../docs/execution-boundary.md#reference-runs), which use
@@ -107,6 +107,6 @@ registry, lifecycle logs and examples. Synthetic conformance cases are
 added as needed. The expected digests in the digest tests come from the
 published vectors.
 
-[Fixed coverage table]: https://github.com/OpenTLV/opentlv-corpus/blob/44a0a7e36f51ed8c184e5421658b55aca58b0a82/docs/fixed-coverage.md#initial-cases
-[digest vectors]: https://github.com/OpenTLV/opentlv-corpus/blob/44a0a7e36f51ed8c184e5421658b55aca58b0a82/docs/test-case-contract.md#digest-vectors
-[reviewed commit]: https://github.com/OpenTLV/opentlv-corpus/tree/44a0a7e36f51ed8c184e5421658b55aca58b0a82
+[Fixed coverage table]: https://github.com/OpenTLV/opentlv-corpus/blob/v0.3.0/docs/fixed-coverage.md#initial-cases
+[digest vectors]: https://github.com/OpenTLV/opentlv-corpus/blob/v0.3.0/docs/test-case-contract.md#digest-vectors
+[reviewed commit]: https://github.com/OpenTLV/opentlv-corpus/tree/v0.3.0

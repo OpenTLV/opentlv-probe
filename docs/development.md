@@ -16,6 +16,23 @@ development: the contributor tools that check the repository's files, and
 Probe itself with its runtime dependencies for the tests. The contributor
 tools are not dependencies of Probe.
 
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `src/opentlv_probe/` | The Probe package: command-line interface, snapshot boundary, loader, digest, lifecycle projection, selection, support decisions, adapter protocol records, bounded adapter execution in one or more sessions, evaluation, known-defect declarations and their matching, the CI policy, reports, the offline report reader with its views, the verification of recorded evidence, the replay of a recorded run, the comparison of saved reports, the reader of [Callgrind profiles](energy-evidence.md#reading-profiles) with the [estimate and comparison of energy](energy-evidence.md#comparing-energy), and the reader of [time and memory measurements](performance-evidence.md#reading-measurements) with their [comparison](performance-evidence.md#comparing-measurements) |
+| `src/opentlv_probe/protocol/` | The JSON Schemas and example transcripts of the [adapter protocol](adapter-protocol.md) |
+| `src/opentlv_probe/report/` | The JSON Schemas of the [report](report.md) versions |
+| `src/opentlv_probe/comparison/` | The JSON Schemas of the [report comparison](report-comparison.md#comparison-artifact), the [energy comparison](energy-evidence.md#energy-comparison-artifact), and the [performance comparison](performance-evidence.md#performance-comparison-artifact) |
+| `src/opentlv_probe/declarations/` | The JSON Schema and examples of the [known-defect declaration contract](known-defects.md) |
+| `src/opentlv_probe/companion/` | The JSON Schemas and examples of the [measured workload](workload.md), of the [Callgrind profile and energy calibration](energy-evidence.md), and of the [performance measurement](performance-evidence.md) |
+| `tests/` | Tests and Probe-owned stub responses for the external Corpus snapshot |
+| `scripts/` | The release asset tool, which builds, verifies, and attaches the release assets; see [releasing](releasing.md) |
+| `pyproject.toml` | Package metadata, the runtime dependency, and the command entry point |
+| `docs/` | The adapter protocol, [adapter isolation, continuation, and resource limits](adapter-isolation.md), report, offline report reader, replay, report comparison, known-defect declaration, [workload](workload.md), [energy evidence](energy-evidence.md), and [performance evidence](performance-evidence.md) specifications, the replay, comparison, [energy](energy-guide.md), and [performance](performance-guide.md) guides, the execution boundary, contributor and release documentation, and the governance record |
+| `LICENSES/` | License texts referenced by the SPDX metadata |
+| `.github/` | Workflows, including Full CI and the Release workflow, and Dependabot configuration |
+
 ## Prerequisites
 
 - [Git](https://git-scm.com/).
@@ -227,6 +244,7 @@ locked `flit-core` of `requirements-test.txt` in the running environment.
 | `test_performance.py` | The [reader of time and memory measurements](performance-evidence.md#reading-measurements) on the published examples and changed copies: every refused example, the counters of a sample in every combination compared with `companion_rules.py`, text that is no strict JSON, invalid times and denominators, limits and untrusted text, exact values per operation, peaks that do not depend on the operations, zero and missing counters, values that trace to their raw samples, the same result in a process that refuses network access, child processes, and writing, and the Python example of the specification |
 | `test_performance_compare.py` | The [performance comparison](performance-evidence.md#comparing-measurements) on the published examples with other invented samples: every compatibility example and random conditions compared with `companion_rules.py`, the coverage of the central range calculated from the binomial distribution, random samples compared with a separate transcription of the policy, too few and touching samples, zero and missing baselines, incomplete counters, sides that do not belong together, artifacts that contradict the schema, a Markdown summary with every value of the artifact, untrusted text, and the expected files, exit codes, and misuse of the `performance` command, also in a process that refuses network access, child processes, and writing |
 | `test_performance_guide.py` | Every command and the Python examples of the [performance guide](performance-guide.md), run through the installed console script on synthetic measurements of a Fixed decode, with the stated exit codes and output, the expected JSON and Markdown, and the same bytes from a process that refuses network access, child processes, and writing; a clear difference, noisy, incomplete, and incompatible evidence, accepted and rejected messages, results recalculated from the raw output, and the workload digest shared with the [energy guide](energy-guide.md); saved evidence that `performance_workflows.py` makes again, with messages and a snapshot digest that equal the pinned Corpus |
+| `test_readme.py` | Every Probe command of the [README](../README.md), run in order through the installed console script on the pinned Corpus checkout, with the exit codes and output that the README states, the Corpus release that it names, and the relative links and anchors of the README |
 | `test_cli.py` | The `select` command, its output and exit codes, the module entry point, and that no Corpus contributor tool runs |
 | `test_release_assets.py` | The [release asset tool](releasing.md#asset-contract) on a minimal committed copy of the package: release and package versions, reproducible builds, refusal of dirty checkouts, the exact asset and checksum contract against the candidate, and attaching assets to a Release through a simulated GitHub CLI |
 
