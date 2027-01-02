@@ -22,8 +22,8 @@ a restart budget, a resource limit, or report version 4.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from dataclasses import dataclass, field
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 
 from .adapter import PROTOCOL_VERSIONS, Handshake, Subject
@@ -32,6 +32,7 @@ from .execution import CheckExecution, decide_support, not_requested, require_lo
 from .model import Check
 from .resources import ResourceControls, ResourceLimit, ResourceLimits, resolve_limits
 from .session import (
+    CANCELLED,
     AdapterCommand,
     Cleanup,
     ExecutionControls,
@@ -41,6 +42,7 @@ from .session import (
     SessionStatus,
     StreamCapture,
     containment,
+    never_cancelled,
     run_session,
 )
 from .snapshot import Snapshot
@@ -186,6 +188,11 @@ class ExecutionResult:
     reference handshake, the valid one of the first session, if any.
     `sessions` is empty when a required limit is unavailable, so that no
     process was to be started.
+
+    `cancelled` tells that the caller interrupted the execution, which only
+    `execute_plan` permits; `stop` is then `harness-error`. In the execution
+    of a plan, `handshake` is the reference of the whole plan, also for a
+    group whose own session declared another one.
     """
 
     command: AdapterCommand
@@ -201,6 +208,7 @@ class ExecutionResult:
     executions: tuple[CheckExecution, ...]
     session_indexes: tuple[int | None, ...]
     sessions: tuple[SessionEvidence, ...]
+    cancelled: bool = False
 
     @property
     def complete(self) -> bool:
@@ -211,8 +219,13 @@ class ExecutionResult:
 
 
 @dataclass
-class _Execution:
-    """Runs the sessions of one test execution and accounts for its checks."""
+class Execution:
+    """Runs the sessions of one test execution, or of one group of a plan, and accounts for its checks.
+
+    With a `reference` from the start, the first session must declare an
+    equal handshake too. `verified` is called once, when the first session
+    has the reference handshake and its declaration could be applied.
+    """
 
     command: AdapterCommand
     snapshot: Snapshot
@@ -221,6 +234,9 @@ class _Execution:
     isolation: Isolation
     resources: ResourceControls
     reference: Handshake | None = None
+    verified: Callable[[Handshake], None] | None = None
+    cancelled: Callable[[], bool] = never_cancelled
+    interrupted: bool = False
     decisions: tuple[SupportDecision, ...] | None = None
     unsent: list[int] = field(default_factory=list)
     """The positions of the applicable checks that no session has sent, in order."""
@@ -236,6 +252,9 @@ class _Execution:
         step: StopReason | SessionStart = SessionStart.INITIAL
         detail = ""
         while isinstance(step, SessionStart):
+            if self.cancelled():
+                self.interrupted = True
+                return self._result(StopReason.HARNESS_ERROR, CANCELLED)
             step, detail = self._session(step)
         return self._result(step, detail)
 
@@ -247,15 +266,20 @@ class _Execution:
         planned: list[int] = []
 
         def plan(handshake: Handshake) -> Sequence[Subject]:
-            if number == 0:
-                self._refer(handshake)
+            if self.reference is None:
+                self.reference = handshake
             elif self._relation(handshake) is HandshakeRelation.CHANGED:
                 raise HandshakeRejected("the handshake differs from the one of the first session")
+            if self.decisions is None:
+                self._decide(handshake)
+                if self.verified is not None:
+                    self.verified(handshake)
             planned.extend(self.unsent[:1] if self.isolation.mode is IsolationMode.CHECK else self.unsent)
             checks = [self.checks[position] for position in planned]
             return [subject(self.snapshot.cases[check.case_id], check) for check in checks]
 
-        outcome = run_session(self.command, plan, self.controls, self.resources)
+        outcome = run_session(self.command, plan, self.controls, self.resources, self.cancelled)
+        self.interrupted = outcome.cancelled
         requests = self._account(number, planned, outcome)
         relation = None if outcome.handshake is None else self._relation(outcome.handshake)
         self.sessions.append(
@@ -297,9 +321,8 @@ class _Execution:
             detail = f"session {number} failed, and the restart budget is {budget}: {outcome.detail}"
         return step, detail
 
-    def _refer(self, handshake: Handshake) -> None:
-        """Take the first valid handshake as the reference, which decides the support of every check once."""
-        self.reference = handshake
+    def _decide(self, handshake: Handshake) -> None:
+        """Decide the support of every check once, from a handshake that equals the reference."""
         self.decisions = tuple(
             decide_support(self.snapshot.cases[check.case_id], check, handshake) for check in self.checks
         )
@@ -332,6 +355,22 @@ class _Execution:
             requests += 1
         return requests
 
+    def failed(self, error: BaseException) -> ExecutionResult:
+        """Return the result after `run` itself raised `error`.
+
+        Probe then does not know which of the remaining checks it sent, so
+        they are errors and not `not-run`.
+        """
+        detail = f"Probe failed during the execution: {error!r}"
+        result = self._result(StopReason.HARNESS_ERROR, detail)
+        executions = tuple(
+            CheckExecution(item.check, ExecutionStatus.HARNESS_ERROR, detail=detail)
+            if item.status is ExecutionStatus.NOT_RUN
+            else item
+            for item in result.executions
+        )
+        return replace(result, executions=executions)
+
     def _result(self, stop: StopReason, detail: str) -> ExecutionResult:
         executions: list[CheckExecution] = []
         for position, check in enumerate(self.checks):
@@ -358,6 +397,7 @@ class _Execution:
             executions=tuple(executions),
             session_indexes=tuple(indexes),
             sessions=tuple(self.sessions),
+            cancelled=self.interrupted,
         )
 
 
@@ -380,7 +420,7 @@ def execute_sessions(
     By choosing isolation or a restart budget, the caller states that the
     checks do not depend on each other. Probe cannot verify it.
     """
-    return _Execution(
+    return Execution(
         command,
         snapshot,
         require_loaded(snapshot, checks),

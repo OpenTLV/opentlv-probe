@@ -11,8 +11,9 @@ independently of each other. You can review it before anything runs. Probe verif
 later by selecting again and comparing the result.
 
 Making and verifying a plan needs no adapter and no network connection. No command runs
-a plan yet: `run` still takes the selection options and runs all checks in order
-([#108] and [#109] are the next steps).
+a plan yet: `run` still takes the selection options and runs all checks in order. The
+experimental Python API can [run a plan](#run-a-plan). A command and a report for it are
+the next step ([#109]).
 
 ## Make and verify a plan
 
@@ -134,6 +135,70 @@ stops. Otherwise it reports every difference, and `verify-plan` shows the first 
 Any change of the snapshot refuses the plan with `plan.snapshot`, also when the selection
 stays the same. Make a new plan then, and review it again.
 
+## Run a plan
+
+`execute_plan` of the [Python API](#python-api) takes the bytes of a plan, verifies them
+with the supplied snapshot as above, and raises `PlanRefused` with the diagnostics before
+any adapter starts. It then runs the groups:
+
+- **Sessions.** Each group has its own adapter sessions, and no session has checks of two
+  groups. Within a group, the checks run in order, one at a time.
+- **Workers.** At most `workers` groups run at the same time, each with at most one
+  adapter. The default is 1: one group after the other, in the order of the plan. Probe
+  never chooses a higher number itself.
+- **Handshake.** The first group starts alone. When its handshake is valid and its
+  declaration can be applied, this is the reference for the whole plan, and the other
+  groups start. Every later session must declare an
+  [equal handshake](adapter-isolation.md#equal-handshakes), or Probe sends it nothing.
+- **Controls.** Timeouts, stream bounds, [resource limits](adapter-isolation.md#resource-limits),
+  isolation, and the restart budget apply to each group as they apply to a test execution
+  without a plan. There is no limit for all groups together, so N workers can use N times
+  the memory limit.
+- **No retries.** Probe sends each check at most once, also after a failure.
+
+More workers share the machine, so a check can need more time and reach a timeout that
+it does not reach alone. Do not measure time or energy this way.
+
+### When a group fails
+
+Groups are independent, so a failure that concerns only its own group leaves the others
+alone. The result then does not depend on the number of workers. Any other failure
+starts no other group. Groups that already run with a verified handshake may finish.
+
+| The group | Other groups |
+| --- | --- |
+| A check crashes, times out, reaches a limit, or breaks the protocol, or the adapter does not exit properly | Start as planned |
+| The adapter does not start, or has no valid or another handshake | No other group starts |
+| A required limit is unavailable, Probe itself fails, or the cleanup is not confirmed | No other group starts |
+| The caller cancels | No other group starts, and the running adapters are ended |
+
+To cancel, set the `threading.Event` given as `cancel` from another thread. Probe keeps the
+responses that it has received, sends no other request, and ends the process tree of each
+adapter. An exception in the calling thread, such as `KeyboardInterrupt`, ends the adapters
+in the same way before it leaves `execute_plan`, and gives no result.
+
+### Accounting
+
+`PlanExecution.executions` has every planned check exactly once, in the order of the plan,
+whatever the order in which the groups ended:
+
+| Check | Status |
+| --- | --- |
+| Answered | The one of its response |
+| Not supported or not applicable, by the handshake | `unsupported`, `not-applicable` |
+| Outstanding when its session failed | `protocol-error`, `crashed`, `timeout`, `resource-limit`, or `harness-error` |
+| Outstanding when the caller cancelled | `harness-error`, with the detail `the execution was cancelled` |
+| Possibly sent when a worker failed because of a defect in Probe | `harness-error` |
+| Not sent | `not-run`, with the reason in its detail |
+
+`PlanExecution.stop` is `finished` when every group was started, `group-failed`, or
+`cancelled`, and `detail` has the reason. `finished` does not mean success: a session can
+still have failed. `complete` is true only when every group was started, every applicable
+check was sent, and every session completed and was cleaned up. Each of `groups` has the
+evidence of its sessions in `result`, or `None` if it was not started.
+
+`execute_plan` judges no observation, and Probe writes no report for a plan yet.
+
 ## Python API
 
 ```python
@@ -151,10 +216,21 @@ verification = verify_plan(read_plan(Path("plan.json").read_bytes()), snapshot)
 
 `build_plan` raises `ValueError` where `plan` fails. `verification.diagnostics` is empty
 exactly when the plan is verified, and only then does `verification.groups` have the
-checks. Verify a plan with the same loaded snapshot that you then execute, before you
-start an adapter.
+checks.
 
-[#108]: https://github.com/OpenTLV/opentlv-probe/issues/108
+Run the saved plan with at most two adapters at the same time:
+
+```python
+from opentlv_probe import AdapterCommand, execute_plan
+
+result = execute_plan(AdapterCommand("path/to/adapter"), snapshot, Path("plan.json").read_bytes(), workers=2)
+for execution in result.executions:
+    print(execution.check.check_id, execution.status)
+```
+
+`execute_plan` verifies the plan itself. Use the same loaded snapshot to evaluate the
+result.
+
 [#109]: https://github.com/OpenTLV/opentlv-probe/issues/109
 [plan schema]: ../src/opentlv_probe/execution_plan/schemas/execution-plan-1.schema.json
 [RFC 8785]: https://www.rfc-editor.org/rfc/rfc8785

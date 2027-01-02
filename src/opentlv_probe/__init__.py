@@ -66,6 +66,7 @@ from .model import (
     Unusable,
     UnusableCase,
 )
+from .parallel import GroupExecution, PlanExecution, PlanRefused, PlanStop, execute_plan
 from .plan import PLAN_SCHEMA, PlanVerification, build_plan, plan_text, read_plan, verify_plan
 from .policy import Assessment, CheckResult, CiReason, CiResult, SessionAssessment, assess
 from .reporting import (
@@ -145,6 +146,7 @@ __all__ = [
     "ExecutionControls",
     "ExecutionResult",
     "ExecutionStatus",
+    "GroupExecution",
     "Handshake",
     "HandshakeRelation",
     "Identity",
@@ -158,6 +160,9 @@ __all__ = [
     "LimitControl",
     "LimitState",
     "Limits",
+    "PlanExecution",
+    "PlanRefused",
+    "PlanStop",
     "PlanVerification",
     "Projection",
     "ProtocolViolation",
@@ -200,6 +205,7 @@ __all__ = [
     "definition_digest",
     "evaluate",
     "execute",
+    "execute_plan",
     "execute_sessions",
     "file_digest",
     "load_known_defects",
