@@ -234,6 +234,9 @@ class SessionOutcome:
     `control_unavailable` tells that the adapter did not run because a limit
     could not be applied; the status is then `start-failed`. `cleanup` is
     `None` when no process started.
+
+    `cancelled` tells that the caller interrupted the session; the status is
+    then `harness-error`, and so is that of the outstanding request.
     """
 
     command: AdapterCommand
@@ -251,6 +254,7 @@ class SessionOutcome:
     limit_events: tuple[ResourceLimit, ...] = ()
     control_unavailable: bool = False
     cleanup: Cleanup | None = None
+    cancelled: bool = False
 
 
 class HandshakeRejected(Exception):
@@ -263,6 +267,13 @@ class HandshakeRejected(Exception):
 
 Plan = Callable[[Handshake], Sequence[Subject]]
 """Chooses the subjects to request, in order, from a valid handshake."""
+
+CANCELLED = "the execution was cancelled"
+"""The detail of a session, and of its outstanding request, that the caller interrupted."""
+
+
+def never_cancelled() -> bool:
+    return False
 
 
 # Process containment ---------------------------------------------------------
@@ -893,9 +904,16 @@ def _seconds(value: float) -> str:
 
 class _Session:
     def __init__(
-        self, command: AdapterCommand, plan: Plan, controls: ExecutionControls, resources: ResourceControls
+        self,
+        command: AdapterCommand,
+        plan: Plan,
+        controls: ExecutionControls,
+        resources: ResourceControls,
+        cancelled: Callable[[], bool],
     ) -> None:
         self.command = command
+        self.cancelled = cancelled
+        self.interrupted = False
         self.plan = plan
         self.controls = controls
         self.resources = resources
@@ -934,7 +952,12 @@ class _Session:
             limit_events=self.limit_events,
             control_unavailable=control_unavailable,
             cleanup=self.cleanup,
+            cancelled=self.interrupted,
         )
+
+    def _interrupt(self) -> _Failure:
+        self.interrupted = True
+        return _Failure(SessionStatus.HARNESS_ERROR, CANCELLED, ExecutionStatus.HARNESS_ERROR)
 
     def _reached(self, detail: str) -> str:
         """Put the limits that were reached before the description of an adapter that ended."""
@@ -971,12 +994,24 @@ class _Session:
         writes within the same grace period, so that a crash is reported as
         a crash. With `writing` false, after the end of input, write
         failures are ignored.
+
+        Raises `_Failure` when the caller cancels the session. An event that
+        the adapter caused before is still returned, so that no response
+        that Probe already has is lost.
         """
         assert self.process is not None
         deadline = time.monotonic() + timeout
         exited_at: float | None = None
         write_error: tuple[float, str] | None = None
         while True:
+            if self.cancelled():
+                try:
+                    event = self.events.get_nowait()
+                except queue.Empty:
+                    raise self._interrupt() from None
+                if event[0] == "write-error":
+                    raise self._interrupt()
+                return event
             now = time.monotonic()
             if exited_at is None and self.process.poll() is not None:
                 exited_at = now
@@ -1073,7 +1108,12 @@ class _Session:
             raise _Failure(failed, "the adapter wrote to standard output after the end of input")
         status: int | None = None
         if kind == "eof":
-            status = self.process.wait(max(deadline - time.monotonic(), 0.0))
+            while (left := deadline - time.monotonic()) > 0 and status is None:
+                if self.cancelled():
+                    raise self._interrupt()
+                status = self.process.wait(min(left, _POLL))
+            if status is None:
+                status = self.process.poll()
         elif kind == "exited":
             status = self.process.poll()
         if status is None:
@@ -1113,6 +1153,8 @@ class _Session:
                 thread.start()
             handshake = self.handshake = self._handshake(writer)
             for index, subject in enumerate(self._plan(handshake)):
+                if self.cancelled():
+                    raise self._interrupt()
                 outstanding = (index, str(index + 1))
                 response = self._request(writer, handshake, subject, outstanding[1])
                 self.outcomes[index] = SubjectOutcome(
@@ -1134,7 +1176,9 @@ class _Session:
             self.limit_events = process.limit_events(exit_status)
             writer.finish()
             for thread in threads:
-                thread.join(_CLEANUP)
+                # When the system has no thread left, some did not start.
+                if thread.ident is not None:
+                    thread.join(_CLEANUP)
             # A stream that a surviving descendant still holds stays open
             # with its daemon thread, so that no thread reads a closed file.
             for thread, stream in zip(threads[1:], (stdout, stderr)):
@@ -1176,6 +1220,7 @@ def run_session(
     plan: Plan,
     controls: ExecutionControls | None = None,
     resources: ResourceControls | None = None,
+    cancelled: Callable[[], bool] = never_cancelled,
 ) -> SessionOutcome:
     """Run the planned subjects in one session of an adapter.
 
@@ -1191,10 +1236,17 @@ def run_session(
     be applied to the process, the adapter does not run, and the outcome is
     `start-failed` with `control_unavailable`.
 
+    The session polls `cancelled`. Once it returns true, Probe sends no other
+    request, ends the process tree as after every session, and returns an
+    outcome with `cancelled` unless the session had already ended. A response
+    that Probe has received is kept.
+
     Before starting another session, a caller must check that `cleanup` is
     not `unconfirmed`.
 
     This function makes no conformance decision: the caller decides whether
     a subject may be sent and what its outcome means.
     """
-    return _Session(command, plan, controls or ExecutionControls(), resources or ResourceControls()).run()
+    return _Session(
+        command, plan, controls or ExecutionControls(), resources or ResourceControls(), cancelled
+    ).run()

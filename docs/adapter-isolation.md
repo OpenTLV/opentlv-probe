@@ -61,7 +61,9 @@ interpreted as described in [RFC 2119].
 - **Known, or stated as unknown.** Probe reports a limit as enforced only where
   the platform enforces it, and names a limit as the cause of a failure only
   with evidence.
-- **Sequential.** At most one session runs at a time.
+- **Sequential.** At most one session runs at a time. Only the
+  [groups of a plan](execution-plan.md#run-a-plan) can run at the same time, and this
+  then holds within each group.
 
 Isolation is not a sandbox. It does not reset files, network services, or
 other state outside of the process, and it does not protect the machine from a
@@ -560,6 +562,9 @@ This section describes the current code. Apart from the names that
 - `isolation.execute_sessions` runs the sessions of one test execution and accounts
   for its checks. `isolation.next_step` holds the [transitions](#transitions). The
   offline reader applies the same function to the recorded sessions.
+- `parallel.execute_plan` runs each [group of a plan](execution-plan.md#run-a-plan)
+  with the same code. It gives all groups one reference handshake and the same
+  resource controls, and can cancel their sessions.
 - `build_report` writes the result of `execute_sessions` only as version 6, and the
   result of `execute` only as version 5.
 - `run` uses `execute_sessions` for version 6. For version 5, `run` and

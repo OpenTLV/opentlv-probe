@@ -207,7 +207,7 @@ Limitations:
 
 - [Selection](docs/selection.md): the filters for checks and how they combine.
 - [Execution plan](docs/execution-plan.md): save the exact checks and their independent
-  groups, and verify them again with a snapshot. No command runs a plan yet.
+  groups, and verify them again with a snapshot. Only the Python API runs a plan yet.
 
 ### Write an adapter
 
