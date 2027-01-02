@@ -64,7 +64,7 @@
           "conformance_evidence": true,
           "usable": true,
           "snapshot": {
-            "sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+            "sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
             "commit": null,
             "release": null
           },
@@ -135,7 +135,7 @@
             },
             {
               "path": "registry.json",
-              "sha256": "a32f35b2e2620a82b94e21495b12de4f7df650e0bddbdf831feb9c0d3ae5acbd"
+              "sha256": "da7e8b6e21e817afd308fbc3dd355519c4b46d1e8ab0a55ebdeede7e28c60302"
             },
             {
               "path": "schemas/case.schema.json",
@@ -903,7 +903,7 @@
           "conformance_evidence": true,
           "usable": true,
           "snapshot": {
-            "sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+            "sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
             "commit": null,
             "release": null
           },
@@ -974,7 +974,7 @@
             },
             {
               "path": "registry.json",
-              "sha256": "a32f35b2e2620a82b94e21495b12de4f7df650e0bddbdf831feb9c0d3ae5acbd"
+              "sha256": "da7e8b6e21e817afd308fbc3dd355519c4b46d1e8ab0a55ebdeede7e28c60302"
             },
             {
               "path": "schemas/case.schema.json",
@@ -1745,7 +1745,7 @@
           "conformance_evidence": true,
           "usable": true,
           "snapshot": {
-            "sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+            "sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
             "commit": null,
             "release": null
           },
@@ -1816,7 +1816,7 @@
             },
             {
               "path": "registry.json",
-              "sha256": "a32f35b2e2620a82b94e21495b12de4f7df650e0bddbdf831feb9c0d3ae5acbd"
+              "sha256": "da7e8b6e21e817afd308fbc3dd355519c4b46d1e8ab0a55ebdeede7e28c60302"
             },
             {
               "path": "schemas/case.schema.json",
@@ -2689,7 +2689,7 @@
           "conformance_evidence": true,
           "usable": true,
           "snapshot": {
-            "sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+            "sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
             "commit": null,
             "release": null
           },
@@ -2760,7 +2760,7 @@
             },
             {
               "path": "registry.json",
-              "sha256": "a32f35b2e2620a82b94e21495b12de4f7df650e0bddbdf831feb9c0d3ae5acbd"
+              "sha256": "da7e8b6e21e817afd308fbc3dd355519c4b46d1e8ab0a55ebdeede7e28c60302"
             },
             {
               "path": "schemas/case.schema.json",
@@ -2806,7 +2806,7 @@
         "known_defects": {
           "path": "<work>/known-defects.json",
           "schema": "urn:opentlv:probe:schema:known-defects:2",
-          "sha256": "db7a8d447f144325e2538a94516b20987117eed58a9d67bdf28f3809d8ac9117",
+          "sha256": "9c4c10b8ad7356f9d2f3e7d3ef2f9c301cc2d54a02100df355cddddaf4e6b220",
           "declarations": [
             {
               "finding": "REF-1",
@@ -2816,7 +2816,7 @@
               },
               "check_id": "demo.flat.000001/first",
               "digest": "sha256:12b73dbbc4bc63d81681596d02aa380b648fc07cf3e36a1fa4571fe256209400",
-              "snapshot_sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+              "snapshot_sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
               "descriptor": [
                 "urn:opentlv:corpus:standard:demo",
                 "flat",
@@ -2845,7 +2845,7 @@
               },
               "check_id": "demo.flat.000002/decode",
               "digest": "sha256:bd4adfcccbbc5e89da7964b60565ac12dd4e736ae5abe9f0edaa5480b400a84c",
-              "snapshot_sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+              "snapshot_sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
               "descriptor": [
                 "urn:opentlv:corpus:standard:demo",
                 "flat",
@@ -2879,7 +2879,7 @@
               },
               "check_id": "demo.flat.000003/decode",
               "digest": "sha256:9d816bdb3f3b9587227489061bc6cf20c649f6675387882c2d1b4fadeea74931",
-              "snapshot_sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+              "snapshot_sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
               "descriptor": [
                 "urn:opentlv:corpus:standard:demo",
                 "flat",
@@ -2913,7 +2913,7 @@
               },
               "check_id": "demo.flat.000007/decode",
               "digest": "sha256:33ece3733086ae36e3c428c8e6d6ee9206b20c8d51945df2cb59b3f591981e40",
-              "snapshot_sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+              "snapshot_sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
               "descriptor": [
                 "urn:opentlv:corpus:standard:demo",
                 "flat",
@@ -3787,7 +3787,7 @@
           "conformance_evidence": true,
           "usable": true,
           "snapshot": {
-            "sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+            "sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
             "commit": null,
             "release": null
           },
@@ -3858,7 +3858,7 @@
             },
             {
               "path": "registry.json",
-              "sha256": "a32f35b2e2620a82b94e21495b12de4f7df650e0bddbdf831feb9c0d3ae5acbd"
+              "sha256": "da7e8b6e21e817afd308fbc3dd355519c4b46d1e8ab0a55ebdeede7e28c60302"
             },
             {
               "path": "schemas/case.schema.json",
@@ -3896,7 +3896,7 @@
         "known_defects": {
           "path": "<work>/known-defects.json",
           "schema": "urn:opentlv:probe:schema:known-defects:2",
-          "sha256": "da0463993d6b1312610fb5259c31d8e70b2917b8bde28fb932feb82c5a441037",
+          "sha256": "c9689e6a524aa25d60ed60fc5e6403bd0bdce371c9c22a13a88688d694883bda",
           "declarations": [
             {
               "finding": "REF-1",
@@ -3906,7 +3906,7 @@
               },
               "check_id": "demo.flat.000002/decode",
               "digest": "sha256:bd4adfcccbbc5e89da7964b60565ac12dd4e736ae5abe9f0edaa5480b400a84c",
-              "snapshot_sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+              "snapshot_sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
               "descriptor": [
                 "urn:opentlv:corpus:standard:demo",
                 "flat",
@@ -3935,7 +3935,7 @@
               },
               "check_id": "demo.flat.000003/decode",
               "digest": "sha256:9d816bdb3f3b9587227489061bc6cf20c649f6675387882c2d1b4fadeea74931",
-              "snapshot_sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+              "snapshot_sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
               "descriptor": [
                 "urn:opentlv:corpus:standard:demo",
                 "flat",
@@ -4331,7 +4331,7 @@
           "conformance_evidence": true,
           "usable": true,
           "snapshot": {
-            "sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+            "sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
             "commit": null,
             "release": null
           },
@@ -4402,7 +4402,7 @@
             },
             {
               "path": "registry.json",
-              "sha256": "a32f35b2e2620a82b94e21495b12de4f7df650e0bddbdf831feb9c0d3ae5acbd"
+              "sha256": "da7e8b6e21e817afd308fbc3dd355519c4b46d1e8ab0a55ebdeede7e28c60302"
             },
             {
               "path": "schemas/case.schema.json",
@@ -4439,7 +4439,7 @@
         "known_defects": {
           "path": "<work>/known-defects.json",
           "schema": "urn:opentlv:probe:schema:known-defects:2",
-          "sha256": "064788bc2d9b86f51fa184f8b914ea6c135f84d4e91609b0fffa09f8c980f162",
+          "sha256": "92be86949dcac79985ae36e69d4ed6b92de3e5b99e16b8dcb495cd3dc4befb50",
           "declarations": [
             {
               "finding": "REF-1",
@@ -4449,7 +4449,7 @@
               },
               "check_id": "demo.flat.000002/decode",
               "digest": "sha256:bd4adfcccbbc5e89da7964b60565ac12dd4e736ae5abe9f0edaa5480b400a84c",
-              "snapshot_sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+              "snapshot_sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
               "descriptor": [
                 "urn:opentlv:corpus:standard:demo",
                 "flat",
@@ -4758,7 +4758,7 @@
           "conformance_evidence": true,
           "usable": true,
           "snapshot": {
-            "sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+            "sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
             "commit": null,
             "release": null
           },
@@ -4829,7 +4829,7 @@
             },
             {
               "path": "registry.json",
-              "sha256": "a32f35b2e2620a82b94e21495b12de4f7df650e0bddbdf831feb9c0d3ae5acbd"
+              "sha256": "da7e8b6e21e817afd308fbc3dd355519c4b46d1e8ab0a55ebdeede7e28c60302"
             },
             {
               "path": "schemas/case.schema.json",
@@ -4866,7 +4866,7 @@
         "known_defects": {
           "path": "<work>/known-defects.json",
           "schema": "urn:opentlv:probe:schema:known-defects:2",
-          "sha256": "e5e4aa6708ee921028b0a89cf0d1ff0c41408ddc9b5c875b293ef2a20236b813",
+          "sha256": "24fcc1e10c72b95c612e6cdf6fd69d62925d5a0e7daf2e7cbec7fb11e98dc240",
           "declarations": [
             {
               "finding": "REF-1",
@@ -4876,7 +4876,7 @@
               },
               "check_id": "demo.flat.000002/decode",
               "digest": "sha256:bd4adfcccbbc5e89da7964b60565ac12dd4e736ae5abe9f0edaa5480b400a84c",
-              "snapshot_sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+              "snapshot_sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
               "descriptor": [
                 "urn:opentlv:corpus:standard:demo",
                 "flat",
@@ -5176,7 +5176,7 @@
           "conformance_evidence": true,
           "usable": true,
           "snapshot": {
-            "sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+            "sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
             "commit": null,
             "release": null
           },
@@ -5247,7 +5247,7 @@
             },
             {
               "path": "registry.json",
-              "sha256": "a32f35b2e2620a82b94e21495b12de4f7df650e0bddbdf831feb9c0d3ae5acbd"
+              "sha256": "da7e8b6e21e817afd308fbc3dd355519c4b46d1e8ab0a55ebdeede7e28c60302"
             },
             {
               "path": "schemas/case.schema.json",
@@ -5587,7 +5587,7 @@
           "conformance_evidence": true,
           "usable": true,
           "snapshot": {
-            "sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+            "sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
             "commit": null,
             "release": null
           },
@@ -5658,7 +5658,7 @@
             },
             {
               "path": "registry.json",
-              "sha256": "a32f35b2e2620a82b94e21495b12de4f7df650e0bddbdf831feb9c0d3ae5acbd"
+              "sha256": "da7e8b6e21e817afd308fbc3dd355519c4b46d1e8ab0a55ebdeede7e28c60302"
             },
             {
               "path": "schemas/case.schema.json",
@@ -5696,7 +5696,7 @@
         "known_defects": {
           "path": "<work>/known-defects.json",
           "schema": "urn:opentlv:probe:schema:known-defects:2",
-          "sha256": "1843440fd1838742c4daef6c3b9f3638c801641dd6fd5a3d4845e7ee0cce7b84",
+          "sha256": "d6c3e78f81fa9f27a30de1c549541a2cf79e214298943fd76ac9684fd3d09c52",
           "declarations": [
             {
               "finding": "REF-1",
@@ -5706,7 +5706,7 @@
               },
               "check_id": "demo.flat.000008/decode",
               "digest": "sha256:647e2b7f9a0624bf8a34aa2ec7cfd8c59d222dedfb1738b00c0aadd969d6f9ad",
-              "snapshot_sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+              "snapshot_sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
               "descriptor": [
                 "urn:opentlv:corpus:standard:demo",
                 "flat",
@@ -6038,7 +6038,7 @@
           "conformance_evidence": true,
           "usable": true,
           "snapshot": {
-            "sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+            "sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
             "commit": null,
             "release": null
           },
@@ -6109,7 +6109,7 @@
             },
             {
               "path": "registry.json",
-              "sha256": "a32f35b2e2620a82b94e21495b12de4f7df650e0bddbdf831feb9c0d3ae5acbd"
+              "sha256": "da7e8b6e21e817afd308fbc3dd355519c4b46d1e8ab0a55ebdeede7e28c60302"
             },
             {
               "path": "schemas/case.schema.json",
@@ -6340,7 +6340,7 @@
           "conformance_evidence": true,
           "usable": true,
           "snapshot": {
-            "sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+            "sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
             "commit": null,
             "release": null
           },
@@ -6411,7 +6411,7 @@
             },
             {
               "path": "registry.json",
-              "sha256": "a32f35b2e2620a82b94e21495b12de4f7df650e0bddbdf831feb9c0d3ae5acbd"
+              "sha256": "da7e8b6e21e817afd308fbc3dd355519c4b46d1e8ab0a55ebdeede7e28c60302"
             },
             {
               "path": "schemas/case.schema.json",
@@ -6836,7 +6836,7 @@
           "conformance_evidence": true,
           "usable": true,
           "snapshot": {
-            "sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+            "sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
             "commit": null,
             "release": null
           },
@@ -6907,7 +6907,7 @@
             },
             {
               "path": "registry.json",
-              "sha256": "a32f35b2e2620a82b94e21495b12de4f7df650e0bddbdf831feb9c0d3ae5acbd"
+              "sha256": "da7e8b6e21e817afd308fbc3dd355519c4b46d1e8ab0a55ebdeede7e28c60302"
             },
             {
               "path": "schemas/case.schema.json",
@@ -7134,7 +7134,7 @@
           "conformance_evidence": true,
           "usable": true,
           "snapshot": {
-            "sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+            "sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
             "commit": null,
             "release": null
           },
@@ -7205,7 +7205,7 @@
             },
             {
               "path": "registry.json",
-              "sha256": "a32f35b2e2620a82b94e21495b12de4f7df650e0bddbdf831feb9c0d3ae5acbd"
+              "sha256": "da7e8b6e21e817afd308fbc3dd355519c4b46d1e8ab0a55ebdeede7e28c60302"
             },
             {
               "path": "schemas/case.schema.json",
@@ -7442,7 +7442,7 @@
           "conformance_evidence": true,
           "usable": true,
           "snapshot": {
-            "sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+            "sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
             "commit": null,
             "release": null
           },
@@ -7513,7 +7513,7 @@
             },
             {
               "path": "registry.json",
-              "sha256": "a32f35b2e2620a82b94e21495b12de4f7df650e0bddbdf831feb9c0d3ae5acbd"
+              "sha256": "da7e8b6e21e817afd308fbc3dd355519c4b46d1e8ab0a55ebdeede7e28c60302"
             },
             {
               "path": "schemas/case.schema.json",
@@ -7846,7 +7846,7 @@
           "conformance_evidence": true,
           "usable": true,
           "snapshot": {
-            "sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+            "sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
             "commit": null,
             "release": null
           },
@@ -7917,7 +7917,7 @@
             },
             {
               "path": "registry.json",
-              "sha256": "a32f35b2e2620a82b94e21495b12de4f7df650e0bddbdf831feb9c0d3ae5acbd"
+              "sha256": "da7e8b6e21e817afd308fbc3dd355519c4b46d1e8ab0a55ebdeede7e28c60302"
             },
             {
               "path": "schemas/case.schema.json",
@@ -8263,7 +8263,7 @@
           "conformance_evidence": true,
           "usable": true,
           "snapshot": {
-            "sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+            "sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
             "commit": null,
             "release": null
           },
@@ -8334,7 +8334,7 @@
             },
             {
               "path": "registry.json",
-              "sha256": "a32f35b2e2620a82b94e21495b12de4f7df650e0bddbdf831feb9c0d3ae5acbd"
+              "sha256": "da7e8b6e21e817afd308fbc3dd355519c4b46d1e8ab0a55ebdeede7e28c60302"
             },
             {
               "path": "schemas/case.schema.json",
@@ -8790,7 +8790,7 @@
           "conformance_evidence": true,
           "usable": true,
           "snapshot": {
-            "sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+            "sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
             "commit": null,
             "release": null
           },
@@ -8861,7 +8861,7 @@
             },
             {
               "path": "registry.json",
-              "sha256": "a32f35b2e2620a82b94e21495b12de4f7df650e0bddbdf831feb9c0d3ae5acbd"
+              "sha256": "da7e8b6e21e817afd308fbc3dd355519c4b46d1e8ab0a55ebdeede7e28c60302"
             },
             {
               "path": "schemas/case.schema.json",
@@ -9315,7 +9315,7 @@
           "conformance_evidence": true,
           "usable": true,
           "snapshot": {
-            "sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+            "sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
             "commit": null,
             "release": null
           },
@@ -9386,7 +9386,7 @@
             },
             {
               "path": "registry.json",
-              "sha256": "a32f35b2e2620a82b94e21495b12de4f7df650e0bddbdf831feb9c0d3ae5acbd"
+              "sha256": "da7e8b6e21e817afd308fbc3dd355519c4b46d1e8ab0a55ebdeede7e28c60302"
             },
             {
               "path": "schemas/case.schema.json",
@@ -9863,7 +9863,7 @@
           "conformance_evidence": true,
           "usable": true,
           "snapshot": {
-            "sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+            "sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
             "commit": null,
             "release": null
           },
@@ -9934,7 +9934,7 @@
             },
             {
               "path": "registry.json",
-              "sha256": "a32f35b2e2620a82b94e21495b12de4f7df650e0bddbdf831feb9c0d3ae5acbd"
+              "sha256": "da7e8b6e21e817afd308fbc3dd355519c4b46d1e8ab0a55ebdeede7e28c60302"
             },
             {
               "path": "schemas/case.schema.json",
@@ -9973,7 +9973,7 @@
         "known_defects": {
           "path": "<work>/known-defects.json",
           "schema": "urn:opentlv:probe:schema:known-defects:2",
-          "sha256": "517732850f53266d2f7113463b6e98d267f816b6cb20e7a3456a16a55ed86b83",
+          "sha256": "72c2d51db9a390c2adaf2974b96603a0e74bf68c60b64b128009efbd86cf4248",
           "declarations": [
             {
               "finding": "REF-1",
@@ -9983,7 +9983,7 @@
               },
               "check_id": "demo.flat.000001/first",
               "digest": "sha256:12b73dbbc4bc63d81681596d02aa380b648fc07cf3e36a1fa4571fe256209400",
-              "snapshot_sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+              "snapshot_sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
               "descriptor": [
                 "urn:opentlv:corpus:standard:demo",
                 "flat",
@@ -10012,7 +10012,7 @@
               },
               "check_id": "demo.flat.000003/decode",
               "digest": "sha256:9d816bdb3f3b9587227489061bc6cf20c649f6675387882c2d1b4fadeea74931",
-              "snapshot_sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+              "snapshot_sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
               "descriptor": [
                 "urn:opentlv:corpus:standard:demo",
                 "flat",
@@ -10484,7 +10484,7 @@
           "conformance_evidence": true,
           "usable": true,
           "snapshot": {
-            "sha256": "82c029fad5e61ed23a507ee1064d6e55ac35878d7ca90674461bddfefd9aa885",
+            "sha256": "1a77fc5cf17e68ab2814c3968c6843a72dad0e1b85159f231ca70da8c35e2d9d",
             "commit": null,
             "release": null
           },
@@ -10555,7 +10555,7 @@
             },
             {
               "path": "registry.json",
-              "sha256": "a32f35b2e2620a82b94e21495b12de4f7df650e0bddbdf831feb9c0d3ae5acbd"
+              "sha256": "da7e8b6e21e817afd308fbc3dd355519c4b46d1e8ab0a55ebdeede7e28c60302"
             },
             {
               "path": "schemas/case.schema.json",

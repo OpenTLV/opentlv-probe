@@ -47,6 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Moved the tested Corpus from commit `44a0a7e36f51ed8c184e5421658b55aca58b0a82` to release v0.3.0 (`563737252b6b2753160b0e2ddfb1acd3bb0eef62`), which adds 796 BER-TLV cases with 861 checks in 10 requests to the unchanged Fixed TLV cases; the tests check the count of every request and run all BER-TLV checks with a scripted adapter, the README clones the release tag, and the [upgrade guide](docs/release-scoped-upgrade.md#choose-a-toolchain) lists the tested pairs; the package code is unchanged. (#116)
+- Redesigned the README around the first run: a clean installation with the tested Corpus revision, a selection without an adapter, one check with the stub adapter, and its report, with the difference between a mismatch and a failed execution, the exit codes, the current status and limitations, and documentation links by task; `tests/test_readme.py` runs every Probe command of the README and compares its output, the repository layout moved to the [development guide](docs/development.md#repository-layout), and commands, reports, and exit codes are unchanged. (#116)
 - Isolated generic adapter sessions in the `session` module, which runs literal request subjects without a snapshot, check, or expectation, and kept check validation and support decisions in `execute`, which the CLI and the experimental Python API share; requests, reports, and exit codes are unchanged, except that the diagnostic detail of a request that Probe cannot build names the request ID instead of the check ID. (#55)
 
 ## [0.1.0] - 2026-12-21
