@@ -45,6 +45,19 @@ Its exit code is 0 when the snapshot has no Corpus defects and the
 selection is not empty, 1 when it has a Corpus defect or the selection is
 empty, and 2 for command-line misuse.
 
+`opentlv-probe plan` selects the same way and records the checks in an
+execution plan, and `opentlv-probe verify-plan` selects again and compares
+the result with a saved plan. Both execute nothing. Standard output has one
+line per check: the number of its group, and then the members that `select`
+writes. With `--json`, `plan` writes the plan instead. Their exit codes:
+
+- 0: the plan was made, or the saved plan is verified.
+- 1: the snapshot has a Corpus defect, the selection is empty, the saved
+  plan is invalid or does not match the snapshot, or an output cannot be
+  written.
+- 2: command-line misuse, as for `select`, including groups that do not have
+  every selected check exactly once, and a plan that cannot be read.
+
 `opentlv-probe validate` and `opentlv-probe inspect` read a saved report
 offline, without a snapshot or an adapter, and never change it. `validate`
 writes one line for a valid report, and `inspect` a view of the run or,
@@ -158,6 +171,7 @@ from .performance_compare import (
     compare_performance,
     performance_comparison_text,
 )
+from .plan import PlanVerification, build_plan, plan_text, read_plan, verify_plan
 from .provenance import REPLAYABLE_SCHEMAS, ItemState, preflight
 from .reader import SavedReport, json_text, read_report
 from .replay import Comparison, Replay, record, record_error, replay
@@ -222,8 +236,12 @@ def _whole(settings: Callable[[int], object]) -> Callable[[str], int]:
     return convert
 
 
-def _add_selection(parser: argparse.ArgumentParser) -> None:
+def _add_corpus(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--corpus", required=True, metavar="DIR", help="directory of the pinned Corpus snapshot")
+
+
+def _add_selection(parser: argparse.ArgumentParser) -> None:
+    _add_corpus(parser)
     parser.add_argument(
         "--collection",
         choices=[collection.value for collection in Collection],
@@ -393,6 +411,52 @@ def _parser() -> argparse.ArgumentParser:
         ),
     )
     _add_selection(select_parser)
+
+    plan_parser = commands.add_parser(
+        "plan",
+        help="record the selected checks and their groups in an execution plan",
+        description=(
+            "Load and select like select, and record the exact checks for a later execution. Without --json, show "
+            "the plan. Nothing is executed. Exit code: 0 the plan was made, 1 a Corpus defect, an empty selection, "
+            "or output that cannot be written, 2 misuse."
+        ),
+    )
+    _add_selection(plan_parser)
+    grouping = plan_parser.add_mutually_exclusive_group()
+    grouping.add_argument(
+        "--independent",
+        choices=("cases", "checks"),
+        help=(
+            "state that all selected cases, or all selected checks, are independent of each other, and make a group "
+            "of each. Probe cannot check this (default: one group)"
+        ),
+    )
+    grouping.add_argument(
+        "--group",
+        dest="groups",
+        action="append",
+        nargs="+",
+        metavar="ID",
+        help=(
+            "make a group of these checks, or of the selected checks of these cases, and state that it is "
+            "independent of every other group; repeat until every selected check is in one group"
+        ),
+    )
+    plan_parser.add_argument(
+        "--json", metavar="FILE", help="file to write the plan to; - for standard output"
+    )
+
+    verify_parser = commands.add_parser(
+        "verify-plan",
+        help="verify a saved execution plan with a Corpus snapshot",
+        description=(
+            "Read a saved execution plan, select again from the snapshot, and compare the checks, their definitions "
+            "and lifecycle, and the exclusions. A verified plan is shown. Nothing is executed. Exit code: 0 "
+            "verified, 1 not verified, 2 misuse."
+        ),
+    )
+    verify_parser.add_argument("plan", metavar="PLAN", help="the saved plan; it is only read")
+    _add_corpus(verify_parser)
 
     for name, summary, description in (
         (
@@ -596,6 +660,95 @@ def _select(arguments: argparse.Namespace, out: TextIO, err: TextIO) -> int:
     if snapshot.defects or not selection.checks:
         return EXIT_FAILURE
     return EXIT_SUCCESS
+
+
+def _print_plan(document: dict[str, Any], verification: PlanVerification, out: TextIO | None, err: TextIO) -> bool:
+    """Show a verified plan, with its checks only if `out` is given. Return whether it succeeded."""
+    if out is not None:
+        lines = (
+            f"{index}\t{check.check_id}\t{check.digest}\t{check.state}\n"
+            for index, group in enumerate(verification.groups)
+            for check in group
+        )
+        if not _write_output("".join(lines), None, "plan", out, err):
+            return False
+    print(
+        f"plan: {document['digest']}: {_count(len(document['checks']), 'check')} in "
+        f"{_count(len(document['groups']), 'group')}, excluded {_count(len(document['excluded']), 'case')}",
+        file=err,
+    )
+    if document["corpus"]["collection"] == Collection.EXAMPLE:
+        print("note: example cases are never conformance evidence", file=err)
+    return True
+
+
+def _plan(arguments: argparse.Namespace, out: TextIO, err: TextIO) -> int:
+    try:
+        path = None if arguments.json is None else _output_path(arguments.json, "plan")
+    except ValueError as error:
+        print(f"{PROGRAM}: error: {error}", file=err)
+        return EXIT_USAGE
+    code, snapshot, selection = _load(arguments, err)
+    if code != EXIT_SUCCESS or snapshot is None:
+        return code
+    if selection is None:
+        return EXIT_FAILURE
+    if snapshot.defects or not selection.checks:
+        why = "the snapshot has Corpus defects" if snapshot.defects else "the selection has no check"
+        print(f"{PROGRAM}: error: no plan was made: {why}", file=err)
+        return EXIT_FAILURE
+    groups = arguments.groups
+    if arguments.independent == "cases":
+        groups = [[case_id] for case_id in sorted({check.case_id for check in selection.checks})]
+    elif arguments.independent == "checks":
+        groups = [[check.check_id] for check in selection.checks]
+    try:
+        text = plan_text(build_plan(snapshot, arguments.policy, groups))
+    except ValueError as error:
+        print(f"{PROGRAM}: error: {error}", file=err)
+        return EXIT_USAGE
+    # The plan is read and verified as written, so that a later verification agrees.
+    plan = read_plan(text.encode("utf-8"))
+    verification = verify_plan(plan, snapshot)
+    if plan.document is None or verification.diagnostics:
+        print(f"{PROGRAM}: error: the plan is invalid, so it was not written: {verification.diagnostics[0]}", file=err)
+        return EXIT_FAILURE
+    if arguments.json is not None and not _write_output(text, path, "plan", out, err):
+        return EXIT_FAILURE
+    shown = _print_plan(plan.document, verification, out if arguments.json is None else None, err)
+    return EXIT_SUCCESS if shown else EXIT_FAILURE
+
+
+_SHOWN_DIAGNOSTICS = 20
+
+
+def _verify_plan(arguments: argparse.Namespace, out: TextIO, err: TextIO) -> int:
+    code, plan = _read_companion(arguments.plan, "plan", read_plan, err)
+    if code == EXIT_USAGE:
+        return code
+    collection = Collection.CONFORMANCE
+    if plan is not None and plan.document is not None:
+        collection = Collection(plan.document["corpus"]["collection"])
+    try:
+        # Misuse takes precedence over an invalid plan.
+        snapshot = load_snapshot(arguments.corpus, collection)
+    except SnapshotNotFound as error:
+        print(f"{PROGRAM}: error: {error}", file=err)
+        return EXIT_USAGE
+    if plan is None or plan.document is None:
+        return EXIT_FAILURE
+    for defect in snapshot.defects:
+        print(f"defect: {defect.path}: {defect.code}: {defect.message}", file=err)
+    verification = verify_plan(plan, snapshot)
+    found = verification.diagnostics
+    if found:
+        for diagnostic in found[:_SHOWN_DIAGNOSTICS]:
+            print(f"{arguments.plan}: {diagnostic}", file=err)
+        if len(found) > _SHOWN_DIAGNOSTICS:
+            print(f"{arguments.plan}: {len(found) - _SHOWN_DIAGNOSTICS} more", file=err)
+        print("plan: not verified", file=err)
+        return EXIT_FAILURE
+    return EXIT_SUCCESS if _print_plan(plan.document, verification, out, err) else EXIT_FAILURE
 
 
 _COUNTS = (
@@ -1297,7 +1450,7 @@ def main(argv: Sequence[str] | None = None, out: TextIO | None = None, err: Text
         arguments = parser.parse_args(own)
     except SystemExit as exit_:
         return exit_.code if isinstance(exit_.code, int) else EXIT_USAGE
-    if arguments.command in ("select", "run"):
+    if arguments.command in ("select", "plan", "run"):
         try:
             arguments.policy = SelectionPolicy.of(
                 arguments.cases,
@@ -1326,6 +1479,10 @@ def main(argv: Sequence[str] | None = None, out: TextIO | None = None, err: Text
         return _energy(arguments, out, err)
     if arguments.command == "performance":
         return _performance(arguments, out, err)
+    if arguments.command == "plan":
+        return _plan(arguments, out, err)
+    if arguments.command == "verify-plan":
+        return _verify_plan(arguments, out, err)
     return _select(arguments, out, err)
 
 

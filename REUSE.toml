@@ -136,6 +136,9 @@ path = [
   # Report schemas (JSON), which have no comment syntax. See docs/report.md.
   "src/opentlv_probe/report/schemas/report-5.schema.json",
   "src/opentlv_probe/report/schemas/report-6.schema.json",
+  # Execution plan schema (JSON), which has no comment syntax. See
+  # docs/execution-plan.md.
+  "src/opentlv_probe/execution_plan/schemas/execution-plan-1.schema.json",
   # Replay record schema (JSON), which has no comment syntax. See
   # docs/replay.md.
   "src/opentlv_probe/record/schemas/replay-1.schema.json",

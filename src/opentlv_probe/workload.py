@@ -9,8 +9,8 @@ codes. Reading needs no adapter, profiler, sensor, or network connection,
 and never changes or repairs a document.
 
 Every companion artifact has a whole workload, so `read_document` and
-`workload_contradiction` also serve the artifacts that contain one. The
-documents are not trusted: their size is limited, and diagnostics escape
+`workload_contradiction` also serve the artifacts that contain one, and
+`read_document` also serves the execution plan. The documents are not trusted: their size is limited, and diagnostics escape
 their text as the report reader does.
 """
 
@@ -22,6 +22,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from functools import lru_cache
 from importlib.resources import files
+from importlib.resources.abc import Traversable
 from typing import Any, cast
 
 from jsonschema import Draft202012Validator
@@ -38,7 +39,7 @@ WORKLOAD_SCHEMA = "urn:opentlv:probe:schema:workload:1"
 """The schema identity of the workload that Probe reads."""
 
 DOCUMENT_LIMIT = 16 * 1024 * 1024
-"""The largest companion artifact in bytes that Probe reads."""
+"""The largest companion artifact or execution plan in bytes that Probe reads."""
 
 _SCHEMAS = files("opentlv_probe") / "companion" / "schemas"
 
@@ -85,22 +86,26 @@ def _place(error: ValidationError) -> tuple[int, tuple[str | int, ...], str]:
 
 
 @lru_cache(maxsize=None)
-def _validator(identity: str) -> Any:
+def _validator(identity: str, schemas: Traversable) -> Any:
     name, version = identity.split(":")[-2:]
-    schema = parse((_SCHEMAS / f"{name}-{version}.schema.json").read_bytes())
+    schema = parse((schemas / f"{name}-{version}.schema.json").read_bytes())
     return _Validator(schema, registry=Registry())
 
 
 def read_document(
-    data: bytes, identity: str, prefix: str, contradiction: Callable[[dict[str, Any]], Diagnostic | None]
+    data: bytes,
+    identity: str,
+    prefix: str,
+    contradiction: Callable[[dict[str, Any]], Diagnostic | None],
+    schemas: Traversable = _SCHEMAS,
 ) -> SavedDocument:
-    """Validate the bytes of a companion artifact with the schema `identity`.
+    """Validate the bytes of an artifact with the schema `identity` in the directory `schemas`.
 
     The codes of the artifact begin with `prefix`. `contradiction` returns
     the first broken rule of a document that is valid against its schema.
     """
     try:
-        found = _read(data, identity, prefix, contradiction)
+        found = _read(data, identity, prefix, contradiction, schemas)
     except RecursionError:
         # A document can pass the parser close to its limit and exceed it here.
         found = Diagnostic("json.syntax", "document is nested too deeply")
@@ -111,7 +116,11 @@ def read_document(
 
 
 def _read(
-    data: bytes, identity: str, prefix: str, contradiction: Callable[[dict[str, Any]], Diagnostic | None]
+    data: bytes,
+    identity: str,
+    prefix: str,
+    contradiction: Callable[[dict[str, Any]], Diagnostic | None],
+    schemas: Traversable,
 ) -> dict[str, Any] | Diagnostic:
     if len(data) > DOCUMENT_LIMIT:
         message = f"the document has {len(data)} bytes, and Probe reads at most {DOCUMENT_LIMIT}"
@@ -126,7 +135,7 @@ def _read(
     if value["schema"] != identity:
         message = f"unsupported schema identity {shorten(json_text(value['schema']))}"
         return Diagnostic(f"{prefix}.unsupported", message, "/schema")
-    error = min(_validator(identity).iter_errors(value), key=_place, default=None)
+    error = min(_validator(identity, schemas).iter_errors(value), key=_place, default=None)
     if error is not None:
         return Diagnostic(f"{prefix}.invalid", escape(shorten(error.message)), pointer(tuple(error.absolute_path)))
     document = cast(dict[str, Any], value)

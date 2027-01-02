@@ -72,7 +72,8 @@ summary: selected 1 check of 1 case from the conformance collection, excluded 0 
 ```
 
 Without `--case`, the command lists all 2,457 checks. You can also
-[select by format, rule set, tag, or request](docs/selection.md).
+[select by format, rule set, tag, or request](docs/selection.md), and save a selection
+as an [execution plan](docs/execution-plan.md).
 
 ### Run a check
 
@@ -205,6 +206,8 @@ Limitations:
 ### Select checks
 
 - [Selection](docs/selection.md): the filters for checks and how they combine.
+- [Execution plan](docs/execution-plan.md): save the exact checks and their independent
+  groups, and verify them again with a snapshot. No command runs a plan yet.
 
 ### Write an adapter
 
