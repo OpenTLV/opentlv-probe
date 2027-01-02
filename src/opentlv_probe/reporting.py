@@ -44,7 +44,7 @@ from .paths import OutsideSnapshot, snapshot_path
 from .policy import CheckResult, CiReason, CiResult, SessionAssessment, assess
 from .resources import LimitControl, ResourceControls
 from .schemas import shorten
-from .selection import Selection, SelectionPolicy
+from .selection import Selection, SelectionPolicy, recorded_policy
 from .session import ExecutionControls, ExecutionStatus, StreamCapture
 from .snapshot import LOG_PATHS, REGISTRY_PATH, Snapshot
 from .strictjson import JsonValue
@@ -584,7 +584,8 @@ def build_report(
     """Evaluate the sessions of a test execution and build its report.
 
     `selection` is the selection that `policy` yields, or `None` when the
-    collection is unusable. Each session must have run the checks of the
+    collection is unusable. Metadata filters are recorded as the cases and
+    requests that they selected. Each session must have run the checks of the
     selection of `snapshot`. `corpus_path` is the snapshot path as given,
     and `command` the command line that ran Probe, if any; both are
     reproduction information.
@@ -601,6 +602,7 @@ def build_report(
     assessment = assess(snapshot, selection, sessions, declarations)
     indexes = {declaration.key: index for index, declaration in enumerate(declarations)}
     selected = len(selection.checks) if selection is not None else 0
+    recorded = recorded_policy(policy, selection)
     sessions_ = [_implementation(item, snapshot, indexes) for item in assessment.sessions]
     implementations: list[JsonValue] = [record for record, _ in sessions_]
     result, reasons = assessment.result, assessment.reasons
@@ -627,9 +629,9 @@ def build_report(
             "defects": [_defect(defect) for defect in snapshot.defects],
         },
         "selection": {
-            "cases": sorted(policy.case_ids),
-            "include_deprecated": policy.include_deprecated,
-            "requests": [list(key) for key in sorted(policy.requests)],
+            "cases": sorted(recorded.case_ids),
+            "include_deprecated": recorded.include_deprecated,
+            "requests": [list(key) for key in sorted(recorded.requests)],
             "checks": selected,
             "excluded": []
             if selection is None

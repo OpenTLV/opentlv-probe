@@ -71,8 +71,8 @@ fixed.flat.000003/decode  sha256:620ddbb1b649797d923e85e4693e1bc79ffb61940e18aef
 summary: selected 1 check of 1 case from the conformance collection, excluded 0 cases, found 0 Corpus defects
 ```
 
-Without `--case`, the command lists all 2,457 checks. To select by format and
-operation, use [`--request`](docs/release-scoped-upgrade.md#choose-a-toolchain).
+Without `--case`, the command lists all 2,457 checks. You can also
+[select by format, rule set, tag, or request](docs/selection.md).
 
 ### Run a check
 
@@ -201,6 +201,10 @@ Limitations:
   supported real target yet, so real profiles give counts only.
 
 ## Documentation
+
+### Select checks
+
+- [Selection](docs/selection.md): the filters for checks and how they combine.
 
 ### Write an adapter
 

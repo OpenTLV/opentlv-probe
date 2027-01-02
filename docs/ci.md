@@ -283,7 +283,7 @@ it is not a required check; see the [governance record](governance.md#actions-an
 | Reusable workflows | Full CI and the Release workflow call only workflows of this repository, which run from the same commit; they pass no secrets |
 | External code | The Release workflow runs the release tools of OpenTLV/.github from a checkout pinned to a full commit SHA; see [update the release tools](releasing.md#update-the-release-tools) |
 | Artifacts | Only a quality job called with a release version uploads an artifact, the tested `release-assets`. Every Release job that uses them checks the download digest and verifies them against the candidate first |
-| Timeouts | Ten minutes per job; two minutes for `full-ci`, five for `candidate`, `release-gate`, and `attest` |
+| Timeouts | Ten minutes per job; 20 minutes for `quality`, two for `full-ci`, five for `candidate`, `release-gate`, and `attest` |
 | Concurrency | Each workflow names its own concurrency group, because a called workflow sees the caller's workflow name and run ID. A new push to a pull request cancels its older runs. Pushes to `main`, manual runs, Full CI, and Release runs keep their own runs. Release publication runs in the single `release-publication` group and is never cancelled |
 | Runners and caches | GitHub-hosted ephemeral runners with no dependency cache |
 
@@ -299,15 +299,16 @@ token with write access to a job that runs pull request code.
 | `actions/upload-artifact` | v7.0.2 | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` |
 | `actions/download-artifact` | v8.0.2 | `9000827ccba6bdab643e8b6fd33ac0654aef8333` |
 | `actions/attest` | v4.2.2 | `1e69f48acb82d1966a394da916b4c1698aa569d6` |
-| `actions/create-github-app-token` | v3.4.0 | `f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc` |
+| `actions/create-github-app-token` | v3.5.0 | `acaece7d8da19e4b5d04e168913c70a76932682e` |
 
-On 2026-12-14 for the first two actions, and on 2026-12-21 for the other
-four, `git ls-remote` showed that each release tag points to the listed
-commit. OpenTLV/opentlv-workspace pins the same artifact and attestation
-actions, and OpenTLV/opentlv-corpus the same token action. To update an action, by hand or in a Dependabot pull request,
-review its release notes, verify that the new tag resolves to the commit
-you pin, then update the SHA and the version comment in every workflow and
-this table together:
+On 2026-12-14 for the first two actions, on 2026-12-21 for the next three,
+and on 2027-01-02 for `actions/create-github-app-token`, `git ls-remote`
+showed that each release tag points to the listed commit.
+OpenTLV/opentlv-workspace pins the same artifact and attestation actions,
+and OpenTLV/opentlv-corpus the same token action. To update an action, by
+hand or in a Dependabot pull request, review its release notes, verify that
+the new tag resolves to the commit you pin, then update the SHA and the
+version comment in every workflow and this table together:
 
 ```sh
 git ls-remote https://github.com/actions/checkout refs/tags/v7.0.1
