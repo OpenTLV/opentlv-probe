@@ -1,0 +1,223 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:opentlv:probe:schema:execution-plan:1",
+  "title": "OpenTLV Probe execution plan, version 1",
+  "description": "The exact checks of a selection on one pinned Corpus snapshot, with their groups. It is no evidence that a check ran. See docs/execution-plan.md.",
+  "type": "object",
+  "required": [
+    "schema",
+    "corpus",
+    "selection",
+    "checks",
+    "excluded",
+    "groups",
+    "digest"
+  ],
+  "properties": {
+    "schema": {
+      "const": "urn:opentlv:probe:schema:execution-plan:1"
+    },
+    "corpus": {
+      "description": "The snapshot that the plan is valid for.",
+      "type": "object",
+      "required": [
+        "collection",
+        "sha256"
+      ],
+      "properties": {
+        "collection": {
+          "enum": [
+            "conformance",
+            "example"
+          ]
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "The content digest of the snapshot, as in corpus.snapshot.sha256 of a report."
+        }
+      },
+      "additionalProperties": false
+    },
+    "selection": {
+      "description": "The filters of the selection. An empty array does not restrict it. Every array is in strictly ascending order.",
+      "type": "object",
+      "required": [
+        "cases",
+        "include_deprecated",
+        "requests",
+        "formats",
+        "rules",
+        "tags",
+        "required_capabilities"
+      ],
+      "properties": {
+        "cases": {
+          "description": "Case IDs.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/case_id"
+          }
+        },
+        "include_deprecated": {
+          "type": "boolean"
+        },
+        "requests": {
+          "description": "Exact requests: format, rule set, operation, strictness, and view.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 5,
+            "maxItems": 5,
+            "prefixItems": [
+              {
+                "$ref": "#/$defs/format"
+              },
+              {
+                "$ref": "#/$defs/rules"
+              },
+              {
+                "$ref": "#/$defs/word"
+              },
+              {
+                "$ref": "#/$defs/word"
+              },
+              {
+                "$ref": "#/$defs/word"
+              }
+            ]
+          }
+        },
+        "formats": {
+          "description": "Formats.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/format"
+          }
+        },
+        "rules": {
+          "description": "Rule sets.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/rules"
+          }
+        },
+        "tags": {
+          "description": "Tags.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/key"
+          }
+        },
+        "required_capabilities": {
+          "description": "Required capabilities, which say nothing about an adapter.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/key"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "checks": {
+      "description": "Every selected check, in strictly ascending order of its ID.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "check_id",
+          "digest",
+          "state"
+        ],
+        "properties": {
+          "check_id": {
+            "$ref": "#/$defs/check_id"
+          },
+          "digest": {
+            "$ref": "#/$defs/digest"
+          },
+          "state": {
+            "description": "The projected lifecycle state of the case.",
+            "enum": [
+              "active",
+              "deprecated"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "excluded": {
+      "description": "Every case that the filters for cases match and that the lifecycle excludes, in strictly ascending order of its ID.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "case_id",
+          "reason"
+        ],
+        "properties": {
+          "case_id": {
+            "$ref": "#/$defs/case_id"
+          },
+          "reason": {
+            "enum": [
+              "deprecated",
+              "invalid"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "groups": {
+      "description": "The checks of each group, by ID. Every check is in exactly one group. More than one group states that the groups are independent of each other.",
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/check_id"
+        },
+        "minItems": 1
+      },
+      "minItems": 1
+    },
+    "digest": {
+      "description": "The SHA-256 digest of the canonical form of all other members.",
+      "$ref": "#/$defs/digest"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "case_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]{0,15}\\.[a-z][a-z0-9]{0,15}\\.(?!000000)[0-9]{6}$"
+    },
+    "check_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]{0,15}\\.[a-z][a-z0-9]{0,15}\\.(?!000000)[0-9]{6}/(?=.{1,32}$)[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "format": {
+      "type": "string",
+      "pattern": "^urn:opentlv:corpus:standard:[a-z]+$"
+    },
+    "rules": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]{0,15}$"
+    },
+    "word": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "key": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "maxLength": 32
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    }
+  }
+}

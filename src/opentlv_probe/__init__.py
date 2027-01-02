@@ -66,6 +66,7 @@ from .model import (
     Unusable,
     UnusableCase,
 )
+from .plan import PLAN_SCHEMA, PlanVerification, build_plan, plan_text, read_plan, verify_plan
 from .policy import Assessment, CheckResult, CiReason, CiResult, SessionAssessment, assess
 from .reporting import (
     GROUPED_REPORT_SCHEMA,
@@ -116,6 +117,7 @@ __all__ = [
     "KNOWN_DEFECTS_SCHEMAS",
     "LIFECYCLE_SCHEMAS",
     "MISSING",
+    "PLAN_SCHEMA",
     "PROTOCOL_VERSIONS",
     "REGISTRY_SCHEMAS",
     "REPORT_SCHEMAS",
@@ -156,6 +158,7 @@ __all__ = [
     "LimitControl",
     "LimitState",
     "Limits",
+    "PlanVerification",
     "Projection",
     "ProtocolViolation",
     "ReasonMatch",
@@ -190,6 +193,7 @@ __all__ = [
     "UnusableCase",
     "Verdict",
     "assess",
+    "build_plan",
     "build_report",
     "canonicalize",
     "decide",
@@ -201,8 +205,11 @@ __all__ = [
     "load_known_defects",
     "load_snapshot",
     "match_known_defects",
+    "plan_text",
     "read_known_defects",
+    "read_plan",
     "report_error",
     "resolve_limits",
     "select",
+    "verify_plan",
 ]

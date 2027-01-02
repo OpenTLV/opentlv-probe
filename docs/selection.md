@@ -6,7 +6,8 @@ SPDX-License-Identifier: MIT
 # Selecting checks
 
 `opentlv-probe select` lists the checks of a selection, and `opentlv-probe run` runs
-them. Both commands and the [Python API](#python-api) use the same policy. Without a
+them. `opentlv-probe plan` records them in an [execution plan](execution-plan.md). All
+three commands and the [Python API](#python-api) use the same policy. Without a
 filter, they select every check of every active case.
 
 For example, this lists the BER-TLV checks that have the tag `nested` or `constructed`:
