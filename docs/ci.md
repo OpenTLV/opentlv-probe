@@ -299,15 +299,16 @@ token with write access to a job that runs pull request code.
 | `actions/upload-artifact` | v7.0.2 | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` |
 | `actions/download-artifact` | v8.0.2 | `9000827ccba6bdab643e8b6fd33ac0654aef8333` |
 | `actions/attest` | v4.2.2 | `1e69f48acb82d1966a394da916b4c1698aa569d6` |
-| `actions/create-github-app-token` | v3.4.0 | `f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc` |
+| `actions/create-github-app-token` | v3.5.0 | `acaece7d8da19e4b5d04e168913c70a76932682e` |
 
-On 2026-12-14 for the first two actions, and on 2026-12-21 for the other
-four, `git ls-remote` showed that each release tag points to the listed
-commit. OpenTLV/opentlv-workspace pins the same artifact and attestation
-actions, and OpenTLV/opentlv-corpus the same token action. To update an action, by hand or in a Dependabot pull request,
-review its release notes, verify that the new tag resolves to the commit
-you pin, then update the SHA and the version comment in every workflow and
-this table together:
+On 2026-12-14 for the first two actions, on 2026-12-21 for the next three,
+and on 2027-01-02 for `actions/create-github-app-token`, `git ls-remote`
+showed that each release tag points to the listed commit.
+OpenTLV/opentlv-workspace pins the same artifact and attestation actions,
+and OpenTLV/opentlv-corpus the same token action. To update an action, by
+hand or in a Dependabot pull request, review its release notes, verify that
+the new tag resolves to the commit you pin, then update the SHA and the
+version comment in every workflow and this table together:
 
 ```sh
 git ls-remote https://github.com/actions/checkout refs/tags/v7.0.1
