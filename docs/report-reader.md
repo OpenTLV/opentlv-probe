@@ -6,7 +6,7 @@ SPDX-License-Identifier: MIT
 # Offline report reader
 
 This document specifies how Probe reads a saved [report](report.md) of
-version 5 or 6: when it accepts the report, how it describes an invalid
+version 5, 6, or 7: when it accepts the report, how it describes an invalid
 one, what it shows, and how its commands exit ([#60], part of [#47]).
 
 `opentlv-probe validate` and `opentlv-probe inspect` implement validation
@@ -14,7 +14,8 @@ and inspection as specified here ([#61]), and `inspect --format markdown`
 writes the same views as Markdown ([#62]). Version 5 has rules and views of
 its own for the [results of each format and request](report.md#formats-and-requests)
 ([#63]), and version 6 for the [sessions of an
-execution](report.md#sessions-of-an-execution) ([#87]).
+execution](report.md#sessions-of-an-execution) ([#87]), and version 7 for the
+[execution of a plan](report.md#execution-of-a-plan) ([#109]).
 
 The key words "must", "must not", "should", and "may" are to be
 interpreted as described in [RFC 2119].
@@ -211,6 +212,39 @@ others:
    exactly with the exit status of `SIGXCPU`. A check that ended its session is
    `resource-limit`, and not `crashed`, exactly when the session has a limit event.
 
+### Plan of version 7: `report.plan`
+
+1. `plan.document` is valid by the [rules of the plan](execution-plan.md#verification)
+   that need no snapshot. Otherwise, the reader reports only this, with the code of the
+   plan in the message.
+2. `corpus` has the collection and the snapshot digest of the plan, and no defect.
+3. `selection` has the `include_deprecated` and the excluded cases of the plan, with their
+   reasons. Without a metadata filter, it also has the cases and requests of the plan.
+4. The checks have exactly the IDs, digests, and lifecycle states of the plan.
+5. `plan_groups` has one element for each group of the plan, and `plan_group` of each
+   check is the group that has it.
+
+### Groups of version 7: `report.session`
+
+The rules for the [sessions of version 6](#sessions-of-version-6-reportsession) apply to
+the sessions and checks of each started group, with these changes:
+
+1. Only the first group can have the `reference` handshake. A group with an `interruption`
+   has the stop reason `harness-error`. It can have no session, and it can have ended
+   between two sessions.
+2. The checks of a group that was not started are `not-run`, without `support` and
+   `session`.
+3. The groups that were not started are the last ones. Without a reference handshake, only
+   the first group was started.
+4. The stop reason `finished` requires that every group was started, that none was
+   cancelled, and that none has a
+   [failure that concerns the others](execution-plan.md#when-a-group-fails).
+5. `cancelled` requires a cancelled group or one that was not started, and `group-failed`
+   a failure that concerns the others or a group that was not started.
+
+Only in a group with the interruption `probe-failed`, a `harness-error` check can have no
+request. Its `support` is then `null`, and no check of the group is `not-run`.
+
 ### Executions: `report.execution`
 
 The execution status decides which evidence a check has:
@@ -284,7 +318,7 @@ from the verdict and is checked by the schema.
    that rules 1 to 6 report.
 10. Version 5: `not_judged` has exactly the combinations of the groups whose
     `judged` is 0, in the same order.
-11. Version 6: `not_run` is the number of checks with the status `not-run`.
+11. From version 6: `not_run` is the number of checks with the status `not-run`.
 
 Zero judged checks are consistent when no check has the verdict `pass` or
 `fail`. The CI rules then require the reason `no-judged-checks`.
@@ -341,9 +375,9 @@ Each diagnostic has a code, a message, and, where one exists, a location:
 | `json.encoding`, `json.duplicate-member`, `json.number`, `json.string` | Strict JSON | None. The message names the member or the value where it is known |
 | `json.syntax` | JSON syntax | Line and column, counted from 1, except for a document that is nested too deeply |
 | `report.snapshot` | Incomplete manifest or content pin mismatch | `/corpus/snapshot` |
-| `report.unsupported` | Unknown report or protocol version | `/schema`, or `session/protocol/selected` of the session. In version 6, `protocol/selected` of the execution or `changed_handshake` of the session |
+| `report.unsupported` | Unknown report or protocol version | `/schema`, or `session/protocol/selected` of the session. In version 6, `protocol/selected` of the execution or `changed_handshake` of the session, and in version 7 the same |
 | `report.schema` | The report schema, or no object with a string `schema` | The value that violates it |
-| `report.identity`, `report.selection`, `report.session`, `report.execution`, `report.record`, `report.evaluation`, `report.count`, `report.declaration`, `report.ci` | The [consistency rules](#consistency-rules) of that name | The record that contradicts the others |
+| `report.plan`, `report.identity`, `report.selection`, `report.session`, `report.execution`, `report.record`, `report.evaluation`, `report.count`, `report.declaration`, `report.ci` | The [consistency rules](#consistency-rules) of that name | The record that contradicts the others |
 
 - A location in the document is an RFC 6901 JSON Pointer, with `~` and `/`
   in member names escaped. The document as a whole is written as
@@ -462,7 +496,8 @@ In this order:
    verdict, in version 6 the index of its session, reason match, disposition, and,
    in version 2, declaration index. In version 6, "Execution" with the isolation,
    the stop reason, the limits, and the evidence of each of its sessions takes the
-   place of the session.
+   place of the session. Version 7 shows the sessions under each group of the plan, and
+   the group of each check. Before the selection, it has a section with the plan.
 7. **Diagnostics.** The session details and the retained standard error,
    labeled as diagnostics that never affect a result.
 
@@ -492,8 +527,8 @@ name, because their order carries no meaning.
 | `0` | `0` | `judged` |
 | An empty string or array | `""`, or an explicit empty list | `selection.cases` |
 
-Members that only version 6 has, such as `not_run`, are not shown for the
-versions before it, whose views stay as they are.
+Members that version 5 does not have, such as `not_run`, are not shown for it, and
+neither are those of version 7 for version 6. Their views stay as they are.
 
 The view must not replace one of these with another. In particular, it must
 not show `known` as 0 for version 1, or compute a count or a group that the
@@ -601,6 +636,7 @@ and strict JSON refuses with `json.number`.
 [#62]: https://github.com/OpenTLV/opentlv-probe/issues/62
 [#63]: https://github.com/OpenTLV/opentlv-probe/issues/63
 [#87]: https://github.com/OpenTLV/opentlv-probe/issues/87
+[#109]: https://github.com/OpenTLV/opentlv-probe/issues/109
 [run example]: ../tests/data/reports/report-1.run.txt
 [check example]: ../tests/data/reports/report-1.check.txt
 [markdown run example]: ../tests/data/reports/report-1.run.md

@@ -41,6 +41,7 @@ from .canonical import canonicalize
 from .evaluation import Evaluation, Verdict, evaluate
 from .execution import CheckExecution, SessionResult
 from .isolation import ExecutionResult
+from .plan_execution import PlanExecution
 from .schemas import shorten
 from .snapshot import Snapshot
 from .strictjson import JsonValue, StrictJsonError, parse
@@ -332,13 +333,13 @@ def require_unique(declarations: Sequence[KnownDefect]) -> None:
 
 def match_evaluated(
     declarations: Sequence[KnownDefect],
-    session: SessionResult | ExecutionResult,
+    session: SessionResult | ExecutionResult | PlanExecution,
     results: Sequence[tuple[CheckExecution, Evaluation]],
     snapshot_sha256: str | None,
 ) -> tuple[DeclarationMatch, ...]:
     """Match declarations against checks that the caller has already evaluated.
 
-    `session` is one session or a test execution in several ones, whose
+    `session` is one session, a test execution in several ones, or a plan, whose
     declarations are matched once, with its reference handshake. Each item
     of `results` pairs an execution of `session` with the
     evaluation that `evaluate` returns for it; this function trusts that

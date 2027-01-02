@@ -3,7 +3,7 @@
 
 """Offline reading and validation of a saved report.
 
-`read_report` takes the bytes of a report of version 1, 2, 3, or 4 and
+`read_report` takes the bytes of a report of version 5, 6, or 7 and
 decides whether it is valid, unsupported, or invalid. It needs no Corpus
 snapshot, adapter, or network connection, starts no process, and never
 changes or repairs the report. `docs/report-reader.md` specifies the
@@ -34,9 +34,11 @@ from .canonical import canonicalize
 from .evaluation import DIFFERENCE_LIMIT, MISSING, Change, Verdict, difference, expected_results, judge
 from .isolation import HandshakeRelation, Isolation, IsolationMode, SessionStart, StopReason, next_step
 from .known_defects import DeclarationOutcome, StaleCause
+from .plan_execution import PlanStop
 from .policy import CiReason, ci_result
 from .reporting import (
     GROUPED_REPORT_SCHEMA,
+    PLAN_REPORT_SCHEMA,
     REPORT_SCHEMAS,
     snapshot_error,
     selected_files_error,
@@ -55,6 +57,7 @@ Path: TypeAlias = tuple[str | int, ...]
 """The member names and indexes that lead to a value of the document."""
 
 _CONSISTENCY_CODES = (
+    "report.plan",
     "report.identity",
     "report.selection",
     "report.session",
@@ -213,12 +216,36 @@ def _read(data: bytes) -> tuple[ReadStatus, dict[str, Any] | None, list[Diagnost
     if unsupported:
         return ReadStatus.UNSUPPORTED, None, unsupported
 
+    if document["schema"] == PLAN_REPORT_SCHEMA:
+        broken = _invalid_plan(document["plan"]["document"])
+        if broken is not None:
+            return ReadStatus.INVALID, None, [broken]
     diagnostics = _Rules(document).run()
     if diagnostics:
         return ReadStatus.INVALID, None, diagnostics
     if problem := selected_files_error(document):
         return ReadStatus.INVALID, None, [Diagnostic("report.snapshot", problem, "/corpus/files")]
     return ReadStatus.VALID, document, []
+
+
+def _invalid_plan(plan: dict[str, Any]) -> Diagnostic | None:
+    """Return the first rule of its own contract that the recorded plan breaks."""
+    from .plan import plan_text, read_plan  # It imports this module.
+
+    found = read_plan(plan_text(plan).encode("utf-8")).diagnostic
+    if found is None:
+        return None
+    place = found.location if found.location is not None and found.location.startswith("/") else ""
+    return Diagnostic("report.plan", f"{found.code}: {found.message}", f"/plan/document{place}")
+
+
+def _all_sessions(implementation: dict[str, Any]) -> Iterator[tuple[Path, dict[str, Any]]]:
+    """Yield the location and the record of each element of a list of sessions."""
+    for index, session in enumerate(implementation.get("sessions", ())):
+        yield ("sessions", index), session
+    for number, group in enumerate(implementation.get("plan_groups", ())):
+        for index, session in enumerate(group["sessions"]):
+            yield ("plan_groups", number, "sessions", index), session
 
 
 def json_diagnostic(error: StrictJsonError, document: str = "a report") -> Diagnostic:
@@ -243,8 +270,8 @@ def _unsupported_protocols(document: dict[str, Any]) -> Iterator[tuple[int, Path
         if "session" in implementation:
             selected = ("session", *selected)
         handshakes: list[tuple[Path, dict[str, Any] | None]] = [(selected, implementation["handshake"])]
-        for index, session in enumerate(implementation.get("sessions", ())):
-            handshakes.append((("sessions", index, "changed_handshake"), session["changed_handshake"]))
+        for place, session in _all_sessions(implementation):
+            handshakes.append(((*place, "changed_handshake"), session["changed_handshake"]))
         for path, record in handshakes:
             version = (record or {}).get("version")
             # Any other value is no protocol version, so the record is invalid.
@@ -298,13 +325,25 @@ def _failed_sessions(implementation: dict[str, Any]) -> Iterator[Path]:
         if implementation["session"]["status"] != SessionStatus.COMPLETED:
             yield "session", "status"
         return
+    if "plan_groups" in implementation:
+        if implementation["stop"]["reason"] != PlanStop.FINISHED:
+            yield "stop", "reason"
+        for number, group in enumerate(implementation["plan_groups"]):
+            if group["stop"] is not None and group["stop"]["reason"] != StopReason.FINISHED:
+                yield "plan_groups", number, "stop", "reason"
+            yield from _failed_of(("plan_groups", number), group["sessions"])
+        return
     if implementation["isolation"]["stop"]["reason"] != StopReason.FINISHED:
         yield "isolation", "stop", "reason"
-    for index, session in enumerate(implementation["sessions"]):
+    yield from _failed_of((), implementation["sessions"])
+
+
+def _failed_of(base: Path, sessions: list[dict[str, Any]]) -> Iterator[Path]:
+    for index, session in enumerate(sessions):
         if session["status"] != SessionStatus.COMPLETED:
-            yield "sessions", index, "status"
+            yield *base, "sessions", index, "status"
         if session["cleanup"] == Cleanup.UNCONFIRMED:
-            yield "sessions", index, "cleanup"
+            yield *base, "sessions", index, "cleanup"
 
 
 def _judged(check: dict[str, Any]) -> bool:
@@ -329,6 +368,9 @@ _SIGXCPU_EXIT = -24
 """The exit status of an adapter that `SIGXCPU` ended, as Linux numbers this signal."""
 
 _NO_HANDSHAKE = (SessionStatus.START_FAILED, SessionStatus.HANDSHAKE_FAILED, SessionStatus.HARNESS_ERROR)
+
+_PROBE_FAILED = "probe-failed"
+"""The interruption of a group that a defect in Probe ended."""
 
 _CASE_MEMBERS = ("digest", "state", "standard")
 """The members of a check that come from its case. Only versions 3 and 4 have `standard`."""
@@ -363,6 +405,15 @@ def _observation(check: dict[str, Any]) -> dict[str, JsonValue] | None:
     return None
 
 
+def _group_path(base: Path, number: int, positions: list[int], path: Path) -> Path:
+    """Return the location in the report of a location in the view of one group."""
+    if path[0] == "checks":
+        return (*base, "checks", positions[cast(int, path[1])], *path[2:])
+    if path[0] == "controls":
+        return (*base, "plan_groups", number, "limits", *path[1:])
+    return (*base, "plan_groups", number, *(path[1:] if path[0] == "isolation" else path))
+
+
 def _change(change: Change) -> dict[str, JsonValue]:
     item: dict[str, Any] = {"pointer": change.pointer}
     if change.expected is not MISSING:
@@ -382,10 +433,15 @@ class _Rules:
     def __init__(self, document: dict[str, Any]) -> None:
         self.document = document
         self.sessions = document["schema"] == SESSIONS_REPORT_SCHEMA
-        self.groups = self.sessions or document["schema"] == GROUPED_REPORT_SCHEMA
+        self.plan = document["schema"] == PLAN_REPORT_SCHEMA
+        self.groups = self.sessions or self.plan or document["schema"] == GROUPED_REPORT_SCHEMA
+        self.unknown: set[str] = set()
+        """The IDs of the checks for which Probe does not know whether it sent them."""
         self.found: list[tuple[str, Path, str]] = []
 
     def run(self) -> list[Diagnostic]:
+        if self.plan:
+            self._planned()
         self._selection()
         for number, implementation in enumerate(self.document["implementations"]):
             self._implementation(("implementations", number), implementation)
@@ -411,6 +467,34 @@ class _Rules:
             position.append(part if isinstance(part, int) else list(value).index(part))
             value = value[part]
         return tuple(position)
+
+    # Plan
+
+    def _planned(self) -> None:
+        """Compare the records that repeat the plan with it."""
+        code, plan = "report.plan", self.document["plan"]["document"]
+        corpus, selection = self.document["corpus"], self.document["selection"]
+        if corpus["collection"] != plan["corpus"]["collection"]:  # 2
+            self._add(code, ("corpus", "collection"), "differs from the collection of the plan")
+        if (corpus["snapshot"] or {}).get("sha256") != plan["corpus"]["sha256"]:
+            self._add(code, ("corpus", "snapshot"), "its digest differs from the one of the plan")
+        if corpus["defects"]:
+            self._add(code, ("corpus", "defects"), "recorded a defect, but a plan needs a snapshot without one")
+        filters = plan["selection"]  # 3
+        repeated = ["include_deprecated"]
+        if not any(filters[name] for name in ("formats", "rules", "tags", "required_capabilities")):
+            repeated += ["cases", "requests"]
+        for name in repeated:
+            if selection[name] != filters[name]:
+                self._add(code, ("selection", name), "differs from the selection of the plan")
+        excluded = [{"case_id": item["case_id"], "reason": item["reason"]} for item in selection["excluded"]]
+        if excluded != plan["excluded"]:
+            self._add(code, ("selection", "excluded"), "differs from the excluded cases of the plan")
+        for number, implementation in enumerate(self.document["implementations"]):  # 4
+            names = ("check_id", "digest", "state")
+            checks = [{name: check[name] for name in names} for check in implementation["checks"]]
+            if checks != plan["checks"]:
+                self._add(code, ("implementations", number, "checks"), "these are not exactly the checks of the plan")
 
     # Selection
 
@@ -468,7 +552,9 @@ class _Rules:
         self._identities(base, checks)
         if base[1] != 0:
             self._same_checks(base, checks)
-        if self.sessions:
+        if self.plan:
+            self._plan_groups(base, implementation)
+        elif self.sessions:
             self._execution_sessions(base, implementation)
         else:
             self._session(base, implementation)
@@ -484,7 +570,7 @@ class _Rules:
         code = "report.identity"
         selection = self.document["selection"]
         cases: dict[str, dict[str, Any]] = {}
-        requests: dict[tuple[int | None, str], str] = {}
+        requests: dict[tuple[int | None, int | None, str], str] = {}
         previous: str | None = None
         for index, check in enumerate(checks):
             path = (*base, "checks", index)
@@ -514,8 +600,8 @@ class _Rules:
                     self._add(code, (*path, member), message)
             request_id = check["request_id"]
             if request_id is not None:  # 4
-                # Only version 4 names the session. In every other one, all checks have the same.
-                request = check.get("session"), request_id
+                # Version 5 names no session, because all checks have the same.
+                request = check.get("plan_group"), check.get("session"), request_id
                 if request in requests:
                     message = (
                         f"{_brief(request_id)} of the check {name} "
@@ -627,9 +713,9 @@ class _Rules:
     def _handshake(self, base: Path, implementation: dict[str, Any]) -> Handshake | None:
         # Record 1
         offered = implementation.get("session", implementation)["protocol"]["offered"]
-        for index, session in enumerate(implementation.get("sessions", ())):
+        for place, session in _all_sessions(implementation):
             if session["changed_handshake"] is not None:
-                location = (*base, "sessions", index, "changed_handshake")
+                location = (*base, *place, "changed_handshake")
                 self._valid_handshake(location, session["changed_handshake"], offered)
         record = implementation["handshake"]
         return None if record is None else self._valid_handshake((*base, "handshake"), record, offered)
@@ -645,20 +731,127 @@ class _Rules:
 
     def _execution_sessions(self, base: Path, implementation: dict[str, Any]) -> None:
         self._copied(base, implementation, (*base, "protocol"), implementation["protocol"])  # Session 1
-        sessions, record = implementation["sessions"], implementation["handshake"]
-        if record is not None and not sessions:
+        if implementation["handshake"] is not None and not implementation["sessions"]:
             self._add("report.session", (*base, "handshake"), "recorded a handshake, but there is no session")
-        members = self._members(base, implementation)
+        self._session_rules(base, implementation)
+
+    def _session_rules(
+        self, base: Path, implementation: dict[str, Any], later: bool = False, interruption: str | None = None
+    ) -> None:
+        """Apply the rules for the sessions of an execution, or of one group of a plan in the same form.
+
+        A `later` group does not have the reference handshake, and an
+        `interruption` can end a group between two sessions.
+        """
+        sessions = implementation["sessions"]
+        members = self._members(base, implementation, interruption)
         enforced = self._limits(base, implementation)
         for index, (session, checks) in enumerate(zip(sessions, members)):
             path = (*base, "sessions", index)
             self._process(path, session, implementation["controls"]["stderr_limit"])  # Session 3 and 4
-            self._relation(path, index, implementation)
+            self._relation(path, index, implementation, later)
             self._requests(path, base, implementation, index, checks)
             self._limit_events(path, base, session, checks, enforced)
-        self._transitions(base, implementation, members)
+        self._transitions(base, implementation, members, interruption)
 
-    def _members(self, base: Path, implementation: dict[str, Any]) -> list[list[tuple[int, dict[str, Any]]]]:
+    # The groups of version 7
+
+    def _plan_groups(self, base: Path, implementation: dict[str, Any]) -> None:
+        self._copied(base, implementation, (*base, "protocol"), implementation["protocol"])
+        planned, groups = self.document["plan"]["document"]["groups"], implementation["plan_groups"]
+        if len(groups) != len(planned):  # Plan 5
+            message = f"recorded {len(groups)}, but the plan has {_count(len(planned), 'group', 'groups')}"
+            self._add("report.plan", (*base, "plan_groups"), message)
+            return
+        place = {check_id: number for number, group in enumerate(planned) for check_id in group}
+        members: list[list[int]] = [[] for _ in groups]
+        for position, check in enumerate(implementation["checks"]):
+            number = place.get(check["check_id"])
+            if number is None:
+                continue  # A check that is not planned is already reported.
+            members[number].append(position)
+            if check["plan_group"] != number:  # Plan 5
+                message = (
+                    f"recorded {check['plan_group']} for the check {_brief(check['check_id'])}, "
+                    f"but the plan has it in group {number}"
+                )
+                self._add("report.plan", (*base, "checks", position, "plan_group"), message)
+
+        for number, (group, positions) in enumerate(zip(groups, members)):
+            checks = [implementation["checks"][position] for position in positions]
+            if group["stop"] is None:
+                self._not_started(base, positions, checks)
+                continue
+            # The same form as an execution of version 6, so that the same rules apply.
+            view = {
+                "isolation": {
+                    **implementation["isolation"],
+                    "restarts_used": group["restarts_used"],
+                    "stop": group["stop"],
+                },
+                "controls": {**implementation["controls"], **group["limits"]},
+                "handshake": implementation["handshake"],
+                "sessions": group["sessions"],
+                "checks": checks,
+            }
+            outer, self.found = self.found, []
+            self._session_rules((), view, number > 0, group["interruption"])
+            inner, self.found = self.found, outer
+            for found, path, message in inner:
+                self._add(found, _group_path(base, number, positions, path), message)
+        self._plan_stop(base, implementation, groups)
+
+    def _not_started(self, base: Path, positions: list[int], checks: list[dict[str, Any]]) -> None:
+        # Group 2
+        for position, check in zip(positions, checks):
+            status, path = check["execution"]["status"], (*base, "checks", position)
+            name = _brief(check["check_id"])
+            if status != ExecutionStatus.NOT_RUN:
+                message = f"recorded {status} for the check {name}, but its group was not started"
+                self._add("report.session", (*path, "execution", "status"), message)
+            for member in ("support", "session"):
+                if check[member] is not None:
+                    message = f"recorded a value for the check {name}, but its group was not started"
+                    self._add("report.session", (*path, member), message)
+
+    def _plan_stop(self, base: Path, implementation: dict[str, Any], groups: list[dict[str, Any]]) -> None:
+        # Group 3 to 5
+        code, path = "report.session", (*base, "stop", "reason")
+        stop = implementation["stop"]["reason"]
+        started = [group for group in groups if group["stop"] is not None]
+        for number, group in enumerate(groups):
+            if group["stop"] is None and any(item["stop"] is not None for item in groups[number:]):
+                message = "recorded null, but a later group was started, and the groups start in order"
+                self._add(code, (*base, "plan_groups", number, "stop"), message)
+            elif group["stop"] is not None and number > 0 and implementation["handshake"] is None:
+                message = "recorded a stop, but without a reference handshake only the first group starts"
+                self._add(code, (*base, "plan_groups", number, "stop"), message)
+        cancelled = any(group["interruption"] == "cancelled" for group in started)
+        failed = any(
+            group["interruption"] != "cancelled"
+            and (
+                group["stop"]["reason"] not in (StopReason.FINISHED, StopReason.BUDGET_EXHAUSTED)
+                or any(session["cleanup"] == Cleanup.UNCONFIRMED for session in group["sessions"])
+            )
+            for group in started
+        )
+        waiting = len(started) < len(groups)
+        why = ""
+        if stop == PlanStop.FINISHED:
+            if waiting:
+                why = "a group was not started"
+            elif cancelled or failed:
+                why = "a group was cancelled, or has a failure that concerns the others"
+        elif stop == PlanStop.CANCELLED and not (cancelled or waiting):
+            why = "every group was started, and none was cancelled"
+        elif stop == PlanStop.GROUP_FAILED and not (failed or waiting):
+            why = "every group was started, and none has a failure that concerns the others"
+        if why:
+            self._add(code, path, f"recorded {stop}, but {why}")
+
+    def _members(
+        self, base: Path, implementation: dict[str, Any], interruption: str | None
+    ) -> list[list[tuple[int, dict[str, Any]]]]:
         """Return the checks that each session sent, with their positions, by the recorded indexes."""
         code = "report.session"
         sessions, checks = implementation["sessions"], implementation["checks"]
@@ -687,8 +880,16 @@ class _Rules:
         for position, check in enumerate(checks):  # Execution 3
             status, name = check["execution"]["status"], _brief(check["check_id"])
             why = ""
-            if status == ExecutionStatus.NOT_RUN:
-                if finished:
+            if (
+                interruption == _PROBE_FAILED
+                and status == ExecutionStatus.HARNESS_ERROR
+                and check["request_id"] is None
+            ):
+                self.unknown.add(check["check_id"])
+            elif status == ExecutionStatus.NOT_RUN:
+                if interruption == _PROBE_FAILED:
+                    why = "Probe failed, so that it does not know whether it sent the check"
+                elif finished:
                     why = "the execution finished, so that every applicable check was sent"
                 elif position < last:
                     why = "a later check was sent"
@@ -699,19 +900,19 @@ class _Rules:
                 self._add(code, path, f"recorded {status} for the check {name}, but {why}")
         return members
 
-    def _relation(self, path: Path, index: int, implementation: dict[str, Any]) -> None:
+    def _relation(self, path: Path, index: int, implementation: dict[str, Any], later: bool) -> None:
         # Execution 5
         code = "report.session"
         session, record = implementation["sessions"][index], implementation["handshake"]
         relation, status, changed = session["handshake"], session["status"], session["changed_handshake"]
         reference = HandshakeRelation.REFERENCE
         why = ""
-        if index == 0:
+        if index == 0 and not later:
             required = None if record is None else reference
             if relation != required:
                 why = f"the first session requires {_word(required)}"
         elif relation == reference:
-            why = "only the first session can give the reference"
+            why = f"only the first session{' of the first group' if later else ''} can give the reference"
         elif relation == HandshakeRelation.CHANGED and index + 1 < len(implementation["sessions"]):
             why = "another session followed"
         if why:
@@ -835,7 +1036,11 @@ class _Rules:
                 self._add(code, (*base, "checks", position, "execution", "status"), message)
 
     def _transitions(
-        self, base: Path, implementation: dict[str, Any], members: list[list[tuple[int, dict[str, Any]]]]
+        self,
+        base: Path,
+        implementation: dict[str, Any],
+        members: list[list[tuple[int, dict[str, Any]]]],
+        interruption: str | None,
     ) -> None:
         # Execution 6
         code = "report.session"
@@ -852,7 +1057,12 @@ class _Rules:
         elif used > policy.restart_budget:
             message = f"recorded {used}, but the budget is {policy.restart_budget}"
             self._add(code, (*base, "isolation", "restarts_used"), message)
+        if interruption is not None and stop != StopReason.HARNESS_ERROR:  # Group 1
+            self._add(code, stop_path, f"recorded {stop}, but the interruption {interruption} requires harness-error")
+            return
         if not sessions:
+            if interruption is not None:
+                return
             if stop != StopReason.CONTROL_UNAVAILABLE:
                 message = f"recorded {stop}, but there is no session, which requires control-unavailable"
                 self._add(code, stop_path, message)
@@ -860,7 +1070,10 @@ class _Rules:
                 self._add(code, stop_path, f"recorded {stop} without a session, but no required limit is unavailable")
             return
 
-        not_run = sum(check["execution"]["status"] == ExecutionStatus.NOT_RUN for check in implementation["checks"])
+        not_run = sum(
+            check["execution"]["status"] == ExecutionStatus.NOT_RUN or check["check_id"] in self.unknown
+            for check in implementation["checks"]
+        )
         unsent = not_run + sum(len(checks) for checks in members)
         states = [item["state"] for item in requested]
         restarts = 0
@@ -898,7 +1111,9 @@ class _Rules:
                     and (LimitState.ENFORCED if index else LimitState.UNAVAILABLE) in states
                 ),
             )
-        if step != stop:
+        # An interruption can come after any session, before the next one starts.
+        interrupted = interruption == _PROBE_FAILED or (interruption is not None and isinstance(step, SessionStart))
+        if step != stop and not interrupted:
             why = f"the last session requires {step}"
             if isinstance(step, SessionStart):
                 why = f"the last session requires another one with the start {step}"
@@ -923,6 +1138,8 @@ class _Rules:
             permitted = ("applicable", "unsupported")
             # Without either decision, only the request shows who refused the check.
             sent = applicability == "applicable" or (applicability != "unsupported" and request_id is not None)
+        elif check["check_id"] in self.unknown:
+            sent, permitted = False, (None,)
         if applicability not in permitted:
             location = (*path, "support") if support is None else (*path, "support", "applicability")
             required = " or ".join(_word(item) for item in permitted)
@@ -1098,7 +1315,7 @@ class _Rules:
                         "have the status not-run",
                     )
                 }
-                if self.sessions
+                if self.sessions or self.plan
                 else {}
             ),
             "judged": (  # 3
@@ -1126,7 +1343,7 @@ class _Rules:
         for number, implementation in enumerate(self.document["implementations"]):
             found = len(implementation["checks"])
             if recorded != found:
-                kind = "execution" if self.sessions else "session"
+                kind = "execution" if self.sessions or self.plan else "session"
                 message = f"recorded {recorded}, but {kind} {number} has {_count(found, 'check', 'checks')}"
                 self._add("report.count", ("selection", "checks"), message)
                 return

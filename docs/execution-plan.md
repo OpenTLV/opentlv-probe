@@ -10,10 +10,12 @@ An execution plan is a JSON file with the exact checks of a
 independently of each other. You can review it before anything runs. Probe verifies it
 later by selecting again and comparing the result.
 
-Making and verifying a plan needs no adapter and no network connection. No command runs
-a plan yet: `run` still takes the selection options and runs all checks in order. The
-experimental Python API can [run a plan](#run-a-plan). A command and a report for it are
-the next step ([#109]).
+Making and verifying a plan needs no adapter and no network connection. `run-plan`
+verifies a saved plan again and [runs it](#run-a-plan), one group after the other or
+several at the same time, and writes one [report](#report) for all groups. `run` does not
+use plans: it takes the selection options and runs all checks in order.
+
+[The whole workflow](#the-whole-workflow) has an example that runs without a TLV library.
 
 ## Make and verify a plan
 
@@ -137,9 +139,30 @@ stays the same. Make a new plan then, and review it again.
 
 ## Run a plan
 
-`execute_plan` of the [Python API](#python-api) takes the bytes of a plan, verifies them
-with the supplied snapshot as above, and raises `PlanRefused` with the diagnostics before
-any adapter starts. It then runs the groups:
+```sh
+opentlv-probe run-plan plan.json --corpus path/to/opentlv-corpus --report report.json --workers 2 -- path/to/adapter --option
+```
+
+| Option | Effect |
+| --- | --- |
+| `--corpus DIR` | The directory of the Corpus snapshot. Required. The plan records the collection |
+| `--report FILE` | The file to write the [report](#report) to, or `-` for standard output. Required |
+| `--workers N` | Run at most N groups at the same time. The default is 1 |
+| `--known-defects FILE` | The [known-defect document](known-defects.md) to apply |
+| `--handshake-timeout`, `--response-timeout`, `--exit-timeout` | As for [`run`](report.md#writing-a-report) |
+| `--isolation`, `--restart-budget`, `--cpu-time-limit`, `--memory-limit`, `--best-effort-limits` | As for [`run`](adapter-isolation.md#options), for each group |
+
+There are no selection options, because the plan has the selection. Everything after `--`
+is the adapter command, which Probe starts directly, without a shell.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Successful, judged execution |
+| 1 | Failed execution or insufficient evidence, including a cancelled one and zero judged checks. Also a plan that is invalid or does not match the snapshot: then no adapter starts, and there is no report |
+| 2 | Misuse, including a plan that cannot be read. There is no report |
+| 3 | Unresolved conformance mismatch |
+
+Probe verifies the plan with the supplied snapshot as above, and then runs the groups:
 
 - **Sessions.** Each group has its own adapter sessions, and no session has checks of two
   groups. Within a group, the checks run in order, one at a time.
@@ -172,15 +195,15 @@ starts no other group. Groups that already run with a verified handshake may fin
 | A required limit is unavailable, Probe itself fails, or the cleanup is not confirmed | No other group starts |
 | The caller cancels | No other group starts, and the running adapters are ended |
 
-To cancel, set the `threading.Event` given as `cancel` from another thread. Probe keeps the
-responses that it has received, sends no other request, and ends the process tree of each
-adapter. An exception in the calling thread, such as `KeyboardInterrupt`, ends the adapters
-in the same way before it leaves `execute_plan`, and gives no result.
+To cancel `run-plan`, press Ctrl+C once. Probe keeps the responses that it has received,
+sends no other request, ends the process tree of each adapter, and writes the report. A
+second Ctrl+C also ends the adapters, but gives no report. On Windows, the adapters get
+Ctrl+C too, so an outstanding check can also be `crashed`.
 
 ### Accounting
 
-`PlanExecution.executions` has every planned check exactly once, in the order of the plan,
-whatever the order in which the groups ended:
+The result has every planned check exactly once, in the order of the plan, whatever the
+order in which the groups ended:
 
 | Check | Status |
 | --- | --- |
@@ -191,13 +214,156 @@ whatever the order in which the groups ended:
 | Possibly sent when a worker failed because of a defect in Probe | `harness-error` |
 | Not sent | `not-run`, with the reason in its detail |
 
-`PlanExecution.stop` is `finished` when every group was started, `group-failed`, or
-`cancelled`, and `detail` has the reason. `finished` does not mean success: a session can
-still have failed. `complete` is true only when every group was started, every applicable
-check was sent, and every session completed and was cleaned up. Each of `groups` has the
-evidence of its sessions in `result`, or `None` if it was not started.
+The stop reason of the plan is `finished` when every group was started, `group-failed`, or
+`cancelled`. `finished` does not mean success: a session can still have failed.
 
-`execute_plan` judges no observation, and Probe writes no report for a plan yet.
+## Report
+
+`run-plan` writes [report version 7](report.md#execution-of-a-plan). It evaluates all
+groups together, by the same rules as for a run without a plan:
+
+- **One result.** The counts, the results of each format and request, the outcomes of the
+  known-defect declarations, and the CI result cover all planned checks. A group without a
+  judged check is no failure. A plan without one is.
+- **Precedence.** A failed session, an execution error, a cancellation, or a group that was
+  not started gives exit code 1, also when there are mismatches.
+- **Independent of the workers.** For an adapter that answers the same requests in the same
+  way, the reports with one and with several workers differ only in `workers`, the recorded
+  command lines and paths, and what the adapter writes to standard error. This needs groups
+  that really are independent, and no failure that concerns the other groups, no
+  cancellation, and no timeout or limit that only the load causes.
+- **Provenance.** The report contains the plan, the hash of its file, the group of each
+  check, and the sessions and limits of each group.
+
+`validate` and `inspect` read the report. A tool that knows only versions 5 and 6 must
+refuse it. `run` keeps writing these versions.
+
+### Run a recorded plan again
+
+`preflight`, `replay`, and `compare` do not support version 7. The report has what you need
+to run the same plan again: take the plan out of it, as the [Python API](#python-api)
+shows, and use it with `run-plan`. This gives the bytes that `plan` wrote, and
+`plan.sha256` of the report confirms it.
+
+- Probe then verifies the snapshot, the definitions, the lifecycle, and the selection. It
+  does not compare the new results with the old ones, and does not check that the adapter
+  has the recorded identity. Compare `adapter`, `implementation`, and `checks` of both
+  reports yourself.
+- The report records the timeouts, limits, isolation, and number of workers, but the plan
+  does not. Give the same options again.
+- The recorded command and paths are data. Check them before you use them.
+- For a run that `replay` and `compare` support, use `run` with the same selection.
+
+## The whole workflow
+
+These commands use a [stub](../tests/stub_adapter.py) with scripted answers, of which three
+are wrong on purpose. They need no TLV library. Run them from the Probe checkout, with
+Corpus v0.3.0 beside it. `tests/test_plan_report.py` runs all of them.
+
+Save a plan for three cases that are independent of each other. Nothing is executed:
+
+```sh
+opentlv-probe plan --corpus ../opentlv-corpus --case fixed.flat.000003 --case fixed.flat.000005 --case fixed.flat.000016 --independent cases --json plan.json
+```
+
+Exit code 0:
+
+```text
+plan: sha256:4d9cad1f2ca051aa19c2b64eb1eae4f1119c0bab17c8571995bc54570c2eb2f8: 3 checks in 3 groups, excluded 0 cases
+```
+
+Review the file, and verify it with the snapshot that you will use:
+
+```sh
+opentlv-probe verify-plan plan.json --corpus ../opentlv-corpus
+```
+
+Exit code 0:
+
+```text
+0  fixed.flat.000003/decode  sha256:620ddbb1b649797d923e85e4693e1bc79ffb61940e18aef845ad5641a6b56604  active
+1  fixed.flat.000005/decode  sha256:0a60b107e43b542f874565a22def9bdb499f31e0d562272ed3fde204f8c39d75  active
+2  fixed.flat.000016/decode  sha256:58db053d873d95d40e3750aba7ebac4614b3da6932e2ed2e42caf0c2333e373d  active
+plan: sha256:4d9cad1f2ca051aa19c2b64eb1eae4f1119c0bab17c8571995bc54570c2eb2f8: 3 checks in 3 groups, excluded 0 cases
+```
+
+Run one group after the other:
+
+```sh
+opentlv-probe run-plan plan.json --corpus ../opentlv-corpus --report serial.json -- python -I tests/stub_adapter.py scripted responses=tests/data/known-defect-responses.json
+```
+
+Exit code 3, because of the wrong answers:
+
+```text
+plan: sha256:4d9cad1f2ca051aa19c2b64eb1eae4f1119c0bab17c8571995bc54570c2eb2f8: started 3 of 3 groups in 3 sessions, at most 1 worker, isolation none
+stop: finished
+summary: 3 selected, 3 attempted, 3 judged, 0 passed, 3 failed, 0 unsupported, 0 not applicable, 0 errors, 0 not run
+result: mismatch (exit code 3); reasons: unresolved-mismatch
+```
+
+Run the same plan with up to three adapters at the same time:
+
+```sh
+opentlv-probe run-plan plan.json --corpus ../opentlv-corpus --report parallel.json --workers 3 -- python -I tests/stub_adapter.py scripted responses=tests/data/known-defect-responses.json
+```
+
+Exit code 3. Only the number of workers differs:
+
+```text
+plan: sha256:4d9cad1f2ca051aa19c2b64eb1eae4f1119c0bab17c8571995bc54570c2eb2f8: started 3 of 3 groups in 3 sessions, at most 3 workers, isolation none
+stop: finished
+summary: 3 selected, 3 attempted, 3 judged, 0 passed, 3 failed, 0 unsupported, 0 not applicable, 0 errors, 0 not run
+result: mismatch (exit code 3); reasons: unresolved-mismatch
+```
+
+Apply reviewed declarations of the three findings:
+
+```sh
+opentlv-probe run-plan plan.json --corpus ../opentlv-corpus --report known.json --workers 3 --known-defects tests/data/known-defects.json -- python -I tests/stub_adapter.py scripted responses=tests/data/known-defect-responses.json
+```
+
+Exit code 0. The last lines of the output are:
+
+```text
+summary: 3 selected, 3 attempted, 3 judged, 0 passed, 3 failed, 0 unsupported, 0 not applicable, 0 errors, 0 not run, 3 known, 0 unresolved
+declarations: 3 matched, 0 stale, 0 missing evidence, 0 out of scope
+result: success (exit code 0); reasons: none
+```
+
+Check a saved report, without a Corpus or an adapter:
+
+```sh
+opentlv-probe validate parallel.json
+```
+
+Exit code 0:
+
+```text
+valid: report version 7, recorded CI result mismatch (exit code 3)
+```
+
+## Handoff to TestLab
+
+[OpenTLV TestLab] builds libraries and adapters, and collects measurements. Probe does
+neither. A plan lets both use the same verified selection:
+
+| Step | Owner |
+| --- | --- |
+| Pin the Corpus snapshot, and make and review the plan | The user, with `plan` and `verify-plan` |
+| Decide that groups are independent for an adapter, and the number of workers | TestLab, which knows the adapter |
+| Run the plan and decide the CI result | Probe, with `run-plan` |
+| Keep the plan and the report as the evidence of a run | TestLab |
+| Take the order, repetitions, and boundaries of a measurement | TestLab, in a [workload](workload.md) |
+
+- Save `plan.json` with the revision of the Corpus, and run `verify-plan` before a long
+  build. A changed snapshot needs a new plan.
+- To prepare a workload, take the check IDs and digests from the verified plan. A plan has
+  no inputs or repetitions, so it is no workload, and its digest does not replace the
+  workload digest.
+- Do not measure during a run with several workers. The sessions share the machine.
+
+Nothing here was tested with a real TestLab run yet.
 
 ## Python API
 
@@ -228,9 +394,35 @@ for execution in result.executions:
     print(execution.check.check_id, execution.status)
 ```
 
-`execute_plan` verifies the plan itself. Use the same loaded snapshot to evaluate the
-result.
+- `execute_plan` verifies the plan itself, and raises `PlanRefused` with the diagnostics
+  before any adapter starts.
+- `result.stop` and `result.detail` have the stop reason of the plan. `result.complete` is
+  true only when every group was started, every applicable check was sent, and every session
+  completed and was cleaned up. Each of `result.groups` has the evidence of its sessions in
+  `result`, or `None` if it was not started.
+- To cancel, set the `threading.Event` given as `cancel` from another thread. An exception
+  in the calling thread, such as `KeyboardInterrupt`, ends the adapters before it leaves
+  `execute_plan`, and gives no result.
 
-[#109]: https://github.com/OpenTLV/opentlv-probe/issues/109
+Evaluate the result with the same loaded snapshot, and write the report:
+
+```python
+from opentlv_probe import build_plan_report
+
+report = build_plan_report(snapshot, result, plan_path="plan.json")
+Path("report.json").write_bytes(report.to_json().encode())
+print(report.exit_code, [reason.value for reason in report.reasons])
+```
+
+Take the plan out of a saved report to run it again:
+
+```python
+import json
+
+saved = json.loads(Path("report.json").read_bytes())
+Path("plan-again.json").write_bytes(plan_text(saved["plan"]["document"]).encode())
+```
+
 [plan schema]: ../src/opentlv_probe/execution_plan/schemas/execution-plan-1.schema.json
+[OpenTLV TestLab]: https://github.com/OpenTLV/opentlv-testlab
 [RFC 8785]: https://www.rfc-editor.org/rfc/rfc8785

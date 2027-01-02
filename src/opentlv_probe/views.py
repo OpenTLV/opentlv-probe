@@ -54,7 +54,7 @@ _COUNTS = (
     "unresolved",
 )
 _SESSIONS_COUNTS = (*_COUNTS[:2], "not_run", *_COUNTS[2:])
-"""The counts of version 4. Views of other versions do not mention the one that they lack."""
+"""The counts of versions 6 and 7. Views of version 5 do not mention the one that it lacks."""
 
 _IDENTITY = ("name", "version", "revision")
 _CONTROLS = ("handshake_timeout_ms", "response_timeout_ms", "exit_timeout_ms", "record_limit", "stderr_limit")
@@ -218,6 +218,8 @@ def run_view(report: SavedReport, markdown: bool = False) -> str:
     lines.row(1, "sha256", json_text(report.sha256))
     _ci(lines, document)
     _run(lines, document)
+    if "plan" in document:
+        _plan(lines, document["plan"])
     _selection(lines, document["selection"])
     _known_defects(lines, document)
     for number, implementation in enumerate(document["implementations"]):
@@ -287,6 +289,22 @@ def _corpus_evidence(lines: _Lines, corpus: dict[str, Any]) -> None:
             lines.row(4, member, _optional(defect, member))
 
 
+def _plan(lines: _Lines, plan: dict[str, Any]) -> None:
+    """Show the identity of the plan. Its checks and exclusions are those of the report."""
+    document = plan["document"]
+    lines.section("Plan")
+    lines.row(1, "path", _text(plan["path"], _API))
+    lines.row(1, "sha256", _text(plan["sha256"]))
+    lines.row(1, "schema", document["schema"])
+    lines.row(1, "digest", _text(document["digest"]))
+    lines.row(1, "selection")
+    for member, value in document["selection"].items():
+        lines.row(2, member, _text(value))
+    lines.row(1, "groups")
+    for number, group in enumerate(document["groups"]):
+        lines.row(2, f"group {number}", _text(group))
+
+
 def _selection(lines: _Lines, selection: dict[str, Any]) -> None:
     lines.section("Selection")
     _selected(lines, 1, selection)
@@ -321,14 +339,16 @@ def _known_defects(lines: _Lines, document: dict[str, Any]) -> None:
 
 
 def _title(number: int, implementation: dict[str, Any]) -> str:
-    """Name an element of `implementations`: a test execution in version 4, and a session in every other one."""
-    return f"{'Execution' if 'sessions' in implementation else 'Session'} {number}"
+    """Name an element of `implementations`: a session in version 5, and a test execution in every other one."""
+    return f"{'Session' if 'session' in implementation else 'Execution'} {number}"
 
 
 def _implementation(lines: _Lines, number: int, implementation: dict[str, Any]) -> None:
     command, sessions = implementation["command"], implementation.get("sessions")
-    # What versions 1 to 3 record with the only session applies to all sessions of version 4.
-    common = implementation if sessions is not None else implementation["session"]
+    plan_groups = implementation.get("plan_groups")
+    single = sessions is None and plan_groups is None
+    # What version 5 records with the only session applies to all sessions of the other versions.
+    common = implementation["session"] if single else implementation
     lines.section(_title(number, implementation))
     _identity(lines, 1, "adapter", implementation["adapter"])
     _identity(lines, 1, "implementation", implementation["implementation"])
@@ -337,8 +357,11 @@ def _implementation(lines: _Lines, number: int, implementation: dict[str, Any]) 
     lines.row(2, "arguments", _text(command["arguments"]))
     lines.row(2, "environment", command["environment"])
     lines.row(2, "working_directory", _text(command["working_directory"], "the working directory of Probe"))
-    if sessions is not None:
+    if not single:
         _isolation(lines, implementation["isolation"])
+    if plan_groups is not None:
+        lines.row(1, "workers", _word(implementation["workers"]))
+        lines.row(1, "stop reason", implementation["stop"]["reason"])
     lines.row(1, "protocol")
     lines.row(2, "offered", _text(common["protocol"]["offered"]))
     lines.row(2, "selected", _text(common["protocol"]["selected"], _NO_HANDSHAKE))
@@ -347,18 +370,23 @@ def _implementation(lines: _Lines, number: int, implementation: dict[str, Any]) 
     lines.row(1, "controls")
     for member in _CONTROLS:
         lines.row(2, member, _word(common["controls"][member]))
-    if sessions is None:
+    if not single:
+        for member, unit in _LIMITS:
+            _limit(lines, 2, member, unit, common["controls"][member])
+    if single:
         lines.row(1, "status", common["status"])
         _exit(lines, 1, common)
+    elif plan_groups is not None:
+        lines.row(1, "plan_groups")
+        for index, group in enumerate(plan_groups):
+            _plan_group(lines, index, group)
     else:
-        for member, unit in _LIMITS:
-            _limit(lines, member, unit, common["controls"][member])
         lines.row(1, "sessions", None if sessions else "[]")
         for index, session in enumerate(sessions):
             lines.row(2, f"session {index}")
             _session(lines, 3, session)
     lines.row(1, "counts")
-    counts, names = implementation["counts"], _COUNTS if sessions is None else _SESSIONS_COUNTS
+    counts, names = implementation["counts"], _COUNTS if single else _SESSIONS_COUNTS
     for member in names:
         lines.row(2, member, _optional(counts, member))
 
@@ -375,7 +403,9 @@ def _implementation(lines: _Lines, number: int, implementation: dict[str, Any]) 
     if not checks:
         lines.row(1, "checks", "[]")
         return
-    columns = {} if sessions is None else {"session": _NO_REQUEST}
+    columns = {} if single else {"session": _NO_REQUEST}
+    if plan_groups is not None:
+        columns = {"plan_group": "", **columns}
     columns |= {"reason_match": _NO_REASON_MATCH, "disposition": _NO_DISPOSITION}
     if outcomes is not None:
         columns["declaration"] = _NO_DECLARATION
@@ -398,23 +428,44 @@ def _implementation(lines: _Lines, number: int, implementation: dict[str, Any]) 
 
 def _isolation(lines: _Lines, isolation: dict[str, Any]) -> None:
     lines.row(1, "isolation")
+    # Version 7 records the last two for each group.
     for member in ("mode", "restart_budget", "restarts_used"):
-        lines.row(2, member, _word(isolation[member]))
-    lines.row(2, "stop reason", isolation["stop"]["reason"])
+        if member in isolation:
+            lines.row(2, member, _word(isolation[member]))
+    if "stop" in isolation:
+        lines.row(2, "stop reason", isolation["stop"]["reason"])
 
 
-def _limit(lines: _Lines, member: str, unit: str, limit: dict[str, Any] | None) -> None:
+def _plan_group(lines: _Lines, number: int, group: dict[str, Any]) -> None:
+    """Show the evidence of one group of a plan, whose checks the section for the plan lists."""
+    if group["stop"] is None:
+        lines.row(2, f"group {number}", _null("the group was not started"))
+        return
+    lines.row(2, f"group {number}")
+    lines.row(3, "stop reason", group["stop"]["reason"])
+    lines.row(3, "interruption", group["interruption"] or _null("the group was not interrupted"))
+    lines.row(3, "restarts_used", _word(group["restarts_used"]))
+    lines.row(3, "limits")
+    for member, unit in _LIMITS:
+        _limit(lines, 4, member, unit, group["limits"][member])
+    lines.row(3, "sessions", None if group["sessions"] else "[]")
+    for index, session in enumerate(group["sessions"]):
+        lines.row(4, f"session {index}")
+        _session(lines, 5, session)
+
+
+def _limit(lines: _Lines, depth: int, member: str, unit: str, limit: dict[str, Any] | None) -> None:
     """Show a resource limit, with the reason when it was not in effect."""
     if limit is None:
-        lines.row(2, member, _null("no limit was requested"))
+        lines.row(depth, member, _null("no limit was requested"))
         return
-    lines.row(2, member)
-    lines.row(3, "state", limit["state"])
-    lines.row(3, "required", _word(limit["required"]))
-    lines.row(3, f"requested_{unit}", _word(limit[f"requested_{unit}"]))
+    lines.row(depth, member)
+    lines.row(depth + 1, "state", limit["state"])
+    lines.row(depth + 1, "required", _word(limit["required"]))
+    lines.row(depth + 1, f"requested_{unit}", _word(limit[f"requested_{unit}"]))
     for name in (f"effective_{unit}", "scope", "mechanism"):
-        lines.row(3, name, _null("the limit is unavailable") if limit[name] is None else _word(limit[name]))
-    lines.row(3, "detail", _text(limit["detail"]))
+        lines.row(depth + 1, name, _null("the limit is unavailable") if limit[name] is None else _word(limit[name]))
+    lines.row(depth + 1, "detail", _text(limit["detail"]))
 
 
 def _exit(lines: _Lines, depth: int, session: dict[str, Any]) -> None:
@@ -424,7 +475,7 @@ def _exit(lines: _Lines, depth: int, session: dict[str, Any]) -> None:
 
 
 def _session(lines: _Lines, depth: int, session: dict[str, Any]) -> None:
-    """Show one session of version 4. Its detail and its standard error are diagnostics."""
+    """Show one element of a list of sessions. Its detail and its standard error are diagnostics."""
     lines.row(depth, "status", session["status"])
     lines.row(depth, "start", session["start"])
     lines.row(depth, "handshake", session["handshake"] or _null(_NO_HANDSHAKE))
@@ -482,15 +533,26 @@ def _diagnostics(lines: _Lines, implementations: list[dict[str, Any]]) -> None:
     lines.section("Diagnostics (never affect a result)")
     for number, implementation in enumerate(implementations):
         lines.row(1, _title(number, implementation).lower())
-        if "sessions" not in implementation:
+        if "session" in implementation:
             _session_diagnostics(lines, 2, implementation["session"])
             continue
-        lines.row(2, "stop detail", _text(implementation["isolation"]["stop"]["detail"]))
-        for index, session in enumerate(implementation["sessions"]):
-            lines.row(2, f"session {index}")
-            _session_diagnostics(lines, 3, session)
+        if "plan_groups" in implementation:
+            lines.row(2, "stop detail", _text(implementation["stop"]["detail"]))
+            for index, group in enumerate(implementation["plan_groups"]):
+                if group["stop"] is not None:
+                    lines.row(2, f"group {index}")
+                    _stop_diagnostics(lines, 3, group["stop"], group["sessions"])
+            continue
+        _stop_diagnostics(lines, 2, implementation["isolation"]["stop"], implementation["sessions"])
     if not implementations:
         lines.row(1, "sessions", "[]")
+
+
+def _stop_diagnostics(lines: _Lines, depth: int, stop: dict[str, Any], sessions: list[dict[str, Any]]) -> None:
+    lines.row(depth, "stop detail", _text(stop["detail"]))
+    for index, session in enumerate(sessions):
+        lines.row(depth, f"session {index}")
+        _session_diagnostics(lines, depth + 1, session)
 
 
 def _session_diagnostics(lines: _Lines, depth: int, session: dict[str, Any]) -> None:
@@ -554,6 +616,8 @@ def _check(lines: _Lines, check: dict[str, Any]) -> None:
     lines.row(1, "expect", _text(check["expect"]))
     support = check["support"]
     lines.row(1, "support", _null("the check was not run") if support is None else support["applicability"])
+    if "plan_group" in check:
+        lines.row(1, "plan_group", _word(check["plan_group"]))
     if "session" in check:
         lines.row(1, "session", _text(check["session"], _NO_REQUEST))
     lines.row(1, "request_id", _text(check["request_id"], _NO_REQUEST))

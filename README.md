@@ -190,7 +190,7 @@ The [report specification](docs/report.md#ci-result-and-exit-code) lists every r
 - **Interfaces.** The command line is the supported interface. The Python API, the names
   that `opentlv_probe` exports, is experimental and can change in any release.
 - **Contracts.** Adapters use protocol version 2. Reports have version 5, or version 6
-  for a run with isolation or resource limits.
+  for a run with isolation or resource limits, and version 7 for an execution plan.
 
 Limitations:
 
@@ -207,7 +207,8 @@ Limitations:
 
 - [Selection](docs/selection.md): the filters for checks and how they combine.
 - [Execution plan](docs/execution-plan.md): save the exact checks and their independent
-  groups, and verify them again with a snapshot. Only the Python API runs a plan yet.
+  groups, verify them again with a snapshot, and run them one after the other or several
+  at the same time.
 
 ### Write an adapter
 
