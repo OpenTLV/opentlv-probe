@@ -283,7 +283,7 @@ it is not a required check; see the [governance record](governance.md#actions-an
 | Reusable workflows | Full CI and the Release workflow call only workflows of this repository, which run from the same commit; they pass no secrets |
 | External code | The Release workflow runs the release tools of OpenTLV/.github from a checkout pinned to a full commit SHA; see [update the release tools](releasing.md#update-the-release-tools) |
 | Artifacts | Only a quality job called with a release version uploads an artifact, the tested `release-assets`. Every Release job that uses them checks the download digest and verifies them against the candidate first |
-| Timeouts | Ten minutes per job; two minutes for `full-ci`, five for `candidate`, `release-gate`, and `attest` |
+| Timeouts | Ten minutes per job; 20 minutes for `quality`, two for `full-ci`, five for `candidate`, `release-gate`, and `attest` |
 | Concurrency | Each workflow names its own concurrency group, because a called workflow sees the caller's workflow name and run ID. A new push to a pull request cancels its older runs. Pushes to `main`, manual runs, Full CI, and Release runs keep their own runs. Release publication runs in the single `release-publication` group and is never cancelled |
 | Runners and caches | GitHub-hosted ephemeral runners with no dependency cache |
 
